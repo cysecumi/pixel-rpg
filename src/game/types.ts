@@ -469,7 +469,11 @@ export interface BuildingDef {
     | 'market_stall_red'
     | 'market_stall_blue'
     | 'market_stall_gold'
-    | 'ranger_cabin';
+    | 'ranger_cabin'
+    | 'half_timber_house_terracotta'
+    | 'half_timber_house_slate'
+    | 'stone_arch_bridge'
+    | 'cathedral_facade';
 }
 
 export interface NpcDef {

@@ -448,7 +448,85 @@ export function buildBuilding3D(b: BuildingDef, houseLevel: 1 | 2 | 3 = 1): THRE
       addBox(g, 0.52, 1.35, 0.52, -w * 0.28, 2.4, -d * 0.18, stone);
       break;
     }
+
+    case 'half_timber_house_terracotta': {
+      return buildHalfTimberHouse3D('#b85037', true);
+    }
+
+    case 'half_timber_house_slate': {
+      return buildHalfTimberHouse3D('#3a5f8a', true);
+    }
+
+    case 'stone_arch_bridge': {
+      return buildStoneArchBridge3D();
+    }
+
+    case 'cathedral_facade': {
+      return buildCathedralFacade3D();
+    }
   }
+  return g;
+}
+
+export function buildHalfTimberHouse3D(roofColor = '#b85037', hasFlowerBox = true): THREE.Group {
+  const g = new THREE.Group();
+  const w = 3.6;
+  const d = 3.2;
+  const stone = sharedMats.std('#9e978a');
+  const plaster = sharedMats.std('#f5eedc');
+  const darkWood = sharedMats.std('#4a2e1a');
+  const winMat = sharedMats.glow('window', '#ffe59c', '#ffbd4a', 0.35);
+
+  addBox(g, w - 0.1, 0.35, d - 0.1, 0, 0, 0, stone);
+  addBox(g, w - 0.2, 2.3, d - 0.2, 0, 0.35, 0, plaster);
+  for (const sx of [-1, 1]) {
+    addBox(g, 0.22, 2.3, 0.22, sx * (w / 2 - 0.2), 0.35, 0, darkWood);
+  }
+  addBox(g, w - 0.22, 0.22, 0.22, 0, 1.45, 0, darkWood);
+  tagGlow(addBox(g, 0.75, 0.65, 0.16, -w * 0.26, 1.15, d / 2 - 0.06, winMat), 0.35, 1.9);
+  tagGlow(addBox(g, 0.75, 0.65, 0.16, w * 0.26, 1.15, d / 2 - 0.06, winMat), 0.35, 1.9);
+  if (hasFlowerBox) {
+    addBox(g, 0.85, 0.22, 0.32, -w * 0.26, 0.95, d / 2 + 0.12, sharedMats.std('#56a854'));
+    addBox(g, 0.85, 0.22, 0.32, w * 0.26, 0.95, d / 2 + 0.12, sharedMats.std('#56a854'));
+  }
+  addGableRoof(g, w + 0.2, 1.65, d + 0.2, 2.65, roofColor, '#301f14');
+  addBox(g, 0.65, 1.85, 0.65, w * 0.28, 2.75, -d * 0.18, stone);
+  return g;
+}
+
+export function buildStoneArchBridge3D(): THREE.Group {
+  const g = new THREE.Group();
+  const stone = sharedMats.std('#968f82');
+  const darkStone = sharedMats.std('#6e685f');
+  addBox(g, 3.8, 0.55, 3.8, 0, 0, 0, darkStone);
+  addBox(g, 3.6, 1.15, 3.2, 0, 0.55, 0, stone);
+  addBox(g, 2.2, 0.85, 3.4, 0, 0.55, 0, sharedMats.std('#1f1c18'));
+  addBox(g, 3.4, 0.15, 3.0, 0, 1.7, 0, sharedMats.std('#b8b0a0'));
+  addBox(g, 3.6, 0.45, 0.32, 0, 1.85, -1.35, stone);
+  addBox(g, 3.6, 0.45, 0.32, 0, 1.85, 1.35, stone);
+  return g;
+}
+
+export function buildCathedralFacade3D(): THREE.Group {
+  const g = new THREE.Group();
+  const stone = sharedMats.std('#e6decb');
+  const darkStone = sharedMats.std('#8c8476');
+  const navyRoof = sharedMats.std('#2a4575');
+  const gold = sharedMats.std('#e5b34c');
+  const winMat = sharedMats.glow('cathedral_window', '#9ee8ff', '#4cd8ff', 0.7);
+
+  addBox(g, 5.2, 4.2, 6.2, 0, 0, 0, stone);
+  addBox(g, 7.2, 3.2, 3.2, 0, 0, 0, darkStone);
+  tagGlow(addBox(g, 1.4, 1.4, 0.18, 0, 2.6, 3.12, winMat), 0.6, 2.4);
+  addBox(g, 1.6, 2.2, 0.35, 0, 0, 3.14, darkStone);
+  for (const sx of [-2.2, 2.2]) {
+    addBox(g, 1.6, 5.8, 1.6, sx, 0, -1.8, stone);
+    tagGlow(addBox(g, 0.55, 0.9, 0.18, sx, 4.2, -0.9, winMat), 0.5, 2.0);
+    addVoxelSpire(g, 1.8, 2.2, 3, sx, 5.8, -1.8, navyRoof);
+    addBox(g, 0.18, 0.55, 0.18, sx, 8.0, -1.8, gold);
+  }
+  addVoxelSpire(g, 2.2, 2.6, 3, 0, 4.2, 0, navyRoof);
+  addBox(g, 0.24, 0.75, 0.24, 0, 6.8, 0, gold);
   return g;
 }
 

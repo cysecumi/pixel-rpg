@@ -262,6 +262,10 @@ function buildOverworld(): WorldMapDef {
   fillShiftRect(g, 'royal_city', 103, 41, 3, 2, ',');
   fillShiftRect(g, 'royal_city', 83, 12, 8, 1, 'H');
   fillShiftRect(g, 'royal_city', 103, 12, 8, 1, 'H');
+  // Canal water channel crossing west-center with stone steps & bridge path
+  fillShiftRect(g, 'royal_city', 80, 16, 2, 17, 'w');
+  fillShiftRect(g, 'royal_city', 82, 22, 2, 4, 'b');
+  fillShiftRect(g, 'royal_city', 93, 10, 6, 2, '=');
   // City stone perimeter walls with open west gate & south ferry harbor pier
   fillShiftRect(g, 'royal_city', 78, 4, 1, 30, 'S');
   fillShiftRect(g, 'royal_city', 78, 36, 1, 19, 'S');
@@ -336,16 +340,23 @@ function buildOverworld(): WorldMapDef {
     { id: 'player_house', regionId: 'player_homestead', x: 11, y: 56, w: 4, h: 3, kind: 'player_house' },
     // Whispering Pinewood
     { id: 'echo_well', regionId: 'whispering_pinewood', x: 54, y: 61, w: 2, h: 2, kind: 'echo_well' },
-    // Crownport Royal City Landmarks!
+    // Crownport Royal City Landmarks & Multi-Layered District!
     { id: 'castle_keep', regionId: 'royal_city', x: 93, y: 5, w: 8, h: 5, kind: 'castle_keep' },
     { id: 'clock_tower', regionId: 'royal_city', x: 84, y: 16, w: 4, h: 5, kind: 'clock_tower' },
     { id: 'guild_hall', regionId: 'royal_city', x: 105, y: 16, w: 5, h: 4, kind: 'guild_hall' },
+    { id: 'cathedral_facade', regionId: 'royal_city', x: 96, y: 14, w: 5, h: 4, kind: 'cathedral_facade' },
     { id: 'royal_fountain', regionId: 'royal_city', x: 95, y: 26, w: 3, h: 3, kind: 'royal_fountain' },
+    // Half-timbered Tudor houses & stone arch bridge over canal
+    { id: 'tudor_tc_1', regionId: 'royal_city', x: 83, y: 22, w: 4, h: 3, kind: 'half_timber_house_terracotta' },
+    { id: 'tudor_sl_1', regionId: 'royal_city', x: 104, y: 22, w: 4, h: 3, kind: 'half_timber_house_slate' },
+    { id: 'tudor_tc_2', regionId: 'royal_city', x: 83, y: 43, w: 4, h: 3, kind: 'half_timber_house_terracotta' },
+    { id: 'tudor_sl_2', regionId: 'royal_city', x: 104, y: 43, w: 4, h: 3, kind: 'half_timber_house_slate' },
+    { id: 'stone_bridge_1', regionId: 'royal_city', x: 80, y: 32, w: 3, h: 3, kind: 'stone_arch_bridge' },
     // Colorful Grand Market Stalls
-    { id: 'stall_r1', regionId: 'royal_city', x: 86, y: 30, w: 3, h: 2, kind: 'market_stall_red' },
-    { id: 'stall_b1', regionId: 'royal_city', x: 104, y: 30, w: 3, h: 2, kind: 'market_stall_blue' },
-    { id: 'stall_g1', regionId: 'royal_city', x: 86, y: 42, w: 3, h: 2, kind: 'market_stall_gold' },
-    { id: 'stall_r2', regionId: 'royal_city', x: 104, y: 42, w: 3, h: 2, kind: 'market_stall_red' },
+    { id: 'stall_r1', regionId: 'royal_city', x: 88, y: 30, w: 3, h: 2, kind: 'market_stall_red' },
+    { id: 'stall_b1', regionId: 'royal_city', x: 101, y: 30, w: 3, h: 2, kind: 'market_stall_blue' },
+    { id: 'stall_g1', regionId: 'royal_city', x: 88, y: 41, w: 3, h: 2, kind: 'market_stall_gold' },
+    { id: 'stall_r2', regionId: 'royal_city', x: 101, y: 41, w: 3, h: 2, kind: 'market_stall_red' },
     // Deep Forest Ranger Cabin
     { id: 'ranger_cabin', regionId: 'deep_forest', x: 91, y: 59, w: 4, h: 3, kind: 'ranger_cabin' },
   ] as BuildingDef[]).map((b) => ({ ...b, ...shiftCoord(b.regionId, b.x, b.y) }));
