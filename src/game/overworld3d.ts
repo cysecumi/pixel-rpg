@@ -2557,7 +2557,7 @@ export class OverworldEngine3D {
             kind: 'station',
             station: st,
           },
-          st.kind === 'sailboat' ? 3.2 : 2.3
+          st.kind === 'ferry_dock' ? 2.5 : st.kind === 'sailboat' ? 3.2 : 2.3
         );
       }
 

@@ -418,8 +418,11 @@ export class AmbientLifeManager {
     return this.friendlyScratch;
   }
 
+  private lastFlyingCounts: Record<FlyingKind, number> = { butterfly: -1, firefly: -1, seagull: -1 };
+
   public update(dt: number, px: number, py: number, camYaw: number, save: SaveState) {
     if (save.mapScope !== 'overworld') {
+      this.friendlyScratch.length = 0;
       this.root.visible = false;
       return;
     }
@@ -462,6 +465,9 @@ export class AmbientLifeManager {
         slot.tierAccum += dt;
         if (slot.tierAccum < 0.3) {
           slot.sprite.rotation.y = camYaw;
+          if (slot.kind === 'chicken' || slot.kind === 'cat') {
+            this.friendlyScratch.push({ kind: slot.kind, x: slot.x, y: slot.y });
+          }
           continue;
         }
         const stepDt = slot.tierAccum;
@@ -566,6 +572,7 @@ export class AmbientLifeManager {
     const pool = this.flyingPools[kind];
     const im = this.flyingMeshes[kind];
     let visibleCount = 0;
+    let matrixDirty = false;
     let colorDirty = false;
 
     _euler.set(0, camYaw, 0);
@@ -578,6 +585,7 @@ export class AmbientLifeManager {
       const dist = Math.hypot(s.x - px, s.z - py);
       if (dist > 28) {
         s.active = false;
+        matrixDirty = true;
         continue;
       }
 
@@ -585,6 +593,7 @@ export class AmbientLifeManager {
       const spec = getBiomeFlyingPool(reg, isNight);
       if (!spec || spec.kind !== kind) {
         s.active = false;
+        matrixDirty = true;
         continue;
       }
 
@@ -605,10 +614,13 @@ export class AmbientLifeManager {
       if (doMove) {
         s.angle += s.speed * stepDt;
         s.phase += stepDt * (kind === 'firefly' ? 3.2 : kind === 'butterfly' ? 8.5 : 4.5);
+        const prevX = s.x;
+        const prevZ = s.z;
         s.x = s.centerX + Math.cos(s.angle) * s.radius;
         s.z = s.centerZ + Math.sin(s.angle) * s.radius;
         const bobAmp = kind === 'seagull' ? 0.35 : 0.22;
         s.y = s.baseY + Math.sin(s.phase) * bobAmp;
+        if (s.x !== prevX || s.z !== prevZ) matrixDirty = true;
       }
 
       const sc =
@@ -634,10 +646,18 @@ export class AmbientLifeManager {
       visibleCount++;
     }
 
+    const lastCount = this.lastFlyingCounts[kind];
+    const countChanged = visibleCount !== lastCount;
+    if (countChanged) {
+      this.lastFlyingCounts[kind] = visibleCount;
+      matrixDirty = true;
+      colorDirty = true;
+    }
+
     im.count = visibleCount;
     im.visible = visibleCount > 0;
     if (visibleCount > 0) {
-      im.instanceMatrix.needsUpdate = true;
+      if (matrixDirty) im.instanceMatrix.needsUpdate = true;
       if (colorDirty && im.instanceColor) im.instanceColor.needsUpdate = true;
     }
   }
@@ -713,7 +733,7 @@ export class AmbientLifeManager {
       free.z = ty;
       free.baseY =
         spec.kind === 'seagull'
-          ? Math.max(0.5, baseH) + 4.4 + Math.random() * 2.6
+          ? Math.max(0.5, baseH) + 5.3 + Math.random() * 2.6
           : baseH + 0.75 + Math.random() * 0.9;
       free.y = free.baseY;
       free.radius =

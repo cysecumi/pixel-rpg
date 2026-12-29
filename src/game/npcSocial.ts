@@ -95,9 +95,8 @@ export class NpcSocialManager {
       return;
     }
 
-    // Cancel any active conversation involving an NPC near the player when DIALOG/menu opens
     if (!interactive) {
-      this.cancelNearPlayer(px, py, npcStates, 3.2);
+      return;
     }
 
     // Tick cooldowns cleanly
