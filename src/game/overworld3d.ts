@@ -39,6 +39,8 @@ import {
   sharedGeos,
   sharedMats,
 } from './models3d';
+import { AmbientLifeManager } from './ambientLife';
+import { NpcSocialManager } from './npcSocial';
 import { type TerrainTexKey, TextureLibrary3D } from './textures3d';
 import {
   buildBuildingInteriorProps3D,
@@ -336,6 +338,8 @@ export class OverworldEngine3D {
   private sunBeamGroup = new THREE.Group();
   private lastExtFurnSig = '';
   private lastIntFurnSig = '';
+  private ambientLife!: AmbientLifeManager;
+  private npcSocial!: NpcSocialManager;
 
   private floatingTexts: FloatingText[] = [];
 
@@ -403,6 +407,8 @@ export class OverworldEngine3D {
     this.initPlayer();
     this.initNpcs();
     this.initMerchant();
+    this.ambientLife = new AmbientLifeManager(this.dynamicOverworld, this.isSoftwareGl);
+    this.npcSocial = new NpcSocialManager((e) => this.tex.getEmoteTexture(e));
     this.syncWorldEntities(true);
 
     const startH = getTileHeight(this.px, this.py, this.save.mapScope);
@@ -1117,6 +1123,8 @@ export class OverworldEngine3D {
     this.renderer.domElement.removeEventListener('webglcontextlost', this.boundLost);
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.boundRestored);
 
+    this.ambientLife.dispose();
+    this.npcSocial.dispose();
     this.loadedChunks.forEach((grp) => this.disposeChunkGroup(grp));
     this.loadedChunks.clear();
     this.terrainMats.forEach((mat) => mat.dispose());
@@ -1187,6 +1195,7 @@ export class OverworldEngine3D {
     if (!active) {
       this.keys.clear();
       this.virtualVec = { x: 0, y: 0 };
+      this.npcSocial.cancelNearPlayer(this.px, this.py, this.npcStates, 3.2);
     }
   }
 
@@ -1880,7 +1889,17 @@ export class OverworldEngine3D {
       this.updatePlayer(dt);
     }
 
-    // Update living wandering NPCs
+    // Update living wandering NPCs, ambient wildlife & NPC social conversations
+    this.ambientLife.update(dt, this.px, this.py, this.camYaw, this.save);
+    this.npcSocial.update(
+      dt,
+      this.px,
+      this.py,
+      this.active,
+      this.save,
+      this.npcStates,
+      this.ambientLife.getFriendlyAnimals()
+    );
     this.updateNpcs(dt);
 
     // Update pickups auto-collect & gentle bob
@@ -2067,8 +2086,10 @@ export class OverworldEngine3D {
       if (!rt) return;
 
       const distToPlayer = Math.hypot(this.px - rt.x, this.py - rt.y);
-      // Pause nearby NPCs when dialog/shop/menu is active so they never walk onto the player!
-      const holdStill = !this.active && distToPlayer < 2.2;
+      const socialPaused = this.npcSocial.isNpcPaused(npc.id);
+      // Pause nearby NPCs when dialog/shop/menu is active or during NPC-to-NPC chat!
+      const holdStill = (!this.active && distToPlayer < 2.2) || socialPaused;
+      if (socialPaused) rt.walkTimer = 0;
 
       if (!holdStill) {
         const target = getNpcScheduleTarget(npc, this.save);
@@ -2122,7 +2143,7 @@ export class OverworldEngine3D {
         if (rt.chatterTimer <= 0) rt.chatterText = null;
       }
       rt.chatterCooldown -= dt;
-      if (rt.chatterCooldown <= 0 && distToPlayer < 12) {
+      if (rt.chatterCooldown <= 0 && distToPlayer < 12 && !socialPaused) {
         rt.chatterCooldown = 7 + Math.random() * 7;
         if (Math.random() < 0.55) {
           const pool = NPC_EMOTE_POOL[npc.id] ?? ['spark'];

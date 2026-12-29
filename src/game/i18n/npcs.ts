@@ -1,4 +1,4 @@
-import type { Language, NpcDef, SaveState } from '../types';
+import type { EmoteType, Language, NpcDef, SaveState } from '../types';
 import { INGREDIENT_TEXT } from './items';
 import { REGION_NAMES } from './world';
 
@@ -783,3 +783,272 @@ export function getNpcAmbientChatter(npcId: string, save: SaveState): string {
   const list = pools[lang][npcId] ?? ['...'];
   return list[Math.floor(Math.random() * list.length)];
 }
+
+export interface NpcPairLine {
+  speaker: 'a' | 'b';
+  text: string;
+  emote: EmoteType;
+}
+
+export function getNpcPairConversation(
+  npcA: string,
+  npcB: string,
+  save: SaveState,
+  lang: Language
+): NpcPairLine[] {
+  const [first, second] = npcA < npcB ? [npcA, npcB] : [npcB, npcA];
+  const swapped = first !== npcA;
+  const mapTurn = (
+    who: 'first' | 'second',
+    text: string,
+    emote: EmoteType
+  ): NpcPairLine => ({
+    speaker:
+      who === 'first' ? (swapped ? 'b' : 'a') : swapped ? 'a' : 'b',
+    text,
+    emote,
+  });
+
+  const pairKey = `${first}__${second}`;
+
+  // 1. Baker Pip <-> Elder Rowan
+  if (pairKey === 'baker_pip__elder_rowan') {
+    if (lang === 'id') {
+      return [
+        mapTurn('first', 'Roti madu baru matang, Rowan!', 'heart'),
+        mapTurn('second', 'Harumnya sampai alun-alun!', 'spark'),
+        mapTurn('first', 'Siap menyambut Malam Panen!', 'coin'),
+      ];
+    }
+    if (lang === 'ja-ro') {
+      return [
+        mapTurn('first', 'Hachimitsu pan ga yaketa yo!', 'heart'),
+        mapTurn('second', 'Hiroba made ii kaori da ne!', 'spark'),
+        mapTurn('first', 'Shukakusai ga tanoshimi da!', 'coin'),
+      ];
+    }
+    return [
+      mapTurn('first', 'Fresh honey loaves, Rowan!', 'heart'),
+      mapTurn('second', 'The whole square smells cozy!', 'spark'),
+      mapTurn('first', 'Ready for Harvest Night!', 'coin'),
+    ];
+  }
+
+  // 2. Gardener Tessa <-> Miller Bram
+  if (pairKey === 'gardener_tessa__miller_bram') {
+    if (lang === 'id') {
+      return [
+        mapTurn('first', 'Air kincir mengalir deras hari ini.', 'leaf'),
+        mapTurn('second', 'Bagus untuk kebun berimu, Tessa!', 'spark'),
+        mapTurn('first', 'Mari jaga panen tetap subur!', 'heart'),
+      ];
+    }
+    if (lang === 'ja-ro') {
+      return [
+        mapTurn('first', 'Kyou wa mizu no nagare ga ii ne.', 'leaf'),
+        mapTurn('second', 'Hatake ni mo saikou da na, Tessa!', 'spark'),
+        mapTurn('first', 'Mina de shukaku wo mamorou!', 'heart'),
+      ];
+    }
+    return [
+      mapTurn('first', 'Creek flow looks strong today!', 'leaf'),
+      mapTurn('second', 'Great news for your berry rows!', 'spark'),
+      mapTurn('first', 'Here is to a rich harvest!', 'heart'),
+    ];
+  }
+
+  // 3. Bard Lyra <-> Elder Rowan
+  if (pairKey === 'bard_lyra__elder_rowan') {
+    if (lang === 'id') {
+      return [
+        mapTurn('first', '♪ Nada baru untuk festival! ♪', 'music'),
+        mapTurn('second', 'Warga pasti senang mendengarnya.', 'heart'),
+        mapTurn('first', 'Akan kunyanyikan tiap senja!', 'music'),
+      ];
+    }
+    if (lang === 'ja-ro') {
+      return [
+        mapTurn('first', '♪ Matsuri no shinkyoku da yo! ♪', 'music'),
+        mapTurn('second', 'Minna kitto yorokobu yo.', 'heart'),
+        mapTurn('first', 'Yuugata ni mata utau ne!', 'music'),
+      ];
+    }
+    return [
+      mapTurn('first', '♪ A new ballad for the square! ♪', 'music'),
+      mapTurn('second', 'Briarbrook loves your melodies.', 'heart'),
+      mapTurn('first', 'More verses at twilight!', 'music'),
+    ];
+  }
+
+  // 4. Florist Mira <-> Guard Aldric
+  if (pairKey === 'florist_mira__guard_aldric') {
+    if (lang === 'id') {
+      return [
+        mapTurn('first', 'Pasar Crownport ramai sekali!', 'leaf'),
+        mapTurn('second', 'Gerbang kota aman terkendali.', 'spark'),
+        mapTurn('first', 'Terima kasih pengawalannya!', 'heart'),
+      ];
+    }
+    if (lang === 'ja-ro') {
+      return [
+        mapTurn('first', 'Crownport no ichiba ga nigiyaka!', 'leaf'),
+        mapTurn('second', 'Mon no keibi wa makasete kure.', 'spark'),
+        mapTurn('first', 'Itsumo arigatou, Aldric!', 'heart'),
+      ];
+    }
+    return [
+      mapTurn('first', 'Crownport market is bustling!', 'leaf'),
+      mapTurn('second', 'All gates are safe and clear.', 'spark'),
+      mapTurn('first', 'Thanks for watching over us!', 'heart'),
+    ];
+  }
+
+  // 5. Florist Mira <-> Smith Garrick
+  if (pairKey === 'florist_mira__smith_garrick') {
+    if (lang === 'id') {
+      return [
+        mapTurn('first', 'Butuh bunga hias untuk bengkel?', 'leaf'),
+        mapTurn('second', 'Haha, besi dan mawar cocok juga!', 'spark'),
+        mapTurn('first', 'Kukirim seikat sore nanti!', 'heart'),
+      ];
+    }
+    if (lang === 'ja-ro') {
+      return [
+        mapTurn('first', 'Kajiba ni hana wa ikaga?', 'leaf'),
+        mapTurn('second', 'Tetsu to bara mo warukunai na!', 'spark'),
+        mapTurn('first', 'Yuugata ni todokeru ne!', 'heart'),
+      ];
+    }
+    return [
+      mapTurn('first', 'Fresh blooms for the forge?', 'leaf'),
+      mapTurn('second', 'Iron and roses go well together!', 'spark'),
+      mapTurn('first', 'I will save a bouquet for you!', 'heart'),
+    ];
+  }
+
+  // 6. Kael Explorer <-> Ranger Soren
+  if (pairKey === 'kael_explorer__ranger_soren') {
+    if (lang === 'id') {
+      return [
+        mapTurn('first', 'Jalur pinus makin ramai penjelajah.', 'spark'),
+        mapTurn('second', 'Api unggun selalu hangat untukmu.', 'leaf'),
+        mapTurn('first', 'Kita jaga rimba tetap lestari!', 'heart'),
+      ];
+    }
+    if (lang === 'ja-ro') {
+      return [
+        mapTurn('first', 'Mori no michi mo nigiyaka da ne.', 'spark'),
+        mapTurn('second', 'Takibi wa itsudemo atatakai zo.', 'leaf'),
+        mapTurn('first', 'Mori no himitsu wo mamorou!', 'heart'),
+      ];
+    }
+    return [
+      mapTurn('first', 'More travelers on the pine trail!', 'spark'),
+      mapTurn('second', 'The campfire is always warm.', 'leaf'),
+      mapTurn('first', 'Safe paths through Amberwood!', 'heart'),
+    ];
+  }
+
+  // Context-aware generic fallbacks (4 variants: festivalComplete, house >= 2, night/morning, default day)
+  const h = save.worldTime.hour;
+  const isNight = h >= 19 || h < 6;
+  const isMorning = h >= 6 && h < 11;
+
+  if (save.festivalComplete) {
+    if (lang === 'id') {
+      return [
+        mapTurn('first', 'Lentera festival masih berkilau!', 'spark'),
+        mapTurn('second', 'Berkat apoteker muda kita!', 'heart'),
+        mapTurn('first', 'Semoga damai selalu menyertai!', 'music'),
+      ];
+    }
+    if (lang === 'ja-ro') {
+      return [
+        mapTurn('first', 'Matsuri no akari ga kirei da ne!', 'spark'),
+        mapTurn('second', 'Wakai renkinjutsushi no okage da!', 'heart'),
+        mapTurn('first', 'Mura ni egao ga afureteru!', 'music'),
+      ];
+    }
+    return [
+      mapTurn('first', 'The festival lanterns still shine!', 'spark'),
+      mapTurn('second', 'Our young apothecary did wonders!', 'heart'),
+      mapTurn('first', 'Cheers to Briarbrook!', 'music'),
+    ];
+  }
+
+  if (save.house.level >= 2) {
+    if (lang === 'id') {
+      return [
+        mapTurn('first', 'Lihat pondok apoteker sekarang?', 'spark'),
+        mapTurn('second', 'Makin megah dan nyaman sekali!', 'heart'),
+      ];
+    }
+    if (lang === 'ja-ro') {
+      return [
+        mapTurn('first', 'Renkinjutsushi no ie wo mita?', 'spark'),
+        mapTurn('second', 'Totemo rippana goya ni natta ne!', 'heart'),
+      ];
+    }
+    return [
+      mapTurn('first', 'Seen the apothecary cottage lately?', 'spark'),
+      mapTurn('second', 'The renovation looks marvelous!', 'heart'),
+    ];
+  }
+
+  if (isNight) {
+    if (lang === 'id') {
+      return [
+        mapTurn('first', 'Kunang-kunang keluar malam ini.', 'spark'),
+        mapTurn('second', 'Hati-hati di jalan pulang ya.', 'heart'),
+      ];
+    }
+    if (lang === 'ja-ro') {
+      return [
+        mapTurn('first', 'Konya wa hotaru ga kirei da ne.', 'spark'),
+        mapTurn('second', 'Ki wo tsukete kaeru n da yo.', 'heart'),
+      ];
+    }
+    return [
+      mapTurn('first', 'Fireflies are glowing tonight.', 'spark'),
+      mapTurn('second', 'Peaceful evening, friend!', 'heart'),
+    ];
+  }
+
+  if (isMorning) {
+    if (lang === 'id') {
+      return [
+        mapTurn('first', 'Selamat pagi! Udara segar sekali.', 'leaf'),
+        mapTurn('second', 'Semoga harimu penuh berkah!', 'heart'),
+      ];
+    }
+    if (lang === 'ja-ro') {
+      return [
+        mapTurn('first', 'Ohayou! Asa no kaze ga saikou da.', 'leaf'),
+        mapTurn('second', 'Kyou mo ii ichinichi ni shiyou!', 'heart'),
+      ];
+    }
+    return [
+      mapTurn('first', 'Good morning! Crisp fresh air!', 'leaf'),
+      mapTurn('second', 'Wishing you a lovely day!', 'heart'),
+    ];
+  }
+
+  // Daytime fallback
+  if (lang === 'id') {
+    return [
+      mapTurn('first', 'Cuaca hari ini bersahabat.', 'leaf'),
+      mapTurn('second', 'Betul! Senang bertemu di jalan.', 'heart'),
+    ];
+  }
+  if (lang === 'ja-ro') {
+    return [
+      mapTurn('first', 'Kyou wa ii tenki da ne.', 'leaf'),
+      mapTurn('second', 'Sou da ne! Mata hanasou.', 'heart'),
+    ];
+  }
+  return [
+    mapTurn('first', 'Lovely weather we are having!', 'leaf'),
+    mapTurn('second', 'Always good to catch up!', 'heart'),
+  ];
+}
+
