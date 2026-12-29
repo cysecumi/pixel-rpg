@@ -1,0 +1,180 @@
+﻿Product Requirements Document (PRD) & Concept Planning
+Game 2D Top-Down Puzzle-RPG dengan Minigame Match-3 (Inspirasi: Guardian Tales x Candy Crush)
+
+
+Parameter Proyek
+	Keterangan Detail
+	Working Title
+	[Isi Nama Proyek]
+	Genre
+	2D Top-Down Action-Puzzle RPG + Minigame Match-3
+	Platform Target
+	Web Browser (Desktop & Mobile responsif) — opsional port Android
+	Status Dokumen
+	Draft v1.0 (Menunggu Keputusan Konsep)
+	Tanggal
+	29 Desember 2026
+	Bagian 1 — Product Requirements Document (PRD)
+1.1 Visi Produk & Pilar Pengalaman
+Dokumen ini menjadi kerangka kerja awal (baseline) untuk pengembangan game 2D Top-Down Puzzle-RPG bergaya Guardian Tales yang menggunakan mekanik Match-3 (Candy Crush) sebagai minigame terintegrasi. Semua nilai dalam tanda kurung bersifat fleksibel sampai keputusan konsep di Bagian 2 dikunci.
+
+
+Target Pemain: Pemain kasual hingga menengah yang menyukai eksplorasi dungeon ringan, cerita singkat, dan teka-teki taktis.
+
+
+Pilar Pengalaman Utama:
+
+
+* Eksplorasi Interaktif: Pemain bebas bergerak di dunia top-down untuk mencari petunjuk, rahasia, dan mekanisme ruangan.
+* Match-3 Berdampak Nyata: Minigame bukan sekadar pengisi waktu tempelan, melainkan alat untuk membuka segel, melumpuhkan mekanisme, atau mengalahkan musuh di dunia RPG.
+* Ritme Cepat: Setiap sesi teka-teki atau papan Match-3 dapat diselesaikan dalam 30–90 detik agar tidak mematahkan momentum eksplorasi.
+1.2 Alur Permainan Utama (Core Loop)
+* Eksplorasi: Pemain menjelajahi area dungeon atau peta desa (berjalan, bicara ke NPC, mendorong objek, menekan sakelar).
+* Penemuan Pemicu: Pemain menemukan pemicu teka-teki seperti pintu tersegel, altar elemen, peti terkunci, atau musuh penjaga.
+* Transisi Minigame: Layar membuka antarmuka Match-3 dengan aturan khusus sesuai konteks dunia RPG (misalnya mengumpulkan 15 tile Api untuk menyalakan obor altar).
+* Dampak ke Dunia RPG: Hasil Match-3 langsung mengubah kondisi overworld (pintu terbuka, jembatan muncul, shield boss pecah, atau item terkumpul).
+* Reward & Progresi: Pemain menerima hadiah (koin, relic, kunci, atau peningkatan statistik) yang mempermudah eksplorasi dan papan Match-3 berikutnya.
+1.3 Kebutuhan Fitur Utama (Functional Requirements)
+ID
+	Modul
+	Deskripsi Fitur
+	Prioritas
+	FR-01
+	Eksplorasi RPG
+	Gerakan top-down 4/8 arah (keyboard + virtual joystick mobile), kolisi tile, dan tombol interaksi aksi.
+	MVP
+	FR-02
+	Teka-Teki Overworld
+	Mekanisme dasar ala Guardian Tales: dorong blok, sakelar injak, obor, kunci pintu, dan NPC pemberi petunjuk.
+	MVP
+	FR-03
+	Engine Match-3
+	Grid 6x6 atau 7x7, tukar tile bersebelahan, deteksi match 3/4/5, gravitasi jatuh, dan validasi deadlock (auto-shuffle).
+	MVP
+	FR-04
+	Jembatan RPG ke Match-3
+	Sistem event untuk mengirim target/syarat dari ruangan RPG ke papan Match-3, lalu mengembalikan status Menang/Kalah.
+	MVP
+	FR-05
+	Booster & Sinergi RPG
+	Match 4/5 menciptakan tile spesial; status/gear karakter RPG memberi bonus (misalnya +2 langkah, skill pecahkan 1 baris).
+	P1
+	FR-06
+	Sistem Dialog & Cerita
+	Kotak dialog ringan untuk NPC, papan petunjuk, dan reaksi singkat saat teka-teki terpecahkan.
+	P1
+	FR-07
+	Penyimpanan Progres
+	Simpan posisi checkpoint, pintu terbuka, inventaris, dan progres level secara otomatis (localStorage).
+	P1
+	FR-08
+	Koleksi & Replayability
+	Ruangan rahasia dengan papan Match-3 opsional berhadiah tinggi (high score / bintang).
+	P2
+	1.4 Kebutuhan Non-Fungsional & Teknis
+* Performa: Stabil di 60 FPS pada browser desktop dan perangkat mobile kelas menengah.
+* Arsitektur State: Memisahkan OverworldScene (eksplorasi), Match3Scene (overlay minigame), dan GameStateManager (penyimpanan global inventaris, status teka-teki, dan flag cerita) agar mudah dikembangkan secara modular.
+* Desain Responsif: Tata letak UI nyaman pada layar landscape (desktop) maupun mobile.
+* Batasan Scope MVP: 1 dungeon/stage utuh (3–4 ruangan terhubung), 2–3 jenis teka-teki overworld, 2 variasi papan Match-3, dan 1 klimaks ruangan/boss.
+Bagian 2 — Planning Konsep (Opsi untuk Kamu Tentukan Sendiri)
+Pilih satu opsi pada setiap kategori di bawah ini untuk mengunci identitas game sebelum mulai masuk ke pembuatan kode atau aset.
+2.1 Peran Minigame Match-3 (Keputusan Terpenting)
+Opsi Integrasi
+	Cara Kerja
+	Kelebihan
+	Tantangan
+	1. Kunci & Segel Ruangan
+	Pemain menyelesaikan Match-3 bertema elemen untuk membuka pintu, mematikan jebakan, atau mengaktifkan mesin kuno.
+	Mudah dibuat; fokus kuat pada nuansa teka-teki.
+	Bisa terasa repetitif jika variasi tujuan papan kurang.
+	2. Pertarungan / Boss Break
+	Eksplorasi & puzzle biasa dilakukan real-time; saat melawan musuh elite/boss, Match-3 dipakai untuk menyerang & mengisi skill.
+	Sangat seru & strategis; terasa seperti RPG utuh.
+	Membutuhkan balancing HP, damage, dan animasi serangan.
+	3. Hibrida (Ruangan + Boss)
+	Pintu kecil pakai puzzle overworld cepat; segel besar & boss pakai Match-3 dengan mekanik berbeda.
+	Paling dekat dengan rasa Guardian Tales; variasi ritme tinggi.
+	Scope MVP sedikit lebih besar dibanding opsi 1.
+	4. Crafting & Alkimia
+	Bahan dikumpulkan di overworld, lalu Match-3 digunakan untuk meracik ramuan/kunci khusus demi melewati rintangan.
+	Cocok untuk tempo santai & fokus eksplorasi.
+	Kurang menegangkan di momen klimaks dungeon.
+	2.2 Tema Dunia & Cerita
+* Opsi A — Fantasi Ksatria Ringan: Dungeon, kastel, humor ringan, dan teka-teki klasik (paling dekat dengan nuansa Guardian Tales).
+* Opsi B — Reruntuhan Misteri / Elemen: Fokus pada simbol kuno, api/air/es/tanah, dan mekanisme altar yang langsung terhubung dengan warna tile Match-3.
+* Opsi C — Dunia Bertahan Hidup / Isekai: Karakter terlempar ke dunia asing; Match-3 merepresentasikan pemulihan energi, crafting, atau menembus badai sihir.
+* Opsi D — Kota/Desa Slice-of-Life: Menyelesaikan masalah warga desa lewat eksplorasi peta kecil dan minigame Match-3.
+2.3 Gaya Visual & Kamera
+* Opsi A — Top-Down Pixel Art (16x16 atau 32x32): Aset cepat dibuat, nuansa retro tajam, sangat cocok untuk dungeon ala Guardian Tales.
+* Opsi B — 2D Chibi / Kartun Bersih: Ekspresif dan ramah untuk pemain kasual, namun butuh konsistensi ilustrasi karakter & UI.
+* Opsi C — Isometric / 2.5D Simpel: Memberi kedalaman ruang teka-teki yang unik, tetapi perhitungan kolisi dan sorting layer lebih rumit.
+2.4 Aturan Tekanan di Papan Match-3
+* Opsi A — Berbasis Langkah (Move Limit): Pemain memiliki batas langkah (misalnya 15 langkah). Cocok untuk nuansa puzzle taktis yang tenang.
+* Opsi B — Berbasis Waktu (Timer): Batas waktu (misalnya 60 detik) atau bar bahaya yang terus naik. Cocok untuk jebakan menegangkan.
+* Opsi C — Berbasis Giliran Musuh (Turn-Based): Setiap beberapa langkah, musuh di atas papan menyerang atau mengunci 1–2 tile (es/batu/akar). Cocok untuk mode boss.
+2.5 Pilihan Tech Stack
+Stack
+	Cocok Untuk
+	Catatan Praktis
+	Phaser 3 + TypeScript + TailwindCSS
+	Prototipe cepat di browser & kontrol penuh atas logika tile/RPG.
+	Ringan, mudah di-deploy ke web, ideal untuk iterasi solo.
+	Godot 4 (2D)
+	Target jangka panjang ke Android/PC native dengan editor visual lengkap.
+	Fitur TileMap, animasi, dan UI bawaan sangat kuat.
+	Unity 2D
+	Proyek berskala besar atau rilis komersial dengan banyak plugin.
+	Kurva belajar dan ukuran build awal lebih berat.
+	Bagian 3 — Roadmap Eksekusi MVP (5 Minggu)
+Tahap
+	Target Utama
+	Output Terukur
+	Minggu 1 — Fondasi Match-3
+	Membangun papan 6x6 standalone (swap, deteksi match, gravitasi, target, reset).
+	Minigame Match-3 bisa dimainkan penuh dengan efek visual dasar.
+	Minggu 2 — Fondasi Overworld
+	Membuat 1 peta kecil dengan gerakan top-down, kolisi, 1 blok dorong, dan 1 sakelar.
+	Karakter bisa bergerak lancar dan berinteraksi dengan objek.
+	Minggu 3 — Jembatan Integrasi
+	Menghubungkan pintu/altar overworld agar memicu overlay Match-3 dan mengubah status dunia saat menang.
+	Alur penuh Overworld -> Match-3 -> Pintu Terbuka berjalan mulus.
+	Minggu 4 — Desain 1 Dungeon Mini
+	Menyusun 3–4 ruangan dengan kurva belajar alami (mudah -> kombinasi -> klimaks).
+	1 stage dungeon bisa dimainkan dari awal sampai tamat.
+	Minggu 5 — Polish & UI
+	Menambahkan SFX, musik latar, dialog singkat, auto-save, dan uji coba mobile/desktop.
+	Vertical Slice / MVP siap diuji oleh pemain lain.
+	Bagian 4 — Lembar Keputusan Final (Isi Sendiri)
+Kategori Keputusan
+	Pilihan Kamu
+	Catatan Tambahan
+	Nama Working Title
+	[Tulis di sini]
+	
+
+	Peran Match-3
+	[Pilih: 1 / 2 / 3 / 4]
+	
+
+	Tema Dunia & Cerita
+	[Pilih: A / B / C / D atau kustom]
+	
+
+	Gaya Visual
+	[Pilih: Pixel Art / Chibi 2D / Isometric]
+	
+
+	Aturan Kesulitan Match-3
+	[Pilih: Move Limit / Timer / Turn-Based]
+	
+
+	Tech Stack
+	[Pilih: Phaser 3 + TS / Godot 4 / Lainnya]
+	
+
+	Ukuran Grid Match-3
+	[Misal: 6x6 atau 7x7]
+	
+
+	Target Ruangan MVP
+	[Misal: 4 ruangan + 1 boss]
