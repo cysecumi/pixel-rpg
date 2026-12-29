@@ -166,6 +166,21 @@ class SoundEngine {
     this.tone(330, 0.25, 'sine', 0.05, 262);
     this.tone(262, 0.35, 'sine', 0.05, 196, 0.18);
   }
+
+  warp() {
+    const notes = [392, 523, 659, 784, 1047];
+    notes.forEach((n, i) => this.tone(n, 0.16, 'sine', 0.055, n * 1.06, i * 0.045));
+  }
+
+  merchantBell() {
+    this.tone(988, 0.22, 'triangle', 0.065, 988);
+    this.tone(1318, 0.32, 'sine', 0.06, 1318, 0.12);
+  }
+
+  coin() {
+    this.tone(1047, 0.08, 'sine', 0.065, 1175);
+    this.tone(1568, 0.18, 'triangle', 0.06, 1568, 0.055);
+  }
 }
 
 export const sound = new SoundEngine();

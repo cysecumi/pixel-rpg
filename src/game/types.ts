@@ -6,6 +6,9 @@ export type GameScreen =
   | 'DIALOG'
   | 'MATCH3'
   | 'SATCHEL'
+  | 'FAST_TRAVEL'
+  | 'MERCHANT'
+  | 'CITY_SHOP'
   | 'PAUSED'
   | 'VICTORY';
 
@@ -16,6 +19,11 @@ export type RegionId =
   | 'old_mill_creek'
   | 'sunbeam_shrine'
   | 'whispering_pinewood'
+  | 'royal_city'
+  | 'deep_forest'
+  | 'sunlit_harbor'
+  | 'crystal_mine'
+  | 'sakura_springs'
   | 'homestead_int';
 
 // Legacy alias kept for v1 save migration compatibility
@@ -72,6 +80,7 @@ export type TileChar =
   | ',' // wildflower grass
   | 'p' // dirt path
   | 'c' // cobblestone
+  | 'u' // royal city cream/marble paving
   | 'w' // water (solid)
   | 'b' // wooden bridge
   | 'T' // oak tree (solid)
@@ -85,8 +94,33 @@ export type TileChar =
   | 'I' // interior wood floor
   | 'W' // interior wood wall (solid)
   | 'R' // rug / mat
-  | 'm' // mossy forest floor (pinewood)
-  | 'k'; // dry channel bed (becomes walkable when sluice drains or bridge appears)
+  | 'm' // mossy forest floor (pinewood/deep forest)
+  | 'k' // dry channel bed
+  | 's' // coastal beach sand
+  | 'o' // deep ocean water (solid)
+  | 'K' // highland cliff rock (solid)
+  | 'h' // hot spring mineral water (solid)
+  | 'A' // sakura cherry-blossom tree (solid)
+  | 'q' // crystal mine quartz stone floor
+  | 't'; // sakura terrace wood/stone paving
+
+export type NpcSpriteRole =
+  | 'elder'
+  | 'baker'
+  | 'gardener'
+  | 'miller'
+  | 'explorer'
+  | 'guard'
+  | 'florist'
+  | 'smith'
+  | 'bard'
+  | 'ranger'
+  | 'merchant'
+  | 'captain'
+  | 'miner'
+  | 'shrine_keeper';
+
+export type EmoteType = 'heart' | 'music' | 'spark' | 'question' | 'coin' | 'leaf';
 
 export interface IngredientDef {
   id: IngredientId;
@@ -114,6 +148,8 @@ export interface FurnitureDef {
   cost: Partial<Record<MaterialId | IngredientId, number>>;
   coinCost?: number;
   lightRadius?: number;
+  stackable?: boolean;
+  stackHeight?: number;
   buff?: {
     bonusBrewSeconds?: number;
     scoreBonusPct?: number;
@@ -128,6 +164,7 @@ export interface PlacedItem {
   x: number;
   y: number;
   rotation: 0 | 1 | 2 | 3;
+  yLevel?: number;
   mapScope: 'homestead_ext' | 'homestead_int';
 }
 
@@ -135,7 +172,7 @@ export interface CropPlot {
   x: number;
   y: number;
   seedId: IngredientId | null;
-  growthStage: 0 | 1 | 2 | 3; // 3 = ready to harvest
+  growthStage: 0 | 1 | 2 | 3;
   watered: boolean;
 }
 
@@ -157,6 +194,7 @@ export interface NpcScheduleSlot {
   x: number;
   y: number;
   activity: 'idle' | 'working' | 'wandering' | 'visiting';
+  wanderRadius?: number;
   requiresFlag?: string;
   minAffinity?: number;
 }
@@ -181,8 +219,8 @@ export interface PuzzleEntity {
   regionId: RegionId;
   x: number;
   y: number;
-  state: number; // 0/1 lit/active, or rotation 0..3 for mirror
-  order?: number; // 1..4 for torch_sequence / chime_stone
+  state: number;
+  order?: number;
   linkedFlag: string;
 }
 
@@ -206,6 +244,59 @@ export interface WorldTimeState {
   hour: number; // 0..23
   minute: number; // 0..59
   paused: boolean;
+}
+
+export interface MerchantStockItem {
+  id: string;
+  kind: 'herb' | 'material' | 'seed' | 'bread' | 'coins_bundle';
+  itemId?: IngredientId | MaterialId;
+  amount: number;
+  price: number;
+  stock: number;
+  rare?: boolean;
+}
+
+export interface MerchantEventState {
+  day: number;
+  active: boolean;
+  regionId: RegionId;
+  x: number;
+  y: number;
+  startHour: number;
+  endHour: number;
+  stock: MerchantStockItem[];
+}
+
+export type CityShopId = 'city_herbs' | 'city_materials' | 'city_seeds' | 'city_bakery';
+
+export interface CityShopItem {
+  id: string;
+  kind: 'herb' | 'material' | 'seed' | 'bread';
+  itemId?: IngredientId | MaterialId;
+  amount: number;
+  price: number;
+  dailyStock: number;
+}
+
+export interface CityShopDef {
+  id: CityShopId;
+  x: number;
+  y: number;
+  stallBuildingId: string;
+  keeperRole: NpcSpriteRole;
+  accentColor: string;
+  buyItems: CityShopItem[];
+  acceptsHerbs: IngredientId[];
+  acceptsMaterials: MaterialId[];
+}
+
+export interface WaystoneDef {
+  id: string;
+  regionId: RegionId;
+  x: number;
+  y: number;
+  spawnX: number;
+  spawnY: number;
 }
 
 export interface RelicDef {
@@ -270,7 +361,7 @@ export interface LanternDef {
   regionId: RegionId;
   x: number;
   y: number;
-  litWhenFlag?: string; // undefined = always lit at dusk/night
+  litWhenFlag?: string;
 }
 
 export interface PickupDef {
@@ -302,9 +393,18 @@ export interface StationDef {
     | 'house_exit'
     | 'house_sign'
     | 'campfire'
-    | 'mirror_receptor';
+    | 'mirror_receptor'
+    | 'waystone'
+    | 'royal_banner'
+    | 'city_shop'
+    | 'hot_spring'
+    | 'lighthouse'
+    | 'mine_arch'
+    | 'torii_gate'
+    | 'sailboat';
   label: string;
   recipeId?: RecipeId;
+  shopId?: CityShopId;
   signText?: string[];
 }
 
@@ -324,7 +424,15 @@ export interface BuildingDef {
     | 'shrine_arch'
     | 'player_house'
     | 'echo_well'
-    | 'mirror_pedestal';
+    | 'mirror_pedestal'
+    | 'castle_keep'
+    | 'clock_tower'
+    | 'guild_hall'
+    | 'royal_fountain'
+    | 'market_stall_red'
+    | 'market_stall_blue'
+    | 'market_stall_gold'
+    | 'ranger_cabin';
 }
 
 export interface NpcDef {
@@ -333,9 +441,11 @@ export interface NpcDef {
   role: string;
   x: number;
   y: number;
-  sprite: 'elder' | 'baker' | 'gardener' | 'miller' | 'explorer';
+  sprite: NpcSpriteRole;
   favoriteGifts: Array<IngredientId | 'bread'>;
   schedule: NpcScheduleSlot[];
+  ambientLines?: Record<Language, string[]>;
+  isCitizen?: boolean; // extra ambient city/forest NPC
 }
 
 export interface RegionBounds {
@@ -363,6 +473,7 @@ export interface WorldMapDef {
   resources: ResourceNodeDef[];
   puzzles: PuzzleEntity[];
   npcs: NpcDef[];
+  waystones: WaystoneDef[];
   buildZone: { x: number; y: number; w: number; h: number };
 }
 
@@ -418,7 +529,7 @@ export interface SaveStateV1 {
   festivalComplete: boolean;
 }
 
-export interface SaveState {
+export interface SaveStateV2 {
   version: 2;
   language: Language;
   mapScope: MapScope;
@@ -426,7 +537,6 @@ export interface SaveState {
   playerX: number;
   playerY: number;
   playerDir: Direction;
-  // Saved outdoor position when stepping inside the cottage
   overworldReturnX: number;
   overworldReturnY: number;
   herbs: Record<IngredientId, number>;
@@ -444,13 +554,52 @@ export interface SaveState {
   flags: Record<string, boolean>;
   collectedPickups: string[];
   cratePositions: Record<string, { x: number; y: number }>;
-  harvestedNodes: Record<string, number>; // nodeId -> remaining HP (0 = depleted until next day)
-  puzzleStates: Record<string, number>; // puzzleId -> state
-  torchOrderBuffer: number[]; // tracks sequence pressed in sunbeam shrine
-  chimeOrderBuffer: number[]; // tracks sequence pressed in pinewood
+  harvestedNodes: Record<string, number>;
+  puzzleStates: Record<string, number>;
+  torchOrderBuffer: number[];
+  chimeOrderBuffer: number[];
   npcRelations: Record<string, NpcRelationState>;
   worldTime: WorldTimeState;
   house: HouseState;
+  muted: boolean;
+  festivalComplete: boolean;
+}
+
+export interface SaveState {
+  version: 3;
+  language: Language;
+  mapScope: MapScope;
+  zone: RegionId;
+  playerX: number;
+  playerY: number;
+  playerDir: Direction;
+  overworldReturnX: number;
+  overworldReturnY: number;
+  herbs: Record<IngredientId, number>;
+  materials: Record<MaterialId, number>;
+  seeds: Record<IngredientId, number>;
+  bread: number;
+  stamina: number;
+  maxStamina: number;
+  activeTool: ToolId;
+  relics: RelicId[];
+  craftedRecipes: RecipeId[];
+  bestScores: Partial<Record<RecipeId, number>>;
+  stars: Partial<Record<RecipeId, number>>;
+  coins: number;
+  flags: Record<string, boolean>;
+  collectedPickups: string[];
+  cratePositions: Record<string, { x: number; y: number }>;
+  harvestedNodes: Record<string, number>;
+  puzzleStates: Record<string, number>;
+  torchOrderBuffer: number[];
+  chimeOrderBuffer: number[];
+  npcRelations: Record<string, NpcRelationState>;
+  worldTime: WorldTimeState;
+  house: HouseState;
+  unlockedWaystones: RegionId[];
+  merchant: MerchantEventState;
+  cityShopStocks: Record<CityShopId, Record<string, number>>;
   muted: boolean;
   festivalComplete: boolean;
 }
@@ -462,7 +611,7 @@ export interface Match3Cell {
   id: number;
   ingredient: IngredientId;
   special: SpecialType;
-  jarHp: number; // 0 = clean, 1..2 = corked jam jar blocker
+  jarHp: number;
   clearing?: boolean;
   isNew?: boolean;
 }

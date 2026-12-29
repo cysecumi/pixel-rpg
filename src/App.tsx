@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BuildModeBar,
+  CityShopModal,
   DialogOverlay,
+  FastTravelModal,
   LanguageSwitcher,
+  MerchantModal,
   MiniMapWidget,
   PauseModal,
   SatchelModal,
@@ -17,17 +20,23 @@ import { sound } from './game/audio';
 import {
   canAffordFurniture,
   canAffordHouseUpgrade,
+  CITY_SHOPS,
   computeHouseBuffs,
+  createDefaultCityShopStocks,
   createInitialSave,
   deductFurnitureCost,
   FURNITURE,
+  generateMerchantEvent,
   hasIngredientsForRecipe,
+  HERB_SELL_PRICES,
   HOUSE_UPGRADES,
   isRecipeUnlocked,
+  MATERIAL_SELL_PRICES,
   RECIPES,
   TOOL_LIST,
 } from './game/data';
 import {
+  CITY_SHOP_UI,
   FURNITURE_TEXT,
   GATE_HINTS,
   getLocalizedNpcDialog,
@@ -43,11 +52,15 @@ import {
   SIGN_TEXTS,
   UI_TEXT,
   V2_UI,
+  V3_UI,
+  V4_UI,
   ZONE_SUBTITLES,
 } from './game/i18n';
-import { OverworldEngine, type InteractPrompt } from './game/overworld';
+import { OverworldEngine3D, type InteractPrompt } from './game/overworld3d';
 import { clearSave, hasSavedGame, loadSave, writeSave } from './game/storage';
 import type {
+  CityShopId,
+  CityShopItem,
   CropPlot,
   DialogChoice,
   DialogPayload,
@@ -57,11 +70,14 @@ import type {
   Language,
   Match3Result,
   MaterialId,
+  MerchantStockItem,
   PlacedItem,
   RecipeId,
+  RegionId,
   SaveState,
   ToastItem,
 } from './game/types';
+import { WORLD_MAP } from './game/worldMap';
 
 export default function App() {
   const [hasSave, setHasSave] = useState<boolean>(() => hasSavedGame());
@@ -71,6 +87,7 @@ export default function App() {
   const [prompt, setPrompt] = useState<InteractPrompt | null>(null);
   const [dialog, setDialog] = useState<DialogPayload | null>(null);
   const [activeRecipeId, setActiveRecipeId] = useState<RecipeId | null>(null);
+  const [activeShopId, setActiveShopId] = useState<CityShopId | null>(null);
   const [returnToMatch3OnResume, setReturnToMatch3OnResume] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [zoneBanner, setZoneBanner] = useState<{ name: string; subtitle: string } | null>(null);
@@ -79,9 +96,13 @@ export default function App() {
   const [buildMode, setBuildMode] = useState(false);
   const [selectedFurniture, setSelectedFurniture] = useState<FurnitureId>('garden_lantern');
   const [removeMode, setRemoveMode] = useState(false);
+  const [buildRotation, setBuildRotation] = useState<0 | 1 | 2 | 3>(0);
+  const [buildElevation, setBuildElevation] = useState(0);
+  const [cameraYawIndex, setCameraYawIndex] = useState<0 | 1 | 2 | 3>(0);
+  const [webglLost, setWebglLost] = useState(false);
 
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const engineRef = useRef<OverworldEngine | null>(null);
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const engineRef = useRef<OverworldEngine3D | null>(null);
   const saveRef = useRef(save);
   const screenRef = useRef(screen);
   const promptRef = useRef(prompt);
@@ -101,6 +122,7 @@ export default function App() {
   const lang = save.language;
   const t = UI_TEXT[lang];
   const v2 = V2_UI[lang];
+  const v4 = V4_UI[lang];
 
   useEffect(() => {
     sound.setMuted(save.muted);
@@ -134,9 +156,9 @@ export default function App() {
     setHasSave(true);
   }, []);
 
-  // Build Mode Place / Remove handlers invoked by OverworldEngine canvas clicks
+  // Build Mode Place / Remove handlers invoked by OverworldEngine3D raycast clicks
   const handleBuildPlace = useCallback(
-    (tx: number, ty: number) => {
+    (tx: number, ty: number, rotation: 0 | 1 | 2 | 3 = 0, yLevel = 0) => {
       const curr = saveRef.current;
       const fid = selectedFurnitureRef.current;
       const curLang = curr.language;
@@ -160,7 +182,8 @@ export default function App() {
         furnitureId: fid,
         x: tx,
         y: ty,
-        rotation: 0,
+        rotation,
+        yLevel,
         mapScope: scope,
       };
       const nextHouse =
@@ -181,7 +204,11 @@ export default function App() {
       const curr = saveRef.current;
       const scope = curr.mapScope === 'homestead_int' ? 'homestead_int' : 'homestead_ext';
       const list = scope === 'homestead_int' ? curr.house.interiorPlaced : curr.house.exteriorPlaced;
-      const hit = list.find((p) => p.x === tx && p.y === ty);
+      // Remove top-most stacked piece first!
+      const matches = list
+        .filter((p) => p.x === tx && p.y === ty)
+        .sort((a, b) => (b.yLevel ?? 0) - (a.yLevel ?? 0));
+      const hit = matches[0];
       if (!hit) return;
 
       // Refund 100% of crafting cost so building is cozy and stress-free!
@@ -208,17 +235,19 @@ export default function App() {
     [addToast, persistSave]
   );
 
-  // Boot the live Overworld Canvas engine
+  // Boot the live HD-2D Three.js World Engine in isolated empty div
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const engine = new OverworldEngine(canvas, saveRef.current, {
+    const mount = mountRef.current;
+    if (!mount) return;
+    const engine = new OverworldEngine3D(mount, saveRef.current, {
       onStateChange: persistSave,
       onPromptChange: setPrompt,
       onToast: addToast,
       onZoneBanner: showZoneBanner,
       onBuildPlaceRequest: handleBuildPlace,
       onBuildRemoveRequest: handleBuildRemove,
+      onWebglContextChange: setWebglLost,
+      onCameraYawChange: setCameraYawIndex,
     });
     engineRef.current = engine;
     engine.start();
@@ -228,7 +257,7 @@ export default function App() {
     };
   }, [addToast, handleBuildPlace, handleBuildRemove, persistSave, showZoneBanner]);
 
-  // Sync interactive flag, worldTime pause, build mode, and latest save into engine
+  // Sync interactive flag, worldTime pause, build mode, rotation, elevation, and latest save
   useEffect(() => {
     const playing = screen === 'PLAYING';
     engineRef.current?.setInteractive(playing);
@@ -245,6 +274,14 @@ export default function App() {
   useEffect(() => {
     engineRef.current?.setBuildMode(buildMode, selectedFurniture, removeMode);
   }, [buildMode, selectedFurniture, removeMode]);
+
+  useEffect(() => {
+    engineRef.current?.setBuildRotation(buildRotation);
+  }, [buildRotation]);
+
+  useEffect(() => {
+    engineRef.current?.setBuildElevation(buildElevation);
+  }, [buildElevation]);
 
   // Auto-turn off build mode if player leaves Homestead/Interior
   const canBuildHere =
@@ -320,6 +357,8 @@ export default function App() {
       stamina: curr.maxStamina,
       harvestedNodes: {},
       npcRelations: nextRels,
+      merchant: generateMerchantEvent(nextDay, 6),
+      cityShopStocks: createDefaultCityShopStocks(),
       worldTime: { ...curr.worldTime, day: nextDay, hour: 6, minute: 0 },
       house: { ...curr.house, crops: nextCrops },
     });
@@ -328,6 +367,189 @@ export default function App() {
     setDialog(null);
     setScreen('PLAYING');
   }, [addToast, persistSave]);
+
+  const handleFastTravel = useCallback(
+    (regionId: RegionId) => {
+      const ws = WORLD_MAP.waystones.find((w) => w.regionId === regionId);
+      if (!ws) return;
+      const curr = saveRef.current;
+      sound.warp();
+      persistSave({
+        ...curr,
+        mapScope: 'overworld',
+        zone: regionId,
+        playerX: ws.spawnX,
+        playerY: ws.spawnY,
+        playerDir: 'down',
+      });
+      setBuildMode(false);
+      setScreen('PLAYING');
+      showZoneBanner(REGION_NAMES[curr.language][regionId], ZONE_SUBTITLES[curr.language][regionId]);
+    },
+    [persistSave, showZoneBanner]
+  );
+
+  const handleBuyMerchantItem = useCallback(
+    (item: MerchantStockItem) => {
+      const curr = saveRef.current;
+      if (!curr.merchant?.active) return;
+      const slot = curr.merchant.stock.find((s) => s.id === item.id);
+      if (!slot || slot.stock <= 0) return;
+      if (curr.coins < slot.price) {
+        addToast(
+          curr.language === 'id' ? 'Koin tidak cukup!' : curr.language === 'ja-ro' ? 'Coin ga tarinai!' : 'Not enough coins!',
+          'warn'
+        );
+        sound.invalidSwap();
+        return;
+      }
+
+      let herbs = curr.herbs;
+      let materials = curr.materials;
+      let seeds = curr.seeds;
+      let bread = curr.bread;
+      let label = '';
+
+      if (slot.kind === 'herb' && slot.itemId) {
+        const hid = slot.itemId as IngredientId;
+        herbs = { ...herbs, [hid]: (herbs[hid] ?? 0) + slot.amount };
+        label = `+${slot.amount} ${INGREDIENT_TEXT[curr.language][hid].name}`;
+      } else if (slot.kind === 'material' && slot.itemId) {
+        const mid = slot.itemId as MaterialId;
+        materials = { ...materials, [mid]: (materials[mid] ?? 0) + slot.amount };
+        label = `+${slot.amount} ${MATERIAL_TEXT[curr.language][mid]}`;
+      } else if (slot.kind === 'seed' && slot.itemId) {
+        const sid = slot.itemId as IngredientId;
+        seeds = { ...seeds, [sid]: (seeds[sid] ?? 0) + slot.amount };
+        label = `+${slot.amount} ${INGREDIENT_TEXT[curr.language][sid].name} ${V3_UI[curr.language].seedSuffix}`;
+      } else if (slot.kind === 'bread') {
+        bread += slot.amount;
+        label = `+${slot.amount} ${V2_UI[curr.language].breadLabel}`;
+      }
+
+      const nextStock = curr.merchant.stock.map((s) =>
+        s.id === slot.id ? { ...s, stock: Math.max(0, s.stock - 1) } : s
+      );
+      persistSave({
+        ...curr,
+        coins: curr.coins - slot.price,
+        herbs,
+        materials,
+        seeds,
+        bread,
+        merchant: { ...curr.merchant, stock: nextStock },
+      });
+      sound.coin();
+      engineRef.current?.spawnFloatingText(curr.playerX, curr.playerY, `-${slot.price}`, '#ff9e82');
+      addToast(label, 'success');
+    },
+    [addToast, persistSave]
+  );
+
+  const handleBuyCityShopItem = useCallback(
+    (shopId: CityShopId, item: CityShopItem) => {
+      const curr = saveRef.current;
+      const curLang = curr.language;
+      const shopStocks = curr.cityShopStocks?.[shopId] ?? {};
+      const remaining = shopStocks[item.id] ?? item.dailyStock;
+      if (remaining <= 0) return;
+      if (curr.coins < item.price) {
+        addToast(CITY_SHOP_UI[curLang].notEnoughCoins, 'warn');
+        sound.invalidSwap();
+        return;
+      }
+
+      let herbs = curr.herbs;
+      let materials = curr.materials;
+      let seeds = curr.seeds;
+      let bread = curr.bread;
+      let label = '';
+
+      if (item.kind === 'herb' && item.itemId) {
+        const hid = item.itemId as IngredientId;
+        herbs = { ...herbs, [hid]: (herbs[hid] ?? 0) + item.amount };
+        label = `+${item.amount} ${INGREDIENT_TEXT[curLang][hid].name}`;
+      } else if (item.kind === 'material' && item.itemId) {
+        const mid = item.itemId as MaterialId;
+        materials = { ...materials, [mid]: (materials[mid] ?? 0) + item.amount };
+        label = `+${item.amount} ${MATERIAL_TEXT[curLang][mid]}`;
+      } else if (item.kind === 'seed' && item.itemId) {
+        const sid = item.itemId as IngredientId;
+        seeds = { ...seeds, [sid]: (seeds[sid] ?? 0) + item.amount };
+        label = `+${item.amount} ${INGREDIENT_TEXT[curLang][sid].name} ${V3_UI[curLang].seedSuffix}`;
+      } else {
+        bread += item.amount;
+        label = `+${item.amount} ${V2_UI[curLang].breadLabel}`;
+      }
+
+      persistSave({
+        ...curr,
+        coins: curr.coins - item.price,
+        herbs,
+        materials,
+        seeds,
+        bread,
+        cityShopStocks: {
+          ...curr.cityShopStocks,
+          [shopId]: {
+            ...shopStocks,
+            [item.id]: Math.max(0, remaining - 1),
+          },
+        },
+      });
+      sound.coin();
+      engineRef.current?.spawnFloatingText(curr.playerX, curr.playerY, `-${item.price}`, '#ff9e82');
+      addToast(label, 'success');
+    },
+    [addToast, persistSave]
+  );
+
+  const handleSellCityShopItem = useCallback(
+    (kind: 'herb' | 'material', itemId: IngredientId | MaterialId, qty: number) => {
+      const curr = saveRef.current;
+      const curLang = curr.language;
+      if (qty <= 0) return;
+
+      if (kind === 'herb') {
+        const hid = itemId as IngredientId;
+        const owned = curr.herbs[hid] ?? 0;
+        const sellQty = Math.min(owned, qty);
+        if (sellQty <= 0) return;
+        const total = HERB_SELL_PRICES[hid] * sellQty;
+        persistSave({
+          ...curr,
+          coins: curr.coins + total,
+          herbs: { ...curr.herbs, [hid]: owned - sellQty },
+        });
+        sound.coin();
+        engineRef.current?.spawnCelebrationBurst(curr.playerX, curr.playerY, '#ffd859', 10);
+        engineRef.current?.spawnFloatingText(curr.playerX, curr.playerY, `+${total}`, '#ffd859');
+        addToast(
+          `+${total} ${CITY_SHOP_UI[curLang].currencyName} · ${INGREDIENT_TEXT[curLang][hid].name} ×${sellQty}`,
+          'success'
+        );
+      } else {
+        const mid = itemId as MaterialId;
+        const owned = curr.materials[mid] ?? 0;
+        const sellQty = Math.min(owned, qty);
+        if (sellQty <= 0) return;
+        const total = MATERIAL_SELL_PRICES[mid] * sellQty;
+        persistSave({
+          ...curr,
+          coins: curr.coins + total,
+          materials: { ...curr.materials, [mid]: owned - sellQty },
+        });
+        sound.coin();
+        engineRef.current?.spawnCelebrationBurst(curr.playerX, curr.playerY, '#ffd859', 10);
+        engineRef.current?.spawnFloatingText(curr.playerX, curr.playerY, `+${total}`, '#ffd859');
+        addToast(
+          `+${total} ${CITY_SHOP_UI[curLang].currencyName} · ${MATERIAL_TEXT[curLang][mid]} ×${sellQty}`,
+          'success'
+        );
+      }
+    },
+    [addToast, persistSave]
+  );
 
   const handleNpcInteraction = useCallback(
     (npc: NonNullable<InteractPrompt['npc']>) => {
@@ -414,7 +636,8 @@ export default function App() {
               return;
             }
             persistSave({ ...s, coins: s.coins - 20, bread: s.bread + 1 });
-            sound.pickupHerb();
+            sound.coin();
+            engineRef.current?.spawnFloatingText(s.playerX, s.playerY, '-20', '#ff9e82');
             addToast(`+1 ${curV2.breadLabel}`, 'success');
             setDialog(null);
             setScreen('PLAYING');
@@ -438,7 +661,8 @@ export default function App() {
               coins: s.coins - 15,
               seeds: { ...s.seeds, sunberry: (s.seeds.sunberry ?? 0) + 1 },
             });
-            sound.pickupHerb();
+            sound.coin();
+            engineRef.current?.spawnFloatingText(s.playerX, s.playerY, '-15', '#ff9e82');
             addToast('+1 Sunberry Seed', 'success');
             setDialog(null);
             setScreen('PLAYING');
@@ -461,7 +685,8 @@ export default function App() {
               coins: s.coins - 30,
               materials: { ...s.materials, wood: s.materials.wood + 5 },
             });
-            sound.pickupHerb();
+            sound.coin();
+            engineRef.current?.spawnFloatingText(s.playerX, s.playerY, '-30', '#ff9e82');
             addToast(`+5 ${MATERIAL_TEXT[curLang].wood}`, 'success');
           },
         });
@@ -478,7 +703,8 @@ export default function App() {
               coins: s.coins - 40,
               materials: { ...s.materials, stone: s.materials.stone + 5 },
             });
-            sound.pickupHerb();
+            sound.coin();
+            engineRef.current?.spawnFloatingText(s.playerX, s.playerY, '-40', '#ff9e82');
             addToast(`+5 ${MATERIAL_TEXT[curLang].stone}`, 'success');
           },
         });
@@ -496,7 +722,7 @@ export default function App() {
                 const needStr = Object.entries(HOUSE_UPGRADES[nextLv].cost)
                   .map(([m, q]) => `${q} ${MATERIAL_TEXT[curLang][m as MaterialId]}`)
                   .join(', ');
-                addToast(`${needStr}, ${upgCheck.coinCost}g`, 'warn');
+                addToast(`${needStr}, ${upgCheck.coinCost} ${CITY_SHOP_UI[curLang].currencyName}`, 'warn');
                 sound.invalidSwap();
                 return;
               }
@@ -511,6 +737,7 @@ export default function App() {
                 house: { ...s.house, level: nextLv },
               });
               sound.victory();
+              engineRef.current?.spawnFloatingText(s.playerX, s.playerY, `-${upgCheck.coinCost}`, '#ff9e82');
               addToast(`${curV2.houseLv(nextLv)}!`, 'success');
               setDialog(null);
               setScreen('PLAYING');
@@ -548,6 +775,12 @@ export default function App() {
     const curLang = curSave.language;
     const curT = UI_TEXT[curLang];
     const curV2 = V2_UI[curLang];
+
+    if (current.kind === 'merchant') {
+      sound.merchantBell();
+      setScreen('MERCHANT');
+      return;
+    }
 
     if (current.kind === 'npc' && current.npc) {
       handleNpcInteraction(current.npc);
@@ -615,7 +848,7 @@ export default function App() {
         if (solved && !nextFlags.meadow_mirror_solved) {
           nextFlags.meadow_mirror_solved = true;
           sound.gateOpen();
-          engineRef.current?.spawnCelebrationBurst(18, 25, '#ffe582', 24);
+          engineRef.current?.spawnCelebrationBurst(21, 41, '#ffe582', 24);
           addToast(
             curLang === 'id'
               ? 'Cahaya mentari mengenai kristal! Pecahan kaca & koin muncul.'
@@ -633,7 +866,7 @@ export default function App() {
         const isOpen = Boolean(curSave.flags.mill_sluice_open);
         const nextOpen = !isOpen;
         sound.gateOpen();
-        engineRef.current?.spawnCelebrationBurst(55, 25, '#8cd8ff', 20);
+        engineRef.current?.spawnCelebrationBurst(70, 39, '#8cd8ff', 20);
         addToast(
           nextOpen
             ? curLang === 'id'
@@ -855,6 +1088,30 @@ export default function App() {
     // Stations
     if (current.kind === 'station' && current.station) {
       const st = current.station;
+      if (st.kind === 'city_shop' && st.shopId && CITY_SHOPS[st.shopId]) {
+        sound.merchantBell();
+        setActiveShopId(st.shopId);
+        setScreen('CITY_SHOP');
+        return;
+      }
+      if (st.kind === 'waystone') {
+        sound.click();
+        setScreen('FAST_TRAVEL');
+        return;
+      }
+      if (st.kind === 'royal_banner') {
+        openDialog({
+          speaker: curLang === 'id' ? 'Panji Kerajaan Crownport' : curLang === 'ja-ro' ? 'Crownport no Hata' : 'Crownport Royal Banner',
+          lines: [
+            curLang === 'id'
+              ? 'Bendera emas berkibar menyambut apoteker, pengelana, dan karavan Marco dari seluruh penjuru negeri.'
+              : curLang === 'ja-ro'
+              ? 'Ougon no hata ga outo no minato to mori wo musunde iru.'
+              : 'Gold-trimmed banners welcome apothecaries, rangers, and Marco’s caravan from across the realm.',
+          ],
+        });
+        return;
+      }
       if (st.kind === 'house_door') {
         engineRef.current?.enterHouse();
         return;
@@ -904,6 +1161,42 @@ export default function App() {
               ? 'Putar kedua cermin di sebelah barat agar berkas sinar mentari mengarah lurus ke timur mengenai kristal ini!'
               : 'Rotate both mirrors to the west so the golden sunbeam shoots east into this crystal!',
           ],
+        });
+        return;
+      }
+      if (st.kind === 'hot_spring') {
+        persistSave({ ...curSave, stamina: curSave.maxStamina });
+        sound.water();
+        sound.gift();
+        engineRef.current?.spawnCelebrationBurst(st.x, st.y, '#88f2ee', 18);
+        addToast(V4_UI[curLang].hotSpringToast, 'success');
+        return;
+      }
+      if (st.kind === 'lighthouse') {
+        openDialog({
+          speaker: curLang === 'id' ? 'Mercusuar Pelabuhan Cahaya' : curLang === 'ja-ro' ? 'Minato no Toudai' : 'Sunlit Harbor Lighthouse',
+          lines: V4_UI[curLang].lighthouseLines,
+        });
+        return;
+      }
+      if (st.kind === 'mine_arch') {
+        openDialog({
+          speaker: curLang === 'id' ? 'Gerbang Tambang Kristal' : curLang === 'ja-ro' ? 'Suishou Kouzan' : 'Crystal Mine Entrance',
+          lines: V4_UI[curLang].mineLines,
+        });
+        return;
+      }
+      if (st.kind === 'torii_gate') {
+        openDialog({
+          speaker: curLang === 'id' ? 'Gerbang Torii Sakura' : curLang === 'ja-ro' ? 'Sakura no Torii' : 'Sakura Torii Gate',
+          lines: V4_UI[curLang].toriiLines,
+        });
+        return;
+      }
+      if (st.kind === 'sailboat') {
+        openDialog({
+          speaker: curLang === 'id' ? 'Perahu Layar Dermaga' : curLang === 'ja-ro' ? 'Minato no Hansen' : 'Harbor Sailboat',
+          lines: V4_UI[curLang].sailboatLines,
         });
         return;
       }
@@ -975,7 +1268,13 @@ export default function App() {
           setReturnToMatch3OnResume(true);
           setScreen('PAUSED');
           sound.click();
-        } else if (screenRef.current === 'SATCHEL') {
+        } else if (
+          screenRef.current === 'SATCHEL' ||
+          screenRef.current === 'FAST_TRAVEL' ||
+          screenRef.current === 'MERCHANT' ||
+          screenRef.current === 'CITY_SHOP'
+        ) {
+          setActiveShopId(null);
           setScreen('PLAYING');
           sound.click();
         } else if (screenRef.current === 'PAUSED') {
@@ -1012,9 +1311,34 @@ export default function App() {
           }
           return;
         }
-        if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') {
+        if (e.code === 'KeyQ') {
+          engineRef.current?.rotateCamera(-1);
+          return;
+        }
+        if (e.code === 'KeyE') {
+          engineRef.current?.rotateCamera(1);
+          return;
+        }
+        if (e.code === 'KeyF' || e.code === 'Space' || e.code === 'Enter') {
           handleInteract();
           return;
+        }
+        if (buildModeRef.current) {
+          if (e.code === 'KeyR') {
+            setBuildRotation((r) => ((r + 1) % 4) as 0 | 1 | 2 | 3);
+            sound.click();
+            return;
+          }
+          if (e.code === 'BracketRight') {
+            setBuildElevation((lv) => Math.min(3, lv + 1));
+            sound.click();
+            return;
+          }
+          if (e.code === 'BracketLeft') {
+            setBuildElevation((lv) => Math.max(0, lv - 1));
+            sound.click();
+            return;
+          }
         }
         if (e.code === 'KeyI') {
           setJournalTab('recipes');
@@ -1081,6 +1405,7 @@ export default function App() {
       };
       persistSave(next);
       engineRef.current?.spawnCelebrationBurst(curr.playerX, curr.playerY, '#ffd859', 24);
+      engineRef.current?.spawnFloatingText(curr.playerX, curr.playerY, `+${recipe.coinReward}`, '#ffd859');
       const recipeName = RECIPE_TEXT[curr.language][result.recipeId].name;
       addToast(UI_TEXT[curr.language].toastBrewed(recipeName, recipe.coinReward), 'success');
     },
@@ -1137,15 +1462,24 @@ export default function App() {
   const hasPuzzles = engineRef.current?.hasPuzzlesInCurrentRegion() ?? false;
 
   return (
-    <div className="relative w-full h-full overflow-hidden bg-[#2c3e26]">
-      {/* Live Seamless Pixel-Art Open-World Canvas */}
-      <canvas
-        ref={canvasRef}
+    <div className="relative w-full h-full overflow-hidden bg-[#1b2b20]">
+      {/* Live Seamless HD-2D 3D World Mount (isolated from React re-renders) */}
+      <div
+        ref={mountRef}
         onPointerMove={(e) => engineRef.current?.handleCanvasPointerMove(e.clientX, e.clientY)}
         onPointerDown={(e) => engineRef.current?.handleCanvasPointerDown(e.clientX, e.clientY)}
-        className={`block w-full h-full pixelated ${buildMode ? 'cursor-crosshair' : ''}`}
-        aria-label="Hearth and Mortar: Briarbrook open world"
+        className={`relative w-full h-full ${buildMode ? 'cursor-crosshair' : ''}`}
+        aria-label="Hearth and Mortar: Briarbrook 3D world"
       />
+
+      {webglLost && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1e140e]/92 p-4">
+          <div className="pixel-panel max-w-[380px] p-5 text-center">
+            <h2 className="text-xl font-bold text-[#2e2017] mb-2">{v4.webglLostTitle}</h2>
+            <p className="text-sm text-[#4f3b2c]">{v4.webglLostDesc}</p>
+          </div>
+        </div>
+      )}
 
       {/* Zone Transition Banner */}
       {zoneBanner && screen === 'PLAYING' && (
@@ -1172,7 +1506,7 @@ export default function App() {
               Hearth &amp; Mortar
             </h1>
             <div className="text-sm font-bold text-[#b06e1e] mb-3 tracking-wide">
-              Briarbrook Open-World v2.0
+              Briarbrook &amp; Crownport · HD-2D 3D
             </div>
             <p className="text-sm text-[#4f3b2c] mb-5 leading-relaxed">{t.titleDesc}</p>
 
@@ -1208,9 +1542,9 @@ export default function App() {
             <div className="pt-3 border-t-2 border-[#d9c69e] text-xs text-[#654f3d] flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
               <span>{t.ctrlMove}</span>
               <span aria-hidden="true">·</span>
-              <span>{t.ctrlAct}</span>
+              <span>{v4.ctrlRotate}</span>
               <span aria-hidden="true">·</span>
-              <span>{t.ctrlRecipes}</span>
+              <span>{v4.ctrlAct3d}</span>
               <span aria-hidden="true">·</span>
               <span>{v2.buildBtn}: B</span>
             </div>
@@ -1246,9 +1580,15 @@ export default function App() {
         />
       )}
 
-      {/* Live Pixel Minimap */}
+      {/* Live Pixel Minimap + Q/E 3D Camera Compass */}
       {screen === 'PLAYING' && !buildMode && (
-        <MiniMapWidget engineRef={engineRef} language={lang} zone={save.zone} />
+        <MiniMapWidget
+          engineRef={engineRef}
+          language={lang}
+          zone={save.zone}
+          cameraYawIndex={cameraYawIndex}
+          onRotateCamera={(step) => engineRef.current?.rotateCamera(step)}
+        />
       )}
 
       {/* Tool Hotbar (desktop) */}
@@ -1263,15 +1603,25 @@ export default function App() {
         />
       )}
 
-      {/* Homestead Build Mode Bar */}
+      {/* Homestead 3D Stackable Build Mode Bar */}
       {screen === 'PLAYING' && buildMode && (
         <BuildModeBar
           save={save}
           selectedId={selectedFurniture}
           removeMode={removeMode}
+          rotation={buildRotation}
+          elevation={buildElevation}
           onSelectFurniture={(id) => {
             setSelectedFurniture(id);
             setRemoveMode(false);
+            sound.click();
+          }}
+          onRotate={() => {
+            setBuildRotation((r) => ((r + 1) % 4) as 0 | 1 | 2 | 3);
+            sound.click();
+          }}
+          onElevationChange={(lv) => {
+            setBuildElevation(lv);
             sound.click();
           }}
           onToggleRemove={() => {
@@ -1294,7 +1644,7 @@ export default function App() {
             className="pixel-btn bg-[#e59a24] text-[#fffdf5] px-4 py-2 text-sm font-bold flex items-center gap-2 whitespace-nowrap cursor-pointer"
           >
             <span className="font-mono text-xs bg-[#2e1f16]/80 px-1.5 py-0.5 text-[#ffe285]">
-              E
+              F
             </span>
             <span>{prompt.label}</span>
           </button>
@@ -1354,6 +1704,45 @@ export default function App() {
           onEatBread={handleEatBread}
           onClose={() => {
             sound.click();
+            setScreen('PLAYING');
+          }}
+        />
+      )}
+
+      {/* Fast-Travel Waystones Modal */}
+      {screen === 'FAST_TRAVEL' && (
+        <FastTravelModal
+          save={save}
+          onTravel={handleFastTravel}
+          onClose={() => {
+            sound.click();
+            setScreen('PLAYING');
+          }}
+        />
+      )}
+
+      {/* Traveling Merchant Marco Caravan Shop */}
+      {screen === 'MERCHANT' && save.merchant && (
+        <MerchantModal
+          save={save}
+          onBuy={handleBuyMerchantItem}
+          onClose={() => {
+            sound.click();
+            setScreen('PLAYING');
+          }}
+        />
+      )}
+
+      {/* Crownport City Corner Market Stalls */}
+      {screen === 'CITY_SHOP' && activeShopId && (
+        <CityShopModal
+          save={save}
+          shopId={activeShopId}
+          onBuy={handleBuyCityShopItem}
+          onSell={handleSellCityShopItem}
+          onClose={() => {
+            sound.click();
+            setActiveShopId(null);
             setScreen('PLAYING');
           }}
         />

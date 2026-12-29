@@ -1,13 +1,18 @@
 import { sound } from './audio';
 import {
+  CITY_SHOPS,
+  createDefaultCityShopStocks,
   FURNITURE,
-  getNpcPositionAtHour,
+  generateMerchantEvent,
+  getNpcScheduleTarget,
   getTimePhase,
   INGREDIENTS,
 } from './data';
 import {
+  CITY_SHOP_UI,
   FURNITURE_TEXT,
   GATE_HINTS,
+  getNpcAmbientChatter,
   getStationPromptLabel,
   INGREDIENT_TEXT,
   MATERIAL_TEXT,
@@ -15,17 +20,20 @@ import {
   REGION_NAMES,
   RELIC_TEXT,
   UI_TEXT,
+  V3_UI,
   ZONE_SUBTITLES,
 } from './i18n';
 import {
   drawBridge,
   drawBuilding,
   drawCharacter,
+  drawChatterBubble,
   drawCobble,
   drawCrate,
   drawCrop,
   drawDirtPath,
   drawDock,
+  drawEmoteBubble,
   drawFence,
   drawFurniture,
   drawGate,
@@ -35,6 +43,7 @@ import {
   drawInteriorRugTile,
   drawInteriorWall,
   drawLantern,
+  drawMerchantWagon,
   drawMossFloor,
   drawOakTree,
   drawPickup,
@@ -42,6 +51,7 @@ import {
   drawPlate,
   drawPuzzleEntity,
   drawResourceNode,
+  drawRoyalPaving,
   drawStation,
   drawStoneSteps,
   drawStoneWall,
@@ -53,6 +63,7 @@ import {
 import type {
   CropPlot,
   Direction,
+  EmoteType,
   FurnitureId,
   IngredientId,
   NpcDef,
@@ -81,7 +92,7 @@ export interface InteractPrompt {
   label: string;
   targetX: number;
   targetY: number;
-  kind: 'npc' | 'station' | 'gate' | 'resource' | 'puzzle' | 'crop' | 'furniture';
+  kind: 'npc' | 'station' | 'gate' | 'resource' | 'puzzle' | 'crop' | 'furniture' | 'merchant';
   npc?: NpcDef;
   station?: StationDef;
   gateId?: string;
@@ -112,7 +123,44 @@ interface Particle {
   size: number;
 }
 
+interface FloatingText {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+
+interface NpcRuntime {
+  x: number;
+  y: number;
+  dir: Direction;
+  walkTimer: number;
+  wanderX: number;
+  wanderY: number;
+  wanderPause: number;
+  emote: EmoteType | null;
+  emoteTimer: number;
+  chatterText: string | null;
+  chatterTimer: number;
+  chatterCooldown: number;
+}
+
 const SOLID_TILES = new Set(['w', 'T', 'P', 'H', 'S', 'F', 'W']);
+
+const NPC_EMOTE_POOL: Record<string, EmoteType[]> = {
+  elder_rowan: ['spark', 'leaf'],
+  baker_pip: ['heart', 'coin'],
+  gardener_tessa: ['leaf', 'heart'],
+  miller_bram: ['spark', 'coin'],
+  kael_explorer: ['question', 'spark'],
+  guard_aldric: ['spark', 'question'],
+  florist_mira: ['heart', 'leaf'],
+  smith_garrick: ['spark', 'coin'],
+  bard_lyra: ['music', 'heart'],
+  ranger_soren: ['leaf', 'question'],
+};
 
 export class OverworldEngine {
   private canvas: HTMLCanvasElement;
@@ -140,7 +188,9 @@ export class OverworldEngine {
   private lastSavedPosAt = 0;
   private lastPromptKey = '';
   private particles: Particle[] = [];
+  private floatingTexts: FloatingText[] = [];
   private petals: Array<{ x: number; y: number; speed: number; drift: number; color: string }> = [];
+  private npcStates: Map<string, NpcRuntime> = new Map();
 
   // Build Mode state mirrored from React
   private buildMode = false;
@@ -161,7 +211,9 @@ export class OverworldEngine {
     this.camX = this.px * TILE;
     this.camY = this.py * TILE;
 
-    for (let i = 0; i < 34; i++) {
+    this.initNpcRuntimes(initialSave);
+
+    for (let i = 0; i < 48; i++) {
       this.petals.push({
         x: Math.random() * WORLD_W * TILE,
         y: Math.random() * WORLD_H * TILE,
@@ -170,6 +222,34 @@ export class OverworldEngine {
         color: i % 3 === 0 ? '#ffe7a3' : i % 3 === 1 ? '#fff7e0' : '#f7b2c0',
       });
     }
+  }
+
+  private initNpcRuntimes(state: SaveState) {
+    this.npcStates.clear();
+    WORLD_MAP.npcs.forEach((npc, idx) => {
+      const target = getNpcScheduleTarget(npc, state);
+      this.npcStates.set(npc.id, {
+        x: target.x,
+        y: target.y,
+        dir: 'down',
+        walkTimer: 0,
+        wanderX: target.x,
+        wanderY: target.y,
+        wanderPause: 0.8 + (idx % 4) * 0.7,
+        emote: null,
+        emoteTimer: 0,
+        chatterText: null,
+        chatterTimer: 0,
+        chatterCooldown: 1.5 + (idx % 5) * 1.1,
+      });
+    });
+  }
+
+  private getNpcRuntimePos(npc: NpcDef): { x: number; y: number } {
+    const rt = this.npcStates.get(npc.id);
+    if (rt) return { x: rt.x, y: rt.y };
+    const t = getNpcScheduleTarget(npc, this.save);
+    return { x: t.x, y: t.y };
   }
 
   start() {
@@ -196,6 +276,7 @@ export class OverworldEngine {
     const scopeChanged = next.mapScope !== this.save.mapScope;
     const jumped = Math.hypot(next.playerX - this.px, next.playerY - this.py) > 4;
     const langChanged = next.language !== this.save.language;
+    const dayJumped = next.worldTime.day !== this.save.worldTime.day;
     this.save = next;
     if (scopeChanged || jumped) {
       this.px = next.playerX;
@@ -206,6 +287,9 @@ export class OverworldEngine {
       // Snap camera immediately on interior transition / teleport
       this.camX = (this.px + 0.5) * TILE;
       this.camY = (this.py + 0.5) * TILE;
+    }
+    if (dayJumped) {
+      this.initNpcRuntimes(next);
     }
     if (langChanged || scopeChanged) {
       this.lastPromptKey = '';
@@ -355,6 +439,17 @@ export class OverworldEngine {
     }
   }
 
+  spawnFloatingText(tileX: number, tileY: number, text: string, color = '#ffd859') {
+    this.floatingTexts.push({
+      x: (tileX + 0.5) * TILE,
+      y: tileY * TILE - 4,
+      text,
+      color,
+      life: 0,
+      maxLife: 1.15,
+    });
+  }
+
   canPlaceFurniture(furnitureId: FurnitureId, tx: number, ty: number): boolean {
     const def = FURNITURE[furnitureId];
     if (!def) return false;
@@ -384,8 +479,8 @@ export class OverworldEngine {
     // Block on active player or NPC tile
     if (Math.round(this.px) === tx && Math.round(this.py) === ty) return false;
     for (const npc of WORLD_MAP.npcs) {
-      const pos = getNpcPositionAtHour(npc, this.save);
-      if (pos.x === tx && pos.y === ty) return false;
+      const pos = this.getNpcRuntimePos(npc);
+      if (Math.round(pos.x) === tx && Math.round(pos.y) === ty) return false;
     }
     return true;
   }
@@ -407,8 +502,8 @@ export class OverworldEngine {
 
   private isSluiceBridgeTile(tx: number, ty: number): boolean {
     if (!this.isFlagOn('mill_sluice_open')) return false;
-    // Stepping bridge spans the entire side channel and connects directly east from the lever dock (51,24)
-    return tx >= 52 && tx <= 57 && ty >= 24 && ty <= 25;
+    // Stepping bridge spans the entire side channel in v3 120×80 map
+    return tx >= 67 && tx <= 72 && ty >= 38 && ty <= 39;
   }
 
   private isSolidTile(tx: number, ty: number): boolean {
@@ -438,7 +533,7 @@ export class OverworldEngine {
       if (tx >= g.x && tx < g.x + g.w && ty >= g.y && ty < g.y + g.h) return true;
     }
     for (const st of WORLD_MAP.stations) {
-      if (st.kind === 'house_door' || st.kind === 'house_exit') continue;
+      if (st.kind === 'house_door' || st.kind === 'house_exit' || st.kind === 'city_shop') continue;
       if (st.x === tx && st.y === ty) return true;
     }
     for (const l of WORLD_MAP.lanterns) {
@@ -455,9 +550,28 @@ export class OverworldEngine {
         return true;
       }
     }
+    // Block on Traveling Merchant wagon footprint
+    if (this.save.merchant?.active) {
+      const mx = this.save.merchant.x;
+      const my = this.save.merchant.y;
+      if (tx >= mx && tx <= mx + 1 && ty === my) return true;
+    }
+    return false;
+  }
+
+  private blocksByNpc(fromX: number, fromY: number, toX: number, toY: number): boolean {
+    if (this.save.mapScope !== 'overworld') return false;
+    const minDist = 0.62;
     for (const n of WORLD_MAP.npcs) {
-      const pos = getNpcPositionAtHour(n, this.save);
-      if (pos.x === tx && pos.y === ty) return true;
+      const pos = this.getNpcRuntimePos(n);
+      const nextDist = Math.hypot(toX - pos.x, toY - pos.y);
+      if (nextDist < minDist) {
+        const curDist = Math.hypot(fromX - pos.x, fromY - pos.y);
+        // Only block when moving closer so the player can always walk away and never get trapped
+        if (nextDist < curDist - 1e-4) {
+          return true;
+        }
+      }
     }
     return false;
   }
@@ -474,6 +588,14 @@ export class OverworldEngine {
   private canCrateMoveTo(tx: number, ty: number): boolean {
     if (this.isSolidTile(tx, ty)) return false;
     if (this.getCrateAt(tx, ty)) return false;
+    if (
+      WORLD_MAP.npcs.some((n) => {
+        const pos = this.getNpcRuntimePos(n);
+        return Math.hypot(pos.x - tx, pos.y - ty) < 0.72;
+      })
+    ) {
+      return false;
+    }
     return true;
   }
 
@@ -497,6 +619,13 @@ export class OverworldEngine {
       return pt.life < pt.maxLife;
     });
 
+    // Floating coin / reward texts
+    this.floatingTexts = this.floatingTexts.filter((ft) => {
+      ft.life += dt;
+      ft.y -= 18 * dt;
+      return ft.life < ft.maxLife;
+    });
+
     // Smooth camera lerp following player
     const targetCamX = (this.px + 0.5) * TILE;
     const targetCamY = (this.py + 0.5) * TILE;
@@ -505,6 +634,11 @@ export class OverworldEngine {
     this.camY += (targetCamY - this.camY) * lerp;
 
     if (this.pushCooldown > 0) this.pushCooldown = Math.max(0, this.pushCooldown - dt);
+
+    // Keep living NPCs strolling even on the title screen so the realm feels alive!
+    if (this.save.mapScope === 'overworld') {
+      this.updateNpcs(dt);
+    }
 
     if (!this.active) {
       this.walkTimer = 0;
@@ -517,6 +651,8 @@ export class OverworldEngine {
       if (this.timeAccum >= 1) {
         const minsToAdd = Math.floor(this.timeAccum);
         this.timeAccum -= minsToAdd;
+        const prevHour = this.save.worldTime.hour;
+        const prevDay = this.save.worldTime.day;
         let { day, hour, minute } = this.save.worldTime;
         minute += minsToAdd;
         if (minute >= 60) {
@@ -533,6 +669,28 @@ export class OverworldEngine {
             worldTime: { ...this.save.worldTime, day, hour, minute },
           };
         }
+
+        // Update Traveling Merchant event when hour or day changes
+        if (hour !== prevHour || day !== prevDay) {
+          const prevActive = Boolean(this.save.merchant?.active);
+          const nextMerchant =
+            day !== prevDay
+              ? generateMerchantEvent(day, hour)
+              : {
+                  ...this.save.merchant,
+                  active: hour >= this.save.merchant.startHour && hour < this.save.merchant.endHour,
+                };
+          this.save = { ...this.save, merchant: nextMerchant };
+
+          if (!prevActive && nextMerchant.active) {
+            const mRegion = REGION_NAMES[this.save.language][nextMerchant.regionId];
+            sound.merchantBell();
+            this.cb.onToast(V3_UI[this.save.language].merchantBanner(mRegion), 'success');
+          } else if (prevActive && !nextMerchant.active) {
+            this.cb.onToast(V3_UI[this.save.language].merchantGoneBanner, 'info');
+          }
+        }
+
         this.cb.onStateChange(this.save);
       }
     }
@@ -551,19 +709,27 @@ export class OverworldEngine {
       if (Math.abs(dx) > Math.abs(dy)) this.dir = dx < 0 ? 'left' : 'right';
       else this.dir = dy < 0 ? 'up' : 'down';
 
-      const speed = 5.0; // comfortable brisk pace for seamless open-world
+      const speed = 5.4; // brisk classic RPG pace for the 120×80 realm
       const nx = this.px + dx * speed * dt;
       const ny = this.py + dy * speed * dt;
 
-      if (!this.collidesPlayer(nx, this.py)) {
+      if (!this.collidesPlayer(nx, this.py) && !this.blocksByNpc(this.px, this.py, nx, this.py)) {
         this.px = nx;
-      } else if (Math.abs(dx) > 0.35 && this.pushCooldown === 0) {
+      } else if (
+        Math.abs(dx) > 0.35 &&
+        this.pushCooldown === 0 &&
+        !this.blocksByNpc(this.px, this.py, nx, this.py)
+      ) {
         this.tryPushCrate(dx > 0 ? 1 : -1, 0);
       }
 
-      if (!this.collidesPlayer(this.px, ny)) {
+      if (!this.collidesPlayer(this.px, ny) && !this.blocksByNpc(this.px, this.py, this.px, ny)) {
         this.py = ny;
-      } else if (Math.abs(dy) > 0.35 && this.pushCooldown === 0) {
+      } else if (
+        Math.abs(dy) > 0.35 &&
+        this.pushCooldown === 0 &&
+        !this.blocksByNpc(this.px, this.py, this.px, ny)
+      ) {
         this.tryPushCrate(0, dy > 0 ? 1 : -1);
       }
 
@@ -578,18 +744,33 @@ export class OverworldEngine {
         this.checkPickups();
         const newRegion = getRegionAt(Math.round(this.px), Math.round(this.py));
         if (newRegion !== this.save.zone) {
+          const alreadyUnlocked = this.save.unlockedWaystones.includes(newRegion);
+          const nextWaystones =
+            alreadyUnlocked || newRegion === 'homestead_int'
+              ? this.save.unlockedWaystones
+              : [...this.save.unlockedWaystones, newRegion];
           this.save = {
             ...this.save,
             zone: newRegion,
             playerX: this.px,
             playerY: this.py,
             playerDir: this.dir,
+            unlockedWaystones: nextWaystones,
           };
           this.cb.onStateChange(this.save);
           this.cb.onZoneBanner(
             REGION_NAMES[this.save.language][newRegion],
             ZONE_SUBTITLES[this.save.language][newRegion]
           );
+          if (!alreadyUnlocked && newRegion !== 'homestead_int') {
+            sound.pickupHerb();
+            this.cb.onToast(
+              V3_UI[this.save.language].waystoneUnlockedToast(
+                REGION_NAMES[this.save.language][newRegion]
+              ),
+              'success'
+            );
+          }
         }
       } else {
         // Interior exit doormat check
@@ -628,6 +809,140 @@ export class OverworldEngine {
     }
   }
 
+  private isNpcTileWalkable(tx: number, ty: number): boolean {
+    if (tx < 1 || ty < 1 || tx >= WORLD_W - 1 || ty >= WORLD_H - 1) return false;
+    const ch = WORLD_MAP.grid[ty]?.[tx];
+    if (!ch || SOLID_TILES.has(ch)) return false;
+    if (WORLD_MAP.buildings.some((b) => tx >= b.x && tx < b.x + b.w && ty >= b.y && ty < b.y + b.h)) return false;
+    if (WORLD_MAP.stations.some((s) => s.x === tx && s.y === ty && s.kind !== 'house_door')) return false;
+    return true;
+  }
+
+  private updateNpcs(dt: number) {
+    // Count how many text chatter bubbles are already active so crowded areas stay readable
+    let activeTextBubbles = 0;
+    for (const rt of this.npcStates.values()) {
+      if (rt.chatterTimer > 0) activeTextBubbles++;
+    }
+
+    for (const npc of WORLD_MAP.npcs) {
+      let rt = this.npcStates.get(npc.id);
+      if (!rt) {
+        const init = getNpcScheduleTarget(npc, this.save);
+        rt = {
+          x: init.x,
+          y: init.y,
+          dir: 'down',
+          walkTimer: 0,
+          wanderX: init.x,
+          wanderY: init.y,
+          wanderPause: 1.5,
+          emote: null,
+          emoteTimer: 0,
+          chatterText: null,
+          chatterTimer: 0,
+          chatterCooldown: 2.0,
+        };
+        this.npcStates.set(npc.id, rt);
+      }
+
+      // Tick bubble timers
+      if (rt.emoteTimer > 0) {
+        rt.emoteTimer = Math.max(0, rt.emoteTimer - dt);
+        if (rt.emoteTimer === 0) rt.emote = null;
+      }
+      if (rt.chatterTimer > 0) {
+        rt.chatterTimer = Math.max(0, rt.chatterTimer - dt);
+        if (rt.chatterTimer === 0) rt.chatterText = null;
+      }
+      if (rt.chatterCooldown > 0) {
+        rt.chatterCooldown = Math.max(0, rt.chatterCooldown - dt);
+      }
+
+      const schedule = getNpcScheduleTarget(npc, this.save);
+      const distFromAnchor = Math.hypot(rt.x - schedule.x, rt.y - schedule.y);
+      const maxWander = schedule.wanderRadius ?? 2.2;
+
+      // Determine current goal: return smoothly toward schedule anchor when far away, else wander softly inside radius
+      let goalX = rt.wanderX;
+      let goalY = rt.wanderY;
+      let walkingToSchedule = false;
+
+      if (Math.hypot(rt.wanderX - schedule.x, rt.wanderY - schedule.y) > maxWander + 1.2 || distFromAnchor > maxWander + 3) {
+        goalX = schedule.x;
+        goalY = schedule.y;
+        walkingToSchedule = true;
+      }
+
+      const dx = goalX - rt.x;
+      const dy = goalY - rt.y;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist > 0.14) {
+        const speed = walkingToSchedule ? 2.4 : 1.35;
+        const stepX = (dx / dist) * speed * dt;
+        const stepY = (dy / dist) * speed * dt;
+        if (Math.abs(dx) > Math.abs(dy)) rt.dir = dx < 0 ? 'left' : 'right';
+        else rt.dir = dy < 0 ? 'up' : 'down';
+
+        const nx = rt.x + stepX;
+        const ny = rt.y + stepY;
+        if (!this.active && Math.hypot(rt.x - this.px, rt.y - this.py) < 2.2) {
+          // Hold politely still while the player is talking or browsing menus nearby
+          rt.walkTimer = 0;
+        } else if (walkingToSchedule || this.isNpcTileWalkable(Math.round(nx), Math.round(ny))) {
+          // Pause gracefully if the player stands right in front of the NPC
+          if (Math.hypot(nx - this.px, ny - this.py) > 1.05) {
+            rt.x = nx;
+            rt.y = ny;
+            rt.walkTimer += dt * (walkingToSchedule ? 6.0 : 4.5);
+          } else {
+            rt.walkTimer = 0;
+          }
+        } else {
+          // Pick a fresh wander point if bumped into a fence/building
+          rt.wanderX = rt.x;
+          rt.wanderY = rt.y;
+          rt.wanderPause = 1.2 + Math.random() * 1.8;
+          rt.walkTimer = 0;
+        }
+      } else {
+        rt.walkTimer = 0;
+        rt.wanderPause -= dt;
+        if (rt.wanderPause <= 0) {
+          rt.wanderPause = 2.0 + Math.random() * 3.0;
+          for (let tries = 0; tries < 6; tries++) {
+            const ang = Math.random() * Math.PI * 2;
+            const rad = 0.8 + Math.random() * Math.max(0.8, maxWander - 0.5);
+            const cx = Math.round(schedule.x + Math.cos(ang) * rad);
+            const cy = Math.round(schedule.y + Math.sin(ang) * rad);
+            if (this.isNpcTileWalkable(cx, cy)) {
+              rt.wanderX = cx;
+              rt.wanderY = cy;
+              break;
+            }
+          }
+        }
+      }
+
+      // Living Emote & Ambient Chatter bubbles when near the player
+      const distPlayer = Math.hypot(rt.x - this.px, rt.y - this.py);
+      if (this.active && distPlayer < 5.5 && rt.chatterCooldown <= 0 && rt.emoteTimer === 0 && rt.chatterTimer === 0) {
+        rt.chatterCooldown = 6.0 + Math.random() * 6.5;
+        const canText = activeTextBubbles < 2 && distPlayer < 4.5;
+        if (canText && Math.random() < 0.62) {
+          rt.chatterText = getNpcAmbientChatter(npc.id, this.save);
+          rt.chatterTimer = 3.2;
+          activeTextBubbles++;
+        } else {
+          const pool = NPC_EMOTE_POOL[npc.id] ?? ['spark', 'leaf'];
+          rt.emote = pool[Math.floor(Math.random() * pool.length)];
+          rt.emoteTimer = 2.4;
+        }
+      }
+    }
+  }
+
   private applyNewDayEffects(state: SaveState, day: number, hour: number, minute: number): SaveState {
     const nextCrops: CropPlot[] = state.house.crops.map((c) => {
       if (!c.seedId) return c;
@@ -644,6 +959,8 @@ export class OverworldEngine {
       stamina: state.maxStamina,
       harvestedNodes: {}, // Respawn trees, stones & clay each morning!
       npcRelations: nextRels,
+      merchant: generateMerchantEvent(day, hour),
+      cityShopStocks: createDefaultCityShopStocks(),
       worldTime: { ...state.worldTime, day, hour, minute },
       house: { ...state.house, crops: nextCrops },
     };
@@ -652,8 +969,8 @@ export class OverworldEngine {
   enterHouse() {
     this.save = {
       ...this.save,
-      overworldReturnX: 10,
-      overworldReturnY: 35,
+      overworldReturnX: 13,
+      overworldReturnY: 60,
       mapScope: 'homestead_int',
       zone: 'homestead_int',
       playerX: 5.5,
@@ -672,8 +989,8 @@ export class OverworldEngine {
   }
 
   exitHouse() {
-    const rx = this.save.overworldReturnX || 10;
-    const ry = this.save.overworldReturnY || 35;
+    const rx = this.save.overworldReturnX || 13;
+    const ry = this.save.overworldReturnY || 60;
     this.save = {
       ...this.save,
       mapScope: 'overworld',
@@ -825,8 +1142,9 @@ export class OverworldEngine {
         } else if (p.kind === 'coin') {
           const amt = p.amount ?? 20;
           this.save = { ...this.save, coins: this.save.coins + amt, collectedPickups: collected };
-          sound.pickupHerb();
-          this.spawnCelebrationBurst(p.x, p.y, '#ffd859', 12);
+          sound.coin();
+          this.spawnCelebrationBurst(p.x, p.y, '#ffd859', 14);
+          this.spawnFloatingText(p.x, p.y, `+${amt}`, '#ffd859');
           this.cb.onToast(UI_TEXT[this.save.language].toastFoundCoins(amt), 'success');
         }
         this.cb.onStateChange(this.save);
@@ -892,9 +1210,26 @@ export class OverworldEngine {
       return best ? (best as { dist: number; prompt: InteractPrompt }).prompt : null;
     }
 
-    // Overworld NPCs (using hourly schedule!)
+    // Traveling Merchant Marco's Caravan!
+    if (this.save.merchant?.active) {
+      const mx = this.save.merchant.x;
+      const my = this.save.merchant.y;
+      consider(
+        mx + 0.5,
+        my + 0.8,
+        {
+          label: V3_UI[lang].merchantPrompt,
+          targetX: mx + 0.5,
+          targetY: my,
+          kind: 'merchant',
+        },
+        2.1
+      );
+    }
+
+    // Overworld NPCs (using live continuous wandering positions!)
     for (const npc of WORLD_MAP.npcs) {
-      const pos = getNpcPositionAtHour(npc, this.save);
+      const pos = this.getNpcRuntimePos(npc);
       consider(pos.x, pos.y, {
         label: t.promptTalk(npc.name.split(' ')[0]),
         targetX: pos.x,
@@ -906,17 +1241,21 @@ export class OverworldEngine {
 
     // Stations
     for (const st of WORLD_MAP.stations) {
+      const label =
+        st.kind === 'city_shop' && st.shopId
+          ? CITY_SHOP_UI[lang].shops[st.shopId].name
+          : getStationPromptLabel(st.kind, lang);
       consider(
         st.x,
         st.y,
         {
-          label: getStationPromptLabel(st.kind, lang),
+          label,
           targetX: st.x,
           targetY: st.y,
           kind: 'station',
           station: st,
         },
-        st.kind === 'house_door' ? 1.35 : 1.5
+        st.kind === 'house_door' ? 1.35 : st.kind === 'city_shop' ? 1.9 : 1.5
       );
     }
 
@@ -1004,7 +1343,7 @@ export class OverworldEngine {
     const isPlanter = this.save.house.exteriorPlaced.some(
       (i) => i.furnitureId === 'planter_box' && i.x === tx && i.y === ty
     );
-    const isFarmSoil = tx >= 18 && tx < 26 && ty >= 35 && ty < 39;
+    const isFarmSoil = tx >= 22 && tx < 30 && ty >= 60 && ty < 64;
     if (isFarmSoil || isPlanter) {
       const crop = this.save.house.crops.find((c) => c.x === tx && c.y === ty);
       const cropLabel =
@@ -1142,6 +1481,9 @@ export class OverworldEngine {
           case 'c':
             drawCobble(ctx, rx, ry, v);
             break;
+          case 'u':
+            drawRoyalPaving(ctx, rx, ry, v);
+            break;
           case 'w':
             drawWater(ctx, rx, ry, this.elapsed, v);
             break;
@@ -1248,6 +1590,17 @@ export class OverworldEngine {
       }
       for (const st of WORLD_MAP.stations) {
         if (st.x < startX || st.x > endX || st.y < startY || st.y > endY) continue;
+        if (st.kind === 'city_shop' && st.shopId) {
+          const shop = CITY_SHOPS[st.shopId];
+          if (shop) {
+            drawList.push({
+              y: st.y - 0.55,
+              draw: () =>
+                drawCharacter(ctx, st.x * TILE, (st.y - 0.65) * TILE, 'down', shop.keeperRole, 0, this.elapsed),
+            });
+          }
+          continue;
+        }
         drawList.push({
           y: st.kind === 'house_door' ? st.y - 0.5 : st.y,
           draw: () => drawStation(ctx, st.x * TILE, st.y * TILE, st.kind, this.elapsed),
@@ -1288,13 +1641,33 @@ export class OverworldEngine {
             drawPickup(ctx, p.x * TILE, p.y * TILE, p.kind, p.ingredient, this.elapsed, p.material),
         });
       }
+      // Traveling Merchant Marco & his festive caravan wagon
+      if (this.save.merchant?.active) {
+        const mx = this.save.merchant.x;
+        const my = this.save.merchant.y;
+        if (mx + 2 >= startX && mx - 2 <= endX && my + 2 >= startY && my - 2 <= endY) {
+          drawList.push({
+            y: my,
+            draw: () => drawMerchantWagon(ctx, mx * TILE, my * TILE, this.elapsed),
+          });
+          drawList.push({
+            y: my + 0.9,
+            draw: () =>
+              drawCharacter(ctx, (mx + 0.5) * TILE, (my + 0.9) * TILE, 'down', 'merchant', 0, this.elapsed),
+          });
+        }
+      }
+
       for (const n of WORLD_MAP.npcs) {
-        const pos = getNpcPositionAtHour(n, this.save);
-        if (pos.x < startX || pos.x > endX || pos.y < startY || pos.y > endY) continue;
+        const rt = this.npcStates.get(n.id);
+        const pos = rt ? { x: rt.x, y: rt.y } : this.getNpcRuntimePos(n);
+        if (pos.x < startX - 1 || pos.x > endX + 1 || pos.y < startY - 1 || pos.y > endY + 1) continue;
+        const npcDir: Direction = rt?.dir ?? 'down';
+        const npcWf = rt && rt.walkTimer > 0 ? (Math.floor(rt.walkTimer) % 2) + 1 : 0;
         drawList.push({
           y: pos.y,
           draw: () =>
-            drawCharacter(ctx, pos.x * TILE, pos.y * TILE, 'down', n.sprite, 0, this.elapsed),
+            drawCharacter(ctx, Math.round(pos.x * TILE), Math.round(pos.y * TILE), npcDir, n.sprite, npcWf, this.elapsed),
         });
       }
     } else {
@@ -1407,10 +1780,15 @@ export class OverworldEngine {
           if (!radius) continue;
           glowAt((item.x + 0.5) * TILE, (item.y + 0.4) * TILE, radius, item.furnitureId === 'crystal_prism' ? 0.32 : 0.48);
         }
-        // Campfire glow
-        glowAt(52.5 * TILE, 38.5 * TILE, 42 + Math.sin(this.elapsed * 8) * 3, 0.52);
+        // Campfire glows (Whispering Pinewood + Deep Forest)
+        glowAt(62.5 * TILE, 63.5 * TILE, 42 + Math.sin(this.elapsed * 8) * 3, 0.52);
+        glowAt(95.5 * TILE, 67.5 * TILE, 42 + Math.sin(this.elapsed * 7 + 1) * 3, 0.52);
+        // Traveling Merchant warm caravan lantern
+        if (this.save.merchant?.active) {
+          glowAt((this.save.merchant.x + 1.0) * TILE, (this.save.merchant.y + 0.3) * TILE, 46, 0.55);
+        }
         // Subtle player lantern halo so night exploration is always cozy and readable
-        glowAt((this.px + 0.5) * TILE, (this.py + 0.5) * TILE, 30, 0.24);
+        glowAt((this.px + 0.5) * TILE, (this.py + 0.5) * TILE, 32, 0.24);
       }
 
       // Drifting pollen / festival fireflies
@@ -1421,6 +1799,65 @@ export class OverworldEngine {
         ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2);
       }
       ctx.globalAlpha = 1;
+
+      // Living NPC Emote & Chatter bubbles drawn AFTER night tint so they stay crisp & readable!
+      if (this.save.merchant?.active) {
+        const mx = this.save.merchant.x;
+        const my = this.save.merchant.y;
+        if (mx + 2 >= startX && mx - 2 <= endX && my + 2 >= startY && my - 2 <= endY) {
+          drawEmoteBubble(ctx, (mx + 0.5) * TILE, (my + 0.85) * TILE, 'coin', this.elapsed);
+        }
+      }
+      for (const n of WORLD_MAP.npcs) {
+        const rt = this.npcStates.get(n.id);
+        if (!rt) continue;
+        if (rt.x < startX - 1 || rt.x > endX + 1 || rt.y < startY - 1 || rt.y > endY + 1) continue;
+        if (rt.chatterText && rt.chatterTimer > 0) {
+          const alpha = rt.chatterTimer < 0.6 ? rt.chatterTimer / 0.6 : 1;
+          drawChatterBubble(ctx, rt.x * TILE, rt.y * TILE, rt.chatterText, alpha);
+        } else if (rt.emote && rt.emoteTimer > 0) {
+          drawEmoteBubble(ctx, rt.x * TILE, rt.y * TILE, rt.emote, this.elapsed);
+        }
+      }
+
+      // Crisp shop awning labels & subtle coin signposts over the 4 Crownport City stalls
+      for (const st of WORLD_MAP.stations) {
+        if (st.kind !== 'city_shop' || !st.shopId) continue;
+        if (st.x < startX - 2 || st.x > endX + 2 || st.y < startY - 2 || st.y > endY + 2) continue;
+        const shortLabel = CITY_SHOP_UI[this.save.language].shops[st.shopId].shortLabel;
+        const cx = (st.x + 0.5) * TILE;
+        const cy = (st.y - 2.15) * TILE;
+        ctx.save();
+        ctx.font = 'bold 5px "DM Sans", sans-serif';
+        const w = Math.max(24, Math.ceil(ctx.measureText(shortLabel).width) + 9);
+        ctx.fillStyle = '#2e1f16';
+        ctx.fillRect(Math.round(cx - w / 2) - 1, Math.round(cy - 5) - 1, w + 2, 10);
+        ctx.fillStyle = '#fff3cf';
+        ctx.fillRect(Math.round(cx - w / 2), Math.round(cy - 5), w, 8);
+        ctx.fillStyle = '#e59a24';
+        ctx.fillRect(Math.round(cx - w / 2) + 2, Math.round(cy - 3), 3, 4);
+        ctx.fillStyle = '#2e2017';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(shortLabel, Math.round(cx + 2), Math.round(cy - 0.5));
+        ctx.restore();
+      }
+    }
+
+    // Floating coin & reward pop-ups (drawn over both overworld & interior!)
+    for (const ft of this.floatingTexts) {
+      const progress = ft.life / ft.maxLife;
+      const alpha = progress > 0.65 ? Math.max(0, 1 - (progress - 0.65) / 0.35) : 1;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = 'bold 7.5px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#2e1f16';
+      ctx.fillText(ft.text, Math.round(ft.x) + 0.7, Math.round(ft.y) + 0.7);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, Math.round(ft.x), Math.round(ft.y));
+      ctx.restore();
     }
 
     ctx.restore();
@@ -1436,29 +1873,29 @@ export class OverworldEngine {
       : `rgba(255, 212, 102, ${pulse * 0.75})`;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    // Incoming sun ray from west meadow edge into Mirror 1 (14,23)
-    const m1x = 14.5 * TILE;
-    const m1y = 23.5 * TILE;
-    ctx.moveTo(10.5 * TILE, m1y);
+    // Incoming sun ray from west meadow edge into Mirror 1 (17,39)
+    const m1x = 17.5 * TILE;
+    const m1y = 39.5 * TILE;
+    ctx.moveTo(12.5 * TILE, m1y);
     ctx.lineTo(m1x, m1y);
 
     // Mirror 1 shoots in direction (m1 % 4): 0=N, 1=E, 2=S, 3=W
     const d1 = m1 % 4;
     if (d1 === 2) {
-      // Hits Mirror 2 (14,25)
-      const m2y = 25.5 * TILE;
+      // Hits Mirror 2 (17,41)
+      const m2y = 41.5 * TILE;
       ctx.lineTo(m1x, m2y);
       const d2 = m2 % 4;
-      if (d2 === 1) ctx.lineTo(18.5 * TILE, m2y); // Hits Crystal Receptor!
-      else if (d2 === 0) ctx.lineTo(m1x, 22 * TILE);
-      else if (d2 === 2) ctx.lineTo(m1x, 28 * TILE);
-      else ctx.lineTo(10 * TILE, m2y);
+      if (d2 === 1) ctx.lineTo(21.5 * TILE, m2y); // Hits Crystal Receptor (21,41)!
+      else if (d2 === 0) ctx.lineTo(m1x, 38 * TILE);
+      else if (d2 === 2) ctx.lineTo(m1x, 44 * TILE);
+      else ctx.lineTo(13 * TILE, m2y);
     } else if (d1 === 1) {
-      ctx.lineTo(19.5 * TILE, m1y);
+      ctx.lineTo(22.5 * TILE, m1y);
     } else if (d1 === 0) {
-      ctx.lineTo(m1x, 19.5 * TILE);
+      ctx.lineTo(m1x, 35.5 * TILE);
     } else {
-      ctx.lineTo(10.5 * TILE, m1y);
+      ctx.lineTo(12.5 * TILE, m1y);
     }
     ctx.stroke();
   }
@@ -1489,6 +1926,8 @@ export class OverworldEngine {
         ctx.fillStyle =
           ch === 'w'
             ? '#398bc4'
+            : ch === 'u'
+            ? '#e3dbcc'
             : ch === 'p' || ch === 'b' || ch === 'd'
             ? '#c9ad7c'
             : ch === 'c' || ch === '='
@@ -1515,18 +1954,41 @@ export class OverworldEngine {
       );
     }
 
-    // Player cottage highlight
+    // Player cottage highlight (v3 coords)
     ctx.fillStyle = '#ffd866';
-    ctx.fillRect(Math.floor(8 * sx), Math.floor(31 * sy), 5, 4);
+    ctx.fillRect(Math.floor(11 * sx), Math.floor(56 * sy), 5, 4);
 
-    // NPC dots
-    ctx.fillStyle = '#9ee5ff';
-    for (const npc of WORLD_MAP.npcs) {
-      const pos = getNpcPositionAtHour(npc, this.save);
-      ctx.fillRect(Math.floor(pos.x * sx) - 1, Math.floor(pos.y * sy) - 1, 2, 2);
+    // 4 Permanent Crownport City Market Stall gold markers
+    ctx.fillStyle = '#f5b731';
+    for (const st of WORLD_MAP.stations) {
+      if (st.kind !== 'city_shop') continue;
+      ctx.fillRect(Math.floor(st.x * sx) - 1, Math.floor((st.y - 1) * sy) - 1, 3, 3);
     }
 
-    // Player blinking marker
+    // Unlocked Waystone cyan diamonds
+    ctx.fillStyle = '#4be3ff';
+    for (const ws of WORLD_MAP.waystones) {
+      if (!this.save.unlockedWaystones.includes(ws.regionId)) continue;
+      ctx.fillRect(Math.floor(ws.x * sx) - 1, Math.floor(ws.y * sy) - 1, 3, 3);
+    }
+
+    // NPC dots (live moving positions)
+    ctx.fillStyle = '#fff5b8';
+    for (const npc of WORLD_MAP.npcs) {
+      const pos = this.getNpcRuntimePos(npc);
+      ctx.fillRect(Math.floor(pos.x * sx), Math.floor(pos.y * sy), 2, 2);
+    }
+
+    // Active Traveling Merchant blinking golden star marker!
+    if (this.save.merchant?.active) {
+      const blink = Math.floor(this.elapsed * 4) % 2 === 0;
+      const mx = Math.floor(this.save.merchant.x * sx);
+      const my = Math.floor(this.save.merchant.y * sy);
+      ctx.fillStyle = blink ? '#ffda47' : '#ff7b29';
+      ctx.fillRect(mx - 2, my - 2, 5, 5);
+    }
+
+    // Player marker
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(Math.floor(this.px * sx) - 1, Math.floor(this.py * sy) - 1, 3, 3);
     ctx.fillStyle = '#d9483b';

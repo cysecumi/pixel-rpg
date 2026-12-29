@@ -1,4 +1,6 @@
 import type {
+  CityShopDef,
+  CityShopId,
   FurnitureDef,
   FurnitureId,
   HouseBuffs,
@@ -6,11 +8,14 @@ import type {
   IngredientId,
   MaterialDef,
   MaterialId,
+  MerchantEventState,
+  MerchantStockItem,
   NpcDef,
   NpcRelationState,
   QuestDef,
   RecipeDef,
   RecipeId,
+  RegionId,
   RelicDef,
   RelicId,
   SaveState,
@@ -97,7 +102,7 @@ export const INGREDIENTS: Record<IngredientId, IngredientDef> = {
     color: '#8958c9',
     accent: '#d6b3ff',
     dark: '#41236b',
-    hint: 'Blooms at the northern Sunbeam Shrine',
+    hint: 'Blooms at Sunbeam Shrine & Deep Forest',
   },
 };
 
@@ -109,12 +114,118 @@ export const MATERIALS: Record<MaterialId, MaterialDef> = {
   iron_hinge: { id: 'iron_hinge', color: '#566270', accent: '#a8b6c7', dark: '#262d36', price: 28 },
 };
 
+// Balanced sell prices (~50-60% of shop buy prices so foraging/farming pays well without buy-sell exploits)
+export const HERB_SELL_PRICES: Record<IngredientId, number> = {
+  sunberry: 9,
+  moonleaf: 12,
+  wild_honey: 11,
+  river_crystal: 18,
+  ember_spice: 14,
+  star_blossom: 26,
+};
+
+export const MATERIAL_SELL_PRICES: Record<MaterialId, number> = {
+  wood: 4,
+  stone: 5,
+  clay: 6,
+  glass_shard: 12,
+  iron_hinge: 15,
+};
+
+export const CITY_SHOPS: Record<CityShopId, CityShopDef> = {
+  city_herbs: {
+    id: 'city_herbs',
+    x: 87,
+    y: 32,
+    stallBuildingId: 'stall_r1',
+    keeperRole: 'florist',
+    accentColor: '#a63838',
+    buyItems: [
+      { id: 'ch_sunberry', kind: 'herb', itemId: 'sunberry', amount: 1, price: 16, dailyStock: 5 },
+      { id: 'ch_moonleaf', kind: 'herb', itemId: 'moonleaf', amount: 1, price: 22, dailyStock: 4 },
+      { id: 'ch_honey', kind: 'herb', itemId: 'wild_honey', amount: 1, price: 20, dailyStock: 4 },
+      { id: 'ch_crystal', kind: 'herb', itemId: 'river_crystal', amount: 1, price: 34, dailyStock: 2 },
+      { id: 'ch_star', kind: 'herb', itemId: 'star_blossom', amount: 1, price: 48, dailyStock: 1 },
+    ],
+    acceptsHerbs: ['sunberry', 'moonleaf', 'wild_honey', 'river_crystal', 'ember_spice', 'star_blossom'],
+    acceptsMaterials: [],
+  },
+  city_materials: {
+    id: 'city_materials',
+    x: 105,
+    y: 32,
+    stallBuildingId: 'stall_b1',
+    keeperRole: 'smith',
+    accentColor: '#36658f',
+    buyItems: [
+      { id: 'cm_wood', kind: 'material', itemId: 'wood', amount: 5, price: 32, dailyStock: 4 },
+      { id: 'cm_stone', kind: 'material', itemId: 'stone', amount: 5, price: 40, dailyStock: 4 },
+      { id: 'cm_clay', kind: 'material', itemId: 'clay', amount: 3, price: 30, dailyStock: 3 },
+      { id: 'cm_glass', kind: 'material', itemId: 'glass_shard', amount: 2, price: 42, dailyStock: 2 },
+      { id: 'cm_iron', kind: 'material', itemId: 'iron_hinge', amount: 2, price: 52, dailyStock: 2 },
+    ],
+    acceptsHerbs: [],
+    acceptsMaterials: ['wood', 'stone', 'clay', 'glass_shard', 'iron_hinge'],
+  },
+  city_seeds: {
+    id: 'city_seeds',
+    x: 87,
+    y: 44,
+    stallBuildingId: 'stall_g1',
+    keeperRole: 'gardener',
+    accentColor: '#b8861e',
+    buyItems: [
+      { id: 'cs_sunberry', kind: 'seed', itemId: 'sunberry', amount: 2, price: 24, dailyStock: 5 },
+      { id: 'cs_moonleaf', kind: 'seed', itemId: 'moonleaf', amount: 2, price: 34, dailyStock: 4 },
+      { id: 'cs_star', kind: 'seed', itemId: 'star_blossom', amount: 1, price: 36, dailyStock: 2 },
+    ],
+    acceptsHerbs: ['sunberry', 'moonleaf', 'wild_honey', 'star_blossom'],
+    acceptsMaterials: [],
+  },
+  city_bakery: {
+    id: 'city_bakery',
+    x: 105,
+    y: 44,
+    stallBuildingId: 'stall_r2',
+    keeperRole: 'baker',
+    accentColor: '#9c4327',
+    buyItems: [
+      { id: 'cb_bread_1', kind: 'bread', amount: 1, price: 18, dailyStock: 6 },
+      { id: 'cb_bread_3', kind: 'bread', amount: 3, price: 48, dailyStock: 2 },
+      { id: 'cb_spice', kind: 'herb', itemId: 'ember_spice', amount: 1, price: 26, dailyStock: 3 },
+    ],
+    acceptsHerbs: ['sunberry', 'wild_honey', 'ember_spice'],
+    acceptsMaterials: [],
+  },
+};
+
+export const CITY_SHOP_ORDER: CityShopId[] = [
+  'city_herbs',
+  'city_materials',
+  'city_seeds',
+  'city_bakery',
+];
+
+export function createDefaultCityShopStocks(): Record<CityShopId, Record<string, number>> {
+  const result = {} as Record<CityShopId, Record<string, number>>;
+  for (const id of CITY_SHOP_ORDER) {
+    const stockMap: Record<string, number> = {};
+    for (const item of CITY_SHOPS[id].buyItems) {
+      stockMap[item.id] = item.dailyStock;
+    }
+    result[id] = stockMap;
+  }
+  return result;
+}
+
 export const FURNITURE: Record<FurnitureId, FurnitureDef> = {
   wooden_bed: {
     id: 'wooden_bed',
     category: 'furniture',
     allowedScopes: ['homestead_int'],
     blocksPlacement: true,
+    stackable: true,
+    stackHeight: 0.56,
     cost: { wood: 10, clay: 3 },
   },
   alchemy_table: {
@@ -122,6 +233,8 @@ export const FURNITURE: Record<FurnitureId, FurnitureDef> = {
     category: 'furniture',
     allowedScopes: ['homestead_int', 'homestead_ext'],
     blocksPlacement: true,
+    stackable: true,
+    stackHeight: 0.86,
     cost: { wood: 12, stone: 8, river_crystal: 1 },
   },
   herb_rack: {
@@ -129,6 +242,8 @@ export const FURNITURE: Record<FurnitureId, FurnitureDef> = {
     category: 'furniture',
     allowedScopes: ['homestead_int', 'homestead_ext'],
     blocksPlacement: true,
+    stackable: true,
+    stackHeight: 1.05,
     cost: { wood: 8, glass_shard: 2 },
     buff: { bonusBrewSeconds: 4 },
   },
@@ -137,6 +252,8 @@ export const FURNITURE: Record<FurnitureId, FurnitureDef> = {
     category: 'furniture',
     allowedScopes: ['homestead_int', 'homestead_ext'],
     blocksPlacement: true,
+    stackable: true,
+    stackHeight: 0.98,
     cost: { stone: 12, clay: 6, ember_spice: 1 },
   },
   planter_box: {
@@ -144,6 +261,8 @@ export const FURNITURE: Record<FurnitureId, FurnitureDef> = {
     category: 'garden',
     allowedScopes: ['homestead_ext'],
     walkable: true,
+    stackable: true,
+    stackHeight: 0.44,
     cost: { wood: 5, clay: 2 },
   },
   garden_lantern: {
@@ -151,6 +270,8 @@ export const FURNITURE: Record<FurnitureId, FurnitureDef> = {
     category: 'decor',
     allowedScopes: ['homestead_ext', 'homestead_int'],
     blocksPlacement: true,
+    stackable: false,
+    stackHeight: 0.95,
     lightRadius: 46,
     cost: { wood: 4, iron_hinge: 1 },
   },
@@ -159,6 +280,8 @@ export const FURNITURE: Record<FurnitureId, FurnitureDef> = {
     category: 'decor',
     allowedScopes: ['homestead_ext', 'homestead_int'],
     blocksPlacement: true,
+    stackable: false,
+    stackHeight: 0.88,
     lightRadius: 34,
     cost: { stone: 6, river_crystal: 2, glass_shard: 2 },
     buff: { scoreBonusPct: 10 },
@@ -168,6 +291,8 @@ export const FURNITURE: Record<FurnitureId, FurnitureDef> = {
     category: 'decor',
     allowedScopes: ['homestead_ext'],
     walkable: true,
+    stackable: true,
+    stackHeight: 0.1,
     cost: { stone: 2 },
   },
   wood_fence: {
@@ -175,6 +300,8 @@ export const FURNITURE: Record<FurnitureId, FurnitureDef> = {
     category: 'decor',
     allowedScopes: ['homestead_ext'],
     blocksPlacement: true,
+    stackable: false,
+    stackHeight: 0.68,
     cost: { wood: 2 },
   },
   cozy_rug: {
@@ -182,9 +309,26 @@ export const FURNITURE: Record<FurnitureId, FurnitureDef> = {
     category: 'decor',
     allowedScopes: ['homestead_int'],
     walkable: true,
+    stackable: true,
+    stackHeight: 0.06,
     cost: { wood: 3, clay: 2 },
   },
 };
+
+export function getFurnitureStackOffset(
+  list: Array<{ x: number; y: number; furnitureId: FurnitureId; yLevel?: number }>,
+  tx: number,
+  ty: number,
+  yLevel: number
+): number {
+  if (yLevel <= 0) return 0;
+  let offset = 0;
+  for (let lv = 0; lv < yLevel; lv++) {
+    const below = list.find((p) => p.x === tx && p.y === ty && (p.yLevel ?? 0) === lv);
+    offset += below ? (FURNITURE[below.furnitureId]?.stackHeight ?? 0.52) : 0.55;
+  }
+  return offset;
+}
 
 export const HOUSE_UPGRADES: Record<
   2 | 3,
@@ -331,6 +475,87 @@ export const RECIPES: Record<RecipeId, RecipeDef> = {
   },
 };
 
+// Traveling Merchant deterministic rotation (Village Square -> Crownport City -> Deep Forest)
+export const MERCHANT_STOPS: Array<{ regionId: RegionId; x: number; y: number }> = [
+  { regionId: 'village_square', x: 42, y: 38 },
+  { regionId: 'royal_city', x: 98, y: 37 },
+  { regionId: 'deep_forest', x: 96, y: 65 },
+];
+
+export function generateMerchantEvent(day: number, hour: number): MerchantEventState {
+  const stop = MERCHANT_STOPS[(day - 1) % MERCHANT_STOPS.length];
+  const startHour = 8;
+  const endHour = 20;
+  const active = hour >= startHour && hour < endHour;
+
+  // Rotating rare stock seeded deterministically by day
+  const seed = day % 3;
+  const stock: MerchantStockItem[] = [
+    {
+      id: `mc_star_${day}`,
+      kind: 'herb',
+      itemId: seed === 0 ? 'river_crystal' : 'star_blossom',
+      amount: 1,
+      price: seed === 0 ? 30 : 45,
+      stock: 2,
+      rare: true,
+    },
+    {
+      id: `mc_glass_${day}`,
+      kind: 'material',
+      itemId: 'glass_shard',
+      amount: 2,
+      price: 38,
+      stock: 3,
+      rare: true,
+    },
+    {
+      id: `mc_iron_${day}`,
+      kind: 'material',
+      itemId: 'iron_hinge',
+      amount: 2,
+      price: 42,
+      stock: 3,
+      rare: true,
+    },
+    {
+      id: `mc_seed_${day}`,
+      kind: 'seed',
+      itemId: seed === 1 ? 'star_blossom' : seed === 2 ? 'moonleaf' : 'sunberry',
+      amount: 2,
+      price: seed === 1 ? 35 : 22,
+      stock: 3,
+      rare: seed === 1,
+    },
+    {
+      id: `mc_bread_${day}`,
+      kind: 'bread',
+      amount: 2,
+      price: 28,
+      stock: 4,
+    },
+    {
+      id: `mc_wood_${day}`,
+      kind: 'material',
+      itemId: 'wood',
+      amount: 8,
+      price: 32,
+      stock: 3,
+    },
+  ];
+
+  return {
+    day,
+    active,
+    regionId: stop.regionId,
+    x: stop.x,
+    y: stop.y,
+    startHour,
+    endHour,
+    stock,
+  };
+}
+
 export function createDefaultRelations(): Record<string, NpcRelationState> {
   const rels: Record<string, NpcRelationState> = {};
   for (const npc of WORLD_MAP.npcs) {
@@ -346,15 +571,15 @@ export function createDefaultRelations(): Record<string, NpcRelationState> {
 
 export function createInitialSave(): SaveState {
   return {
-    version: 2,
+    version: 3,
     language: 'id',
     mapScope: 'overworld',
     zone: 'village_square',
-    playerX: 32,
-    playerY: 23,
+    playerX: 44,
+    playerY: 36,
     playerDir: 'up',
-    overworldReturnX: 10,
-    overworldReturnY: 35,
+    overworldReturnX: 13,
+    overworldReturnY: 60,
     herbs: {
       sunberry: 0,
       moonleaf: 0,
@@ -386,7 +611,7 @@ export function createInitialSave(): SaveState {
     craftedRecipes: [],
     bestScores: {},
     stars: {},
-    coins: 25,
+    coins: 45, // friendly starter coins to browse Marco's caravan right away
     flags: {},
     collectedPickups: [],
     cratePositions: {},
@@ -401,7 +626,7 @@ export function createInitialSave(): SaveState {
     npcRelations: createDefaultRelations(),
     worldTime: {
       day: 1,
-      hour: 8,
+      hour: 9, // start at bright morning right as Marco arrives!
       minute: 0,
       paused: false,
     },
@@ -411,8 +636,8 @@ export function createInitialSave(): SaveState {
         {
           instanceId: 'init_lantern',
           furnitureId: 'garden_lantern',
-          x: 11,
-          y: 34,
+          x: 14,
+          y: 59,
           rotation: 0,
           mapScope: 'homestead_ext',
         },
@@ -436,8 +661,8 @@ export function createInitialSave(): SaveState {
         },
       ],
       crops: [
-        { x: 19, y: 36, seedId: 'sunberry', growthStage: 1, watered: false },
-        { x: 20, y: 36, seedId: 'moonleaf', growthStage: 0, watered: false },
+        { x: 23, y: 61, seedId: 'sunberry', growthStage: 1, watered: false },
+        { x: 24, y: 61, seedId: 'moonleaf', growthStage: 0, watered: false },
       ],
       activeBuffs: {
         bonusBrewSeconds: 0,
@@ -446,6 +671,9 @@ export function createInitialSave(): SaveState {
         doubleHarvestChance: 0,
       },
     },
+    unlockedWaystones: ['village_square', 'player_homestead', 'royal_city'],
+    merchant: generateMerchantEvent(1, 9),
+    cityShopStocks: createDefaultCityShopStocks(),
     muted: false,
     festivalComplete: false,
   };
@@ -484,10 +712,10 @@ export function getTotalBrewBonusSeconds(save: SaveState): number {
   return hourglass + computeHouseBuffs(save).bonusBrewSeconds;
 }
 
-export function getNpcPositionAtHour(
+export function getNpcScheduleTarget(
   npc: NpcDef,
   save: SaveState
-): { x: number; y: number; regionId: string; activity: string } {
+): { x: number; y: number; regionId: string; activity: string; wanderRadius: number } {
   const h = save.worldTime.hour;
   const rel = save.npcRelations[npc.id]?.affinity ?? 0;
   for (const slot of npc.schedule) {
@@ -503,9 +731,30 @@ export function getNpcPositionAtHour(
       if (!ok) continue;
     }
     if (slot.minAffinity && rel < slot.minAffinity) continue;
-    return { x: slot.x, y: slot.y, regionId: slot.regionId, activity: slot.activity };
+    return {
+      x: slot.x,
+      y: slot.y,
+      regionId: slot.regionId,
+      activity: slot.activity,
+      wanderRadius: slot.wanderRadius ?? 2.2,
+    };
   }
-  return { x: npc.x, y: npc.y, regionId: npc.schedule[0]?.regionId ?? 'village_square', activity: 'idle' };
+  return {
+    x: npc.x,
+    y: npc.y,
+    regionId: npc.schedule[0]?.regionId ?? 'village_square',
+    activity: 'idle',
+    wanderRadius: 2.0,
+  };
+}
+
+// Backwards-compatible helper used by placement / collision checks
+export function getNpcPositionAtHour(
+  npc: NpcDef,
+  save: SaveState
+): { x: number; y: number; regionId: string; activity: string } {
+  const t = getNpcScheduleTarget(npc, save);
+  return { x: t.x, y: t.y, regionId: t.regionId, activity: t.activity };
 }
 
 export function getAffinityHearts(affinity: number): number {

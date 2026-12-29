@@ -653,6 +653,11 @@ export const ZONE_SUBTITLES: Record<Language, Record<RegionId, string>> = {
     old_mill_creek: 'Sungai Berkilau Bram',
     sunbeam_shrine: 'Teras Lentera & Secret Glade',
     whispering_pinewood: 'Sumur Gema & Hutan Pinus Kuno',
+    royal_city: 'Kastil Emas & Pasar Raya Kerajaan',
+    deep_forest: 'Hutan Rimba Pinus & Kamp Penjaga',
+    sunlit_harbor: 'Pelabuhan Laut Selatan & Mercusuar',
+    crystal_mine: 'Pegunungan Tinggi & Tambang Kristal',
+    sakura_springs: 'Hutan Sakura & Pemandian Air Panas',
     homestead_int: 'Interior Pondok Hangat',
   },
   en: {
@@ -662,6 +667,11 @@ export const ZONE_SUBTITLES: Record<Language, Record<RegionId, string>> = {
     old_mill_creek: 'Bram’s Sparkling Brook',
     sunbeam_shrine: 'Lantern Terrace & Secret Glade',
     whispering_pinewood: 'Echo Well & Ancient Pines',
+    royal_city: 'Royal Keep & Grand Market',
+    deep_forest: 'Elder Pines & Ranger Camp',
+    sunlit_harbor: 'South Pier & Lighthouse Beacon',
+    crystal_mine: 'Highland Peaks & Ore Terrace',
+    sakura_springs: 'Cherry Blossoms & Hot Springs',
     homestead_int: 'Cozy Home Interior',
   },
   'ja-ro': {
@@ -671,6 +681,11 @@ export const ZONE_SUBTITLES: Record<Language, Record<RegionId, string>> = {
     old_mill_creek: 'Bram no Kirameku Ogawa',
     sunbeam_shrine: 'Lantern Terrace to Secret Glade',
     whispering_pinewood: 'Yamabiko no Ido to Matsu no Mori',
+    royal_city: 'Oushitsu no Shiro to Oodoori Ichiba',
+    deep_forest: 'Fukai Matsu no Mori to Camp',
+    sunlit_harbor: 'Minami no Minato to Toudai',
+    crystal_mine: 'Takane no Suishou Kouzan',
+    sakura_springs: 'Sakura no Mori to Onsen',
     homestead_int: 'Attakai Goya no Naka',
   },
 };
@@ -683,6 +698,11 @@ export const REGION_NAMES: Record<Language, Record<RegionId, string>> = {
     old_mill_creek: 'Sungai Kincir',
     sunbeam_shrine: 'Kuil Mentari',
     whispering_pinewood: 'Hutan Pinus',
+    royal_city: 'Kota Crownport',
+    deep_forest: 'Hutan Rimba',
+    sunlit_harbor: 'Pelabuhan Cahaya',
+    crystal_mine: 'Tambang Kristal',
+    sakura_springs: 'Pemandian Sakura',
     homestead_int: 'Dalam Pondok',
   },
   en: {
@@ -692,6 +712,11 @@ export const REGION_NAMES: Record<Language, Record<RegionId, string>> = {
     old_mill_creek: 'Old Mill Creek',
     sunbeam_shrine: 'Sunbeam Shrine',
     whispering_pinewood: 'Whispering Pinewood',
+    royal_city: 'Crownport City',
+    deep_forest: 'Deep Forest',
+    sunlit_harbor: 'Sunlit Harbor',
+    crystal_mine: 'Crystal Mine',
+    sakura_springs: 'Sakura Springs',
     homestead_int: 'Apothecary Cottage',
   },
   'ja-ro': {
@@ -701,6 +726,11 @@ export const REGION_NAMES: Record<Language, Record<RegionId, string>> = {
     old_mill_creek: 'Old Mill Creek',
     sunbeam_shrine: 'Sunbeam Shrine',
     whispering_pinewood: 'Matsu no Mori',
+    royal_city: 'Crownport Outo',
+    deep_forest: 'Fukai Mori',
+    sunlit_harbor: 'Hinoka no Minato',
+    crystal_mine: 'Suishou Kouzan',
+    sakura_springs: 'Sakura Onsen',
     homestead_int: 'Goya no Naka',
   },
 };
@@ -846,6 +876,15 @@ export const NPC_ROLES: Record<Language, Record<string, string>> = {
     gardener_tessa: 'Ahli Botani',
     miller_bram: 'Penjaga Kincir & Tukang',
     kael_explorer: 'Penjelajah Pinus',
+    guard_aldric: 'Pengawal Kerajaan',
+    florist_mira: 'Penjual Bunga Pasar',
+    smith_garrick: 'Pandai Besi Guild',
+    bard_lyra: 'Musisi Keliling',
+    ranger_soren: 'Penjaga Hutan Rimba',
+    captain_orin: 'Kapten Pelabuhan',
+    miner_doran: 'Penambang Kristal',
+    shrine_hana: 'Penjaga Sakura',
+    merchant_marco: 'Pedagang Keliling',
     shrine_elder: 'Tuan Rumah Panen',
   },
   en: {
@@ -854,6 +893,15 @@ export const NPC_ROLES: Record<Language, Record<string, string>> = {
     gardener_tessa: 'Botanist',
     miller_bram: 'Windmill & Builder',
     kael_explorer: 'Pinewood Explorer',
+    guard_aldric: 'Royal Guard',
+    florist_mira: 'Market Florist',
+    smith_garrick: 'Guild Blacksmith',
+    bard_lyra: 'Wandering Bard',
+    ranger_soren: 'Forest Ranger',
+    captain_orin: 'Harbor Captain',
+    miner_doran: 'Crystal Miner',
+    shrine_hana: 'Shrine Keeper',
+    merchant_marco: 'Traveling Merchant',
     shrine_elder: 'Harvest Host',
   },
   'ja-ro': {
@@ -862,6 +910,15 @@ export const NPC_ROLES: Record<Language, Record<string, string>> = {
     gardener_tessa: 'Shokubutsu-gakusha',
     miller_bram: 'Fuusha to Daiku',
     kael_explorer: 'Mori no Tankenka',
+    guard_aldric: 'Oushitsu Keibitai',
+    florist_mira: 'Ichiba no Hanaya',
+    smith_garrick: 'Guild no Kajiya',
+    bard_lyra: 'Tabi no Gin’yuu Shijin',
+    ranger_soren: 'Fukai Mori no Bannin',
+    captain_orin: 'Minato no Senchou',
+    miner_doran: 'Suishou no Koufu',
+    shrine_hana: 'Sakura no Miko',
+    merchant_marco: 'Tabi no Shounin',
     shrine_elder: 'Matsuri no Shisai',
   },
 };
@@ -878,11 +935,35 @@ export function getStationPromptLabel(
     | 'house_exit'
     | 'house_sign'
     | 'campfire'
-    | 'mirror_receptor',
+    | 'mirror_receptor'
+    | 'waystone'
+    | 'royal_banner'
+    | 'city_shop'
+    | 'hot_spring'
+    | 'lighthouse'
+    | 'mine_arch'
+    | 'torii_gate'
+    | 'sailboat',
   lang: Language
 ): string {
   const t = UI_TEXT[lang];
   switch (kind) {
+    case 'hot_spring':
+      return lang === 'id' ? 'Berendam Air Panas' : lang === 'ja-ro' ? 'Onsen ni Hairu' : 'Soak in Hot Spring';
+    case 'lighthouse':
+      return lang === 'id' ? 'Mercusuar Cahaya' : lang === 'ja-ro' ? 'Toudai wo Miru' : 'Lighthouse Beacon';
+    case 'mine_arch':
+      return lang === 'id' ? 'Pintu Tambang Kristal' : lang === 'ja-ro' ? 'Kouzan no Iriguchi' : 'Crystal Mine Arch';
+    case 'torii_gate':
+      return lang === 'id' ? 'Gerbang Torii Sakura' : lang === 'ja-ro' ? 'Sakura no Torii' : 'Sakura Torii Gate';
+    case 'sailboat':
+      return lang === 'id' ? 'Perahu Layar' : lang === 'ja-ro' ? 'Hobune' : 'Moored Sailboat';
+    case 'city_shop':
+      return lang === 'id' ? 'Buka Kios' : lang === 'ja-ro' ? 'Mise wo Miru' : 'Open Stall';
+    case 'waystone':
+      return lang === 'id' ? 'Pindah Cepat' : lang === 'ja-ro' ? 'Hayai Idou' : 'Fast Travel';
+    case 'royal_banner':
+      return lang === 'id' ? 'Panji Kota' : lang === 'ja-ro' ? 'Outo no Hata' : 'City Banner';
     case 'signpost':
       return t.promptReadSign;
     case 'alembic':
@@ -1192,6 +1273,166 @@ export function getLocalizedNpcDialog(
           : [
               'Hey there, apothecary! I’m Kael, wanderer of Whispering Pinewood.',
               'See those 3 chime stones around Echo Well? Strike them in carved dot order: 1 → 2 → 3!',
+            ],
+    };
+  }
+
+  if (npc.id === 'guard_aldric') {
+    return {
+      lines:
+        lang === 'id'
+          ? [
+              'Salam hormat, apoteker! Kota Kerajaan Crownport selalu aman dalam pengawalanku.',
+              'Kalau pedagang keliling Marco sedang singgah, jangan lupa cek barang langka di karavannya!',
+            ]
+          : lang === 'ja-ro'
+          ? [
+              'Keirei, renkinjutsushi! Outo Crownport no anzen wa watashi ni makasero.',
+              'Tabi no shounin Marco ga kite iru toki wa, mezurasii shina wo check shite mite kure!',
+            ]
+          : [
+              'Hail, apothecary! Crownport City stands safe and bright under my watch.',
+              'Whenever Marco’s traveling caravan stops by, check his cart for rare relics and shards!',
+            ],
+    };
+  }
+
+  if (npc.id === 'florist_mira') {
+    return {
+      lines:
+        lang === 'id'
+          ? [
+              'Selamat datang di alun-alun pasar Crownport! Bunga dan herbal segar selalu mekar di sekitar air mancur ini.',
+              'Kunjungi papan pindah cepat di setiap distrik supaya perjalananmu jauh lebih singkat!',
+            ]
+          : lang === 'ja-ro'
+          ? [
+              'Crownport no ichiba e youkoso! Funsui no mawari wa hana no kaori de ippai da yo.',
+              'Kaku chiku no annai-ban wo tsukaeba, hiroi sekai mo raku-raku idou dekiru yo!',
+            ]
+          : [
+              'Welcome to Crownport Market! Fresh blooms and sweet petals always brighten the royal fountain.',
+              'Use the Fast-Travel Waystones in any district to hop between village, forest, and city!',
+            ],
+    };
+  }
+
+  if (npc.id === 'smith_garrick') {
+    return {
+      lines:
+        lang === 'id'
+          ? [
+              'Dentang palu terbaik datang dari bijih besi Rimba Timur! Bawakan beliungmu kalau ke sana.',
+              'Alat distilasi di samping balai serikat ini bisa dipakai langsung untuk meracik Kunci Alkimia Surya.',
+            ]
+          : lang === 'ja-ro'
+          ? [
+              'Saikou no tetsu wa higashi no fukai mori de toreru zo! Tsuruhashi wo wasureru na.',
+              'Guild no yoko no joryuuki de Hiyou no Renkin Kagi wo tsukuru koto mo dekiru zo!',
+            ]
+          : [
+              'The finest iron ore lies east in the Deep Forest! Bring a sturdy pickaxe if you head out there.',
+              'You can also use our guildhall alembic right here to brew the Sun-Glow Key.',
+            ],
+    };
+  }
+
+  if (npc.id === 'bard_lyra') {
+    return {
+      lines:
+        lang === 'id'
+          ? [
+              '♪ La la la~ ♪ Aku bernyanyi di alun-alun kota pagi hari, lalu berjalan ke Desa Briarbrook saat siang!',
+              'Dunia terasa lebih hidup kalau kita terus bergerak dan menyapa kawan di jalan.',
+            ]
+          : lang === 'ja-ro'
+          ? [
+              '♪ Ra ra ra~ ♪ Asa wa outo de, hiru wa Briarbrook no hiroba de utatte iru yo!',
+              'Minna ga ugoite kataru machi wa, totemo tanoshii ne!',
+            ]
+          : [
+              '♪ La la la~ ♪ I sing by the royal fountain each morning and stroll to Briarbrook Square at noon!',
+              'The realm feels wonderfully alive when everyone wanders and shares stories.',
+            ],
+    };
+  }
+
+  if (npc.id === 'ranger_soren') {
+    return {
+      lines:
+        lang === 'id'
+          ? [
+              'Selamat datang di Rimba Timur! Di sekitar telaga kuno terdapat kayu langka, kristal, dan Bunga Bintang.',
+              'Hangatkan tubuhmu di api unggun perkemahan kapan saja untuk memulihkan stamina!',
+            ]
+          : lang === 'ja-ro'
+          ? [
+              'Fukai Mori e youkoso! Izumi no soba ni wa mezurasii suishou to Hoshi no Hana ga aru zo.',
+              'Takibi de yasumeba tairyoku ga kaifuku suru kara, enryo naku atatamatte ike!',
+            ]
+          : [
+              'Welcome to the Deep Forest! Rich timber, crystal veins, and Star Blossoms hide near the pond.',
+              'Warm up by my campfire anytime to restore your stamina!',
+            ],
+    };
+  }
+
+  if (npc.id === 'miner_doran') {
+    return {
+      lines:
+        lang === 'id'
+          ? [
+              'Urat kristal di tebing timur laut bersinar paling terang saat senja dan malam!',
+              'Di balik gerbang tambang tersimpan pecahan kaca dan bijih besi untuk furnitur tingkat tinggi.',
+            ]
+          : lang === 'ja-ro'
+          ? [
+              'Hokutou no suishou kouzan wa yoru ni naru to aoku kagayaku n da!',
+              'Kagayaku kabe no chikaku de mezurasii garasu ya tetsu ga toreru zo.',
+            ]
+          : [
+              'The crystal veins up on this northeast ridge glow brightest at dusk and night!',
+              'Check the mine mouth and plateau for rare glass shards and iron hinges.',
+            ],
+    };
+  }
+
+  if (npc.id === 'shrine_hana') {
+    return {
+      lines:
+        lang === 'id'
+          ? [
+              'Selamat datang di Pemandian Sakura. Dengarkan gemericik air hangat di bawah kelopak merah muda.',
+              'Masuklah ke tepi kolam air panas untuk memulihkan 100% Stamina seketika!',
+            ]
+          : lang === 'ja-ro'
+          ? [
+              'Sakura Onsen e youkoso. Mau hanabira no shita de yukkuri shite itte ne.',
+              'Attakai onsen no fuchi ni chikazukeba, tairyoku ga 100% kaifuku suru yo!',
+            ]
+          : [
+              'Welcome to Sakura Springs. Rest peacefully beneath the drifting pink petals.',
+              'Step near the steaming mineral pool to restore 100% Stamina right away!',
+            ],
+    };
+  }
+
+  if (npc.id === 'captain_orin') {
+    return {
+      lines:
+        lang === 'id'
+          ? [
+              'Angin selatan bertiup kencang di Pelabuhan Cahaya! Perahu layar kami bersandar di dermaga kayu.',
+              'Saat malam tiba, sinar emas Mercusuar memandu para pelaut kembali dengan selamat.',
+            ]
+          : lang === 'ja-ro'
+          ? [
+              'Minami no kaze ga kokochiyoi Minato da! Hanenobori no fune ga pier ni tomatteru zo.',
+              'Yoru ni naru to Toudai no hikari ga umi wo terashite kureru n da.',
+            ]
+          : [
+              'Fair south winds across Sunlit Harbor! Our sailboats rock gently along the timber piers.',
+              'Once night falls, the Lighthouse beam sweeps out across the bay to guide travelers home.',
             ],
     };
   }
@@ -1603,9 +1844,476 @@ export function getNpcRumor(npcId: string, state: SaveState, lang: Language): st
       ? 'Renga no kamado no attaka pan wa tairyoku wo 40 mo kaifuku suru yo!'
       : 'Fresh Warm Bread baked in a brick oven restores a whopping 40 stamina!';
   }
+  if (npcId === 'guard_aldric' || npcId === 'florist_mira' || npcId === 'bard_lyra') {
+    const mRegion = state.merchant ? REGION_NAMES[lang][state.merchant.regionId] : '';
+    return state.merchant?.active
+      ? lang === 'id'
+        ? `Kudengar pedagang keliling Marco sedang berjualan barang langka di ${mRegion}!`
+        : lang === 'ja-ro'
+        ? `Tabi no shounin Marco ga ${mRegion} de mezurasii shina wo utte iru rashii yo!`
+        : `Word has it Traveling Merchant Marco is parked in ${mRegion} with rare wares!`
+      : lang === 'id'
+      ? 'Marco biasanya tiba setiap pagi pukul 08:00 dan berpindah antara desa, kota, dan rimba.'
+      : lang === 'ja-ro'
+      ? 'Marco wa asa 08:00 ni arawarete, mura to outo to mori wo meguru n da yo.'
+      : 'Marco arrives each morning at 08:00, rotating between village, city, and forest!';
+  }
+  if (npcId === 'smith_garrick' || npcId === 'ranger_soren') {
+    return lang === 'id'
+      ? 'Di sebelah timur jauh di Rimba Timur ada tebing kristal, bijih besi, dan api unggun penjelajah.'
+      : lang === 'ja-ro'
+      ? 'Motto higashi no Fukai Mori ni suishou to tetsu no kishi, soshite takibi ga aru zo.'
+      : 'Deep east in the Deep Forest you’ll find rich iron ore, crystal rocks, and a cozy campfire.';
+  }
+  if (npcId === 'miner_doran') {
+    return lang === 'id'
+      ? 'Naiki tangga batu ke timur laut Kota Crownport untuk mencapai dataran tinggi Tambang Kristal!'
+      : lang === 'ja-ro'
+      ? 'Outo no hokutou no kaidan wo noboreba Suishou Kouzan ni tadoritsuku zo.'
+      : 'Climb the stone stairs northeast of Crownport to reach the elevated Crystal Mine plateau!';
+  }
+  if (npcId === 'shrine_hana') {
+    return lang === 'id'
+      ? 'Di selatan Tambang Kristal terdapat Gerbang Torii dan kolam air panas sakura yang menyegarkan.'
+      : lang === 'ja-ro'
+      ? 'Kouzan no minami ni akai Torii to Sakura Onsen ga hirogatte iru yo.'
+      : 'South of the Crystal Mine lies a vermilion Torii gate leading to the restorative Sakura Springs.';
+  }
+  if (npcId === 'captain_orin') {
+    return lang === 'id'
+      ? 'Turunlah ke pesisir paling selatan untuk melihat Mercusuar Pelabuhan Cahaya dan perahu layar kayu!'
+      : lang === 'ja-ro'
+      ? 'Ichiban minami no kaigan ni Toudai to hansen no pier ga aru zo!'
+      : 'Follow the road all the way south to see the rotating Lighthouse beam and harbor sailboats!';
+  }
   return lang === 'id'
     ? 'Empat obor di Kuil Mentari menyala mengikuti arah jarum jam: barat laut, timur laut, tenggara, lalu barat daya.'
     : lang === 'ja-ro'
     ? 'Sunbeam Shrine no 4tsu no taimatsu wa tokei-mawari (1 → 2 → 3 → 4) ni hi wo tsukeyou.'
     : 'The four braziers at Sunbeam Shrine awaken clockwise in dot order: one through four.';
 }
+
+// =========================================================================
+// V3.0 GRAND REALM STRINGS: FAST TRAVEL, TRAVELING MERCHANT & AMBIENT CHATTER
+// =========================================================================
+
+export const V3_UI: Record<
+  Language,
+  {
+    fastTravelTitle: string;
+    fastTravelSub: string;
+    waystoneLocked: string;
+    waystoneCurrent: string;
+    waystoneGo: string;
+    waystoneUnlockedToast: (name: string) => string;
+    merchantTitle: string;
+    merchantSub: (regionName: string) => string;
+    merchantPrompt: string;
+    merchantBanner: (regionName: string) => string;
+    merchantGoneBanner: string;
+    merchantRareTag: string;
+    merchantSoldOut: string;
+    merchantBuy: (price: number) => string;
+    merchantClose: string;
+    merchantStockLeft: (n: number) => string;
+    merchantActiveChip: (regionName: string) => string;
+    seedSuffix: string;
+    coinsLabel: string;
+    closeBtn: string;
+  }
+> = {
+  id: {
+    fastTravelTitle: 'Papan Pindah Cepat',
+    fastTravelSub: 'Pilih wilayah yang sudah terbuka untuk langsung melompat ke sana.',
+    waystoneLocked: 'Kunjungi dulu',
+    waystoneCurrent: 'Lokasimu',
+    waystoneGo: 'Berangkat',
+    waystoneUnlockedToast: (n) => `Papan pindah cepat terbuka: ${n}!`,
+    merchantTitle: 'Karavan Pedagang Marco',
+    merchantSub: (r) => `Sedang singgah di ${r} · Stok langka berganti tiap hari!`,
+    merchantPrompt: 'Buka Karavan Marco',
+    merchantBanner: (r) => `Pedagang Keliling Marco tiba di ${r}!`,
+    merchantGoneBanner: 'Pedagang Keliling Marco melanjutkan perjalanan malam.',
+    merchantRareTag: 'Langka',
+    merchantSoldOut: 'Habis',
+    merchantBuy: (p) => `Beli (${p}g)`,
+    merchantClose: 'Tutup',
+    merchantStockLeft: (n) => `Sisa ${n}`,
+    merchantActiveChip: (r) => `Marco di ${r}`,
+    seedSuffix: 'Bibit',
+    coinsLabel: 'Koin',
+    closeBtn: 'Tutup',
+  },
+  en: {
+    fastTravelTitle: 'Fast-Travel Waystones',
+    fastTravelSub: 'Pick any discovered district to warp there immediately.',
+    waystoneLocked: 'Visit first',
+    waystoneCurrent: 'You are here',
+    waystoneGo: 'Travel',
+    waystoneUnlockedToast: (n) => `Waystone unlocked: ${n}!`,
+    merchantTitle: 'Marco’s Traveling Caravan',
+    merchantSub: (r) => `Parked in ${r} · Rare stock rotates every morning!`,
+    merchantPrompt: 'Browse Marco’s Cart',
+    merchantBanner: (r) => `Traveling Merchant Marco arrived in ${r}!`,
+    merchantGoneBanner: 'Marco packed his wagon for the night.',
+    merchantRareTag: 'Rare',
+    merchantSoldOut: 'Sold Out',
+    merchantBuy: (p) => `Buy (${p}g)`,
+    merchantClose: 'Close',
+    merchantStockLeft: (n) => `${n} left`,
+    merchantActiveChip: (r) => `Marco: ${r}`,
+    seedSuffix: 'Seed',
+    coinsLabel: 'Coins',
+    closeBtn: 'Close',
+  },
+  'ja-ro': {
+    fastTravelTitle: 'Hayai Idou no Annai-ban',
+    fastTravelSub: 'Otozureta machi e sugu ni idou dekimasu.',
+    waystoneLocked: 'Mada mi-hakken',
+    waystoneCurrent: 'Ima koko',
+    waystoneGo: 'Idou',
+    waystoneUnlockedToast: (n) => `Annai-ban kaihou: ${n}!`,
+    merchantTitle: 'Marco no Tabi Basha',
+    merchantSub: (r) => `${r} ni teisha-chuu · Mezurasii shina ga mainichi kawaru yo!`,
+    merchantPrompt: 'Marco no Mise',
+    merchantBanner: (r) => `Tabi no Shounin Marco ga ${r} ni touchaku!`,
+    merchantGoneBanner: 'Marco wa yoru no tabi e dekaketa.',
+    merchantRareTag: 'Rare',
+    merchantSoldOut: 'Urikire',
+    merchantBuy: (p) => `Kau (${p}g)`,
+    merchantClose: 'Tojiru',
+    merchantStockLeft: (n) => `Nokori ${n}`,
+    merchantActiveChip: (r) => `Marco: ${r}`,
+    seedSuffix: 'Tane',
+    coinsLabel: 'Coin',
+    closeBtn: 'Tojiru',
+  },
+};
+
+export function getNpcAmbientChatter(npcId: string, save: SaveState): string {
+  const lang = save.language;
+  const h = save.worldTime.hour;
+  const merchantActive = save.merchant?.active;
+  const mRegion = save.merchant ? REGION_NAMES[lang][save.merchant.regionId] : '';
+
+  const morning = h >= 6 && h < 12;
+  const night = h >= 20 || h < 6;
+
+  if (merchantActive && Math.random() < 0.36) {
+    return lang === 'id'
+      ? `Marco ada di ${mRegion}!`
+      : lang === 'ja-ro'
+      ? `Marco wa ${mRegion} da yo!`
+      : `Marco is in ${mRegion}!`;
+  }
+
+  const pools: Record<Language, Record<string, string[]>> = {
+    id: {
+      elder_rowan: morning ? ['Pagi yang cerah!', 'Semoga panen lancar.'] : night ? ['Lentera mulai menyala.', 'Malam yang tenang.'] : ['Udara desa segar.', 'Sapa warga sekitar!'],
+      baker_pip: ['Roti hangat baru matang!', 'Harum madu & kayu!', 'Butuh stamina?'],
+      gardener_tessa: ['Tanaman suka disiram!', 'Beri hari ini manis.', 'Ayo berkebun!'],
+      miller_bram: ['Kincir berputar kencang!', 'Batu & kayu siap!', 'Mau upgrade rumah?'],
+      kael_explorer: ['Hutan Pinus sangat luas.', 'Dengar lonceng gema?', 'Bawa beliungmu!'],
+      guard_aldric: ['Kota Crownport aman!', 'Salam dari kastil!', 'Pasar sedang ramai.'],
+      florist_mira: ['Bunga segar hari ini!', 'Indah sekali warna itu!', 'Mampir ke kiosku!'],
+      smith_garrick: ['Besi kuat dari hutan!', 'Lentera butuh engsel.', 'Dentang palu!'],
+      bard_lyra: ['♪ La la la~ ♪', 'Lagu baru untuk desa!', 'Ikut bernyanyi yuk!'],
+      ranger_soren: ['Api unggun masih hangat.', 'Rimba menyimpan harta!', 'Hati-hati di hutan!'],
+      miner_doran: ['Kristal bersinar terang!', 'Bijih besi melimpah!', 'Pukulan beliung mantap!'],
+      shrine_hana: ['Kelopak sakura menari~', 'Air panas menenangkan.', 'Semoga damai selalu.'],
+      captain_orin: ['Angin laut segar!', 'Mercusuar siap malam ini.', 'Ahoy, petualang!'],
+    },
+    en: {
+      elder_rowan: morning ? ['Fine morning!', 'Bless the harvest.'] : night ? ['Warm lantern glow.', 'Peaceful night.'] : ['Lovely breeze today.', 'Explore the city!'],
+      baker_pip: ['Fresh warm loaves!', 'Smells like honey!', 'Need stamina?'],
+      gardener_tessa: ['Water your sprouts!', 'Sunny berry weather!', 'Check the meadow!'],
+      miller_bram: ['Sails turning briskly!', 'Timber & stone ready!', 'Need a house upgrade?'],
+      kael_explorer: ['Deep forest awaits!', 'Hear the echo chimes?', 'Check the camp!'],
+      guard_aldric: ['Crownport is safe!', 'Hail from the Keep!', 'Market is busy!'],
+      florist_mira: ['Fresh blooms today!', 'Such lovely petals!', 'Visit my stall!'],
+      smith_garrick: ['Fine forest iron!', 'Lanterns need hinges.', 'Clang, clang!'],
+      bard_lyra: ['♪ La la la~ ♪', 'A tune for travelers!', 'Dance along!'],
+      ranger_soren: ['Campfire is warm.', 'Rare ore deep east!', 'Happy trails!'],
+      miner_doran: ['Crystals glowing bright!', 'Rich ore up north!', 'Mind your pickaxe!'],
+      shrine_hana: ['Sakura petals drift~', 'Warm mineral waters.', 'Peace be with you.'],
+      captain_orin: ['Crisp sea breeze!', 'Lighthouse shines tonight.', 'Ahoy, traveler!'],
+    },
+    'ja-ro': {
+      elder_rowan: morning ? ['Ohayou!', 'Ii asa da ne.'] : night ? ['Yoru no akari ga kirei.', 'Oyasumi.'] : ['Ii kaze da ne.', 'Outo mo ikou!'],
+      baker_pip: ['Yakitate pan!', 'Hachimitsu no kaori!', 'Tairyoku kaifuku!'],
+      gardener_tessa: ['Mizu wo ageyou!', 'Hana ga kirei da ne.', 'Hatake-biyori!'],
+      miller_bram: ['Fuusha ga genki da!', 'Ie wo kaichiku!', 'Ishi to ki aru yo!'],
+      kael_explorer: ['Fukai mori e ikou!', 'Oto ishi kiita?', 'Camp ga attakai!'],
+      guard_aldric: ['Outo wa anzen da!', 'Shiro e youkoso!', 'Ichiba ga nigiyaka!'],
+      florist_mira: ['Shinsen na hana!', 'Kirei na iro da ne!', 'Kite ne!'],
+      smith_garrick: ['Mori no tetsu wa saikou!', 'Kanagu tsukuru zo!', 'Kankan!'],
+      bard_lyra: ['♪ Ra ra ra~ ♪', 'Tabi no uta da yo!', 'Utaou!'],
+      ranger_soren: ['Takibi ga attakai.', 'Takara ga aru yo!', 'Ki wo tsukete!'],
+      miner_doran: ['Suishou ga kagayaku!', 'Tetsu ga takusan!', 'Gangan horu zo!'],
+      shrine_hana: ['Sakura ga kirei ne~', 'Onsen de yasumou.', 'Kokoro ga ochitsuku.'],
+      captain_orin: ['Shiokaze ga saikou!', 'Toudai ga hikaru zo.', 'Ahoy, tabibito!'],
+    },
+  };
+
+  const list = pools[lang][npcId] ?? ['...'];
+  return list[Math.floor(Math.random() * list.length)];
+}
+
+export const CITY_SHOP_UI: Record<
+  Language,
+  {
+    currencyName: string;
+    tabBuy: string;
+    tabSell: string;
+    btnBuy: string;
+    btnSellOne: string;
+    btnSellAll: string;
+    stockLabel: (n: number) => string;
+    ownedLabel: (n: number) => string;
+    sellPriceLabel: (n: number) => string;
+    soldOut: string;
+    emptySell: string;
+    notEnoughCoins: string;
+    dailyResetHint: string;
+    shops: Record<
+      'city_herbs' | 'city_materials' | 'city_seeds' | 'city_bakery',
+      { name: string; subtitle: string; keeper: string; shortLabel: string }
+    >;
+  }
+> = {
+  id: {
+    currencyName: 'Koin Emas',
+    tabBuy: 'Beli',
+    tabSell: 'Jual',
+    btnBuy: 'Beli',
+    btnSellOne: 'Jual 1',
+    btnSellAll: 'Jual Semua',
+    stockLabel: (n) => `Stok ${n}`,
+    ownedLabel: (n) => `Dimiliki ${n}`,
+    sellPriceLabel: (n) => `Jual ${n}`,
+    soldOut: 'Habis',
+    emptySell: 'Belum ada barang di tas yang diterima kios ini.',
+    notEnoughCoins: 'Koin Emas belum cukup!',
+    dailyResetHint: 'Stok harian terisi ulang tiap pagi',
+    shops: {
+      city_herbs: {
+        name: 'Kios Herbal & Bunga',
+        subtitle: 'Sudut Barat Laut · Beli & jual herbal segar',
+        keeper: 'Penjaga Mira',
+        shortLabel: 'Herbal',
+      },
+      city_materials: {
+        name: 'Kios Material & Tukang',
+        subtitle: 'Sudut Timur Laut · Beli & jual kayu, batu, dan besi',
+        keeper: 'Pandai Garrick',
+        shortLabel: 'Material',
+      },
+      city_seeds: {
+        name: 'Kios Bibit & Kebun',
+        subtitle: 'Sudut Barat Daya · Bibit tanaman kebun & terima herbal',
+        keeper: 'Pedagang Clara',
+        shortLabel: 'Bibit',
+      },
+      city_bakery: {
+        name: 'Kios Roti & Bekal',
+        subtitle: 'Sudut Tenggara · Roti pemulih stamina & beli bahan kue',
+        keeper: 'Pemanggang Tomas',
+        shortLabel: 'Roti',
+      },
+    },
+  },
+  en: {
+    currencyName: 'Gold Coins',
+    tabBuy: 'Buy',
+    tabSell: 'Sell',
+    btnBuy: 'Buy',
+    btnSellOne: 'Sell 1',
+    btnSellAll: 'Sell All',
+    stockLabel: (n) => `${n} left`,
+    ownedLabel: (n) => `Owned ${n}`,
+    sellPriceLabel: (n) => `Sell ${n}`,
+    soldOut: 'Sold Out',
+    emptySell: 'No items in your satchel accepted at this stall.',
+    notEnoughCoins: 'Not enough Gold Coins!',
+    dailyResetHint: 'Daily stock refreshes every morning',
+    shops: {
+      city_herbs: {
+        name: 'Herbs & Blooms Stall',
+        subtitle: 'NW Corner · Buy & sell fresh herbs',
+        keeper: 'Keeper Mira',
+        shortLabel: 'Herbs',
+      },
+      city_materials: {
+        name: 'Materials & Forge Stall',
+        subtitle: 'NE Corner · Buy & sell timber, stone, and iron',
+        keeper: 'Smith Garrick',
+        shortLabel: 'Craft',
+      },
+      city_seeds: {
+        name: 'Seeds & Garden Stall',
+        subtitle: 'SW Corner · Garden seeds & herb buyback',
+        keeper: 'Merchant Clara',
+        shortLabel: 'Seeds',
+      },
+      city_bakery: {
+        name: 'Bakery & Provisions',
+        subtitle: 'SE Corner · Stamina bread & baking goods',
+        keeper: 'Baker Tomas',
+        shortLabel: 'Bread',
+      },
+    },
+  },
+  'ja-ro': {
+    currencyName: 'Kin no Coin',
+    tabBuy: 'Kau',
+    tabSell: 'Uru',
+    btnBuy: 'Kau',
+    btnSellOne: '1ko Uru',
+    btnSellAll: 'Zenbu Uru',
+    stockLabel: (n) => `Nokori ${n}`,
+    ownedLabel: (n) => `Shoji ${n}`,
+    sellPriceLabel: (n) => `Urine ${n}`,
+    soldOut: 'Urikire',
+    emptySell: 'Kono mise de ureru shina ga arimasen.',
+    notEnoughCoins: 'Kin no Coin ga tarinai!',
+    dailyResetHint: 'Mainichi asa ni zaiko ga modorimasu',
+    shops: {
+      city_herbs: {
+        name: 'Yakusou no Mise',
+        subtitle: 'Hokusei · Shinsen na yakusou no baibai',
+        keeper: 'Mira',
+        shortLabel: 'Herbs',
+      },
+      city_materials: {
+        name: 'Zairyou no Mise',
+        subtitle: 'Hokutou · Ki, ishi, tetsu no baibai',
+        keeper: 'Garrick',
+        shortLabel: 'Sozai',
+      },
+      city_seeds: {
+        name: 'Tane no Mise',
+        subtitle: 'Nansei · Hatake no tane to yakusou kaitori',
+        keeper: 'Clara',
+        shortLabel: 'Tane',
+      },
+      city_bakery: {
+        name: 'Pan no Mise',
+        subtitle: 'Nantou · Tairyoku kaifuku pan & zairyou',
+        keeper: 'Tomas',
+        shortLabel: 'Pan',
+      },
+    },
+  },
+};
+
+export const V4_UI: Record<
+  Language,
+  {
+    camLeftTitle: string;
+    camRightTitle: string;
+    ctrlRotate: string;
+    ctrlAct3d: string;
+    buildRotate: string;
+    buildLevel: (lv: number) => string;
+    buildLevelUp: string;
+    buildLevelDown: string;
+    hotSpringToast: string;
+    lighthouseLines: string[];
+    mineLines: string[];
+    toriiLines: string[];
+    sailboatLines: string[];
+    webglLostTitle: string;
+    webglLostDesc: string;
+  }
+> = {
+  id: {
+    camLeftTitle: 'Putar Kamera Kiri (Q)',
+    camRightTitle: 'Putar Kamera Kanan (E)',
+    ctrlRotate: 'Putar Kamera: Q / E',
+    ctrlAct3d: 'Aksi: F / Spasi',
+    buildRotate: 'Putar (R)',
+    buildLevel: (lv) => `Tingkat ${lv}`,
+    buildLevelUp: 'Naik Tingkat (])',
+    buildLevelDown: 'Turun Tingkat ([)',
+    hotSpringToast: 'Air panas sakura memulihkan 100% Stamina!',
+    lighthouseLines: [
+      'Menara Mercusuar Pelabuhan Cahaya memancarkan sinar keemasan jauh ke samudra.',
+      'Di malam hari, sorotannya memandu perahu dagang kembali ke dermaga kayu.',
+    ],
+    mineLines: [
+      'Mulut Tambang Kristal memancarkan cahaya biru lembut dari urat batu di bukit tinggi.',
+      'Pecahkan batu kristal & bijih besi di sekitar teras untuk bahan kerajinan langka!',
+    ],
+    toriiLines: [
+      'Gerbang Torii merah berdiri di antara deretan pohon sakura yang bermekaran.',
+      'Di baliknya terhampar kolam air panas alami yang memulihkan tenagamu seketika.',
+    ],
+    sailboatLines: [
+      'Perahu layar kayu bergoyang lembut di atas ombak Pelabuhan Cahaya.',
+      'Suatu hari kapal ini siap mengarungi kepulauan di balik kabut horizon.',
+    ],
+    webglLostTitle: 'Koneksi Grafis 3D Terputus',
+    webglLostDesc: 'Muat ulang halaman jika tampilan 3D tidak pulih otomatis.',
+  },
+  en: {
+    camLeftTitle: 'Rotate Camera Left (Q)',
+    camRightTitle: 'Rotate Camera Right (E)',
+    ctrlRotate: 'Rotate View: Q / E',
+    ctrlAct3d: 'Interact: F / Space',
+    buildRotate: 'Rotate (R)',
+    buildLevel: (lv) => `Layer ${lv}`,
+    buildLevelUp: 'Raise Layer (])',
+    buildLevelDown: 'Lower Layer ([)',
+    hotSpringToast: 'Steaming sakura spring restored 100% Stamina!',
+    lighthouseLines: [
+      'The Sunlit Harbor Lighthouse sweeps a warm golden beam across the open bay.',
+      'At night it guides fishing boats safely back to the timber piers.',
+    ],
+    mineLines: [
+      'The Highland Crystal Mine hums with pale cyan quartz deep in the cliffside.',
+      'Crack the crystal rocks and iron veins along this terrace for rare crafting materials!',
+    ],
+    toriiLines: [
+      'A vermilion Torii gate frames the blooming cherry blossoms ahead.',
+      'Rest beside the steaming mineral pools beyond to restore all your stamina.',
+    ],
+    sailboatLines: [
+      'A sturdy timber sailboat bobs gently beside the sunlit pier.',
+      'Its sails smell of sea salt and adventure beyond the misty horizon.',
+    ],
+    webglLostTitle: '3D Graphics Context Lost',
+    webglLostDesc: 'Reload the page if the 3D scene does not resume automatically.',
+  },
+  'ja-ro': {
+    camLeftTitle: 'Camera Hidari Kaiten (Q)',
+    camRightTitle: 'Camera Migi Kaiten (E)',
+    ctrlRotate: 'Shiten Kaiten: Q / E',
+    ctrlAct3d: 'Shiraberu: F / Space',
+    buildRotate: 'Kaiten (R)',
+    buildLevel: (lv) => `Takasa ${lv}`,
+    buildLevelUp: 'Ageru (])',
+    buildLevelDown: 'Sageru ([)',
+    hotSpringToast: 'Sakura onsen de Tairyoku 100% kaifuku!',
+    lighthouseLines: [
+      'Hinoka no Minato no toudai ga umi wo terashite iru.',
+      'Yoru wa fune wo anzen ni sanbashi e michibiku.',
+    ],
+    mineLines: [
+      'Suishou kouzan no iriguchi kara aoi hikari ga morete iru.',
+      'Mawari no suishou iwa ya kouseki wo hotte sozai wo atsumeyou!',
+    ],
+    toriiLines: [
+      'Akai torii ga sakura namiki no mukou ni tatte iru.',
+      'Onsen ni haireba tairyoku ga zenkai suru yo.',
+    ],
+    sailboatLines: [
+      'Mokuzou no hobune ga nami ni yurarete iru.',
+      'Kaze no kaori ga tabidachi wo sasotte iru.',
+    ],
+    webglLostTitle: '3D Byouga ga Teishi Shimashita',
+    webglLostDesc: 'Jidou de fukki shinai baai wa reload shite kudasai.',
+  },
+};
+
+
+

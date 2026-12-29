@@ -142,3 +142,28 @@ export function StarIcon({ filled, size = 16 }: { filled: boolean; size?: number
     </svg>
   );
 }
+
+export function CoinIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      shapeRendering="crispEdges"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <rect x="5" y="1" width="6" height="14" fill="#4f2f08" />
+      <rect x="3" y="2" width="10" height="12" fill="#4f2f08" />
+      <rect x="2" y="4" width="12" height="8" fill="#4f2f08" />
+      <rect x="5" y="2" width="6" height="12" fill="#d99416" />
+      <rect x="3" y="4" width="10" height="8" fill="#d99416" />
+      <rect x="4" y="3" width="8" height="10" fill="#f5c049" />
+      <rect x="5" y="3" width="4" height="3" fill="#ffe899" />
+      <rect x="5" y="4" width="2" height="2" fill="#fff9db" />
+      <rect x="7" y="5" width="2" height="6" fill="#9c620a" />
+      <rect x="6" y="6" width="1" height="1" fill="#9c620a" />
+      <rect x="8" y="10" width="2" height="1" fill="#9c620a" />
+    </svg>
+  );
+}

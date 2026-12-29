@@ -1,0 +1,2308 @@
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { sound } from './audio';
+import {
+  CITY_SHOPS,
+  createDefaultCityShopStocks,
+  FURNITURE,
+  generateMerchantEvent,
+  getFurnitureStackOffset,
+  getNpcScheduleTarget,
+} from './data';
+import {
+  CITY_SHOP_UI,
+  FURNITURE_TEXT,
+  GATE_HINTS,
+  getNpcAmbientChatter,
+  getStationPromptLabel,
+  INGREDIENT_TEXT,
+  MATERIAL_TEXT,
+  PLATE_LABELS,
+  REGION_NAMES,
+  RELIC_TEXT,
+  UI_TEXT,
+  V3_UI,
+  ZONE_SUBTITLES,
+} from './i18n';
+import {
+  buildBuilding3D,
+  buildCrate3D,
+  buildCrop3D,
+  buildFurniture3D,
+  buildGate3D,
+  buildLantern3D,
+  buildMerchantWagon3D,
+  buildPlate3D,
+  buildPuzzle3D,
+  buildResourceNode3D,
+  buildStation3D,
+  disposeObject3D,
+  sharedMats,
+} from './models3d';
+import { type TerrainTexKey, TextureLibrary3D } from './textures3d';
+import type {
+  Direction,
+  EmoteType,
+  FurnitureId,
+  NpcDef,
+  PickupDef,
+  PlacedItem,
+  PuzzleEntity,
+  ResourceNodeDef,
+  SaveState,
+  StationDef,
+} from './types';
+import {
+  getRegionAt,
+  getTileHeight,
+  INT_H,
+  INT_W,
+  INTERIOR_BUILD_ZONE,
+  INTERIOR_EXIT,
+  INTERIOR_GRID,
+  WORLD_H,
+  WORLD_MAP,
+  WORLD_W,
+} from './worldMap';
+
+export interface InteractPrompt {
+  label: string;
+  targetX: number;
+  targetY: number;
+  kind: 'npc' | 'station' | 'gate' | 'resource' | 'puzzle' | 'crop' | 'furniture' | 'merchant';
+  npc?: NpcDef;
+  station?: StationDef;
+  gateId?: string;
+  lockedHint?: string;
+  resource?: ResourceNodeDef;
+  puzzle?: PuzzleEntity;
+  cropPos?: { x: number; y: number };
+  furnitureItem?: PlacedItem;
+}
+
+export interface OverworldCallbacks {
+  onStateChange: (next: SaveState) => void;
+  onPromptChange: (prompt: InteractPrompt | null) => void;
+  onToast: (text: string, tone?: 'info' | 'success' | 'warn') => void;
+  onZoneBanner: (name: string, subtitle: string) => void;
+  onBuildPlaceRequest?: (tx: number, ty: number, rotation: 0 | 1 | 2 | 3, yLevel: number) => void;
+  onBuildRemoveRequest?: (tx: number, ty: number) => void;
+  onWebglContextChange?: (lost: boolean) => void;
+  onCameraYawChange?: (yawIndex: 0 | 1 | 2 | 3) => void;
+}
+
+interface FloatingText {
+  wx: number;
+  wy: number;
+  wz: number;
+  text: string;
+  color: string;
+  life: number;
+  maxLife: number;
+}
+
+interface NpcRuntime {
+  x: number;
+  y: number;
+  dir: Direction;
+  walkTimer: number;
+  wanderX: number;
+  wanderY: number;
+  wanderPause: number;
+  emote: EmoteType | null;
+  emoteTimer: number;
+  chatterText: string | null;
+  chatterTimer: number;
+  chatterCooldown: number;
+  group: THREE.Group;
+  sprite: THREE.Mesh;
+  spriteMat: THREE.MeshBasicMaterial;
+  emoteSprite: THREE.Sprite;
+  emoteMat: THREE.SpriteMaterial;
+}
+
+const SOLID_TILES = new Set(['w', 'o', 'K', 'h', 'T', 'P', 'A', 'H', 'S', 'F', 'W']);
+
+const NPC_EMOTE_POOL: Record<string, EmoteType[]> = {
+  elder_rowan: ['spark', 'leaf'],
+  baker_pip: ['heart', 'coin'],
+  gardener_tessa: ['leaf', 'heart'],
+  miller_bram: ['spark', 'coin'],
+  kael_explorer: ['question', 'spark'],
+  guard_aldric: ['spark', 'question'],
+  florist_mira: ['heart', 'leaf'],
+  smith_garrick: ['spark', 'coin'],
+  bard_lyra: ['music', 'heart'],
+  ranger_soren: ['leaf', 'question'],
+  miner_doran: ['spark', 'coin'],
+  shrine_hana: ['leaf', 'heart'],
+  captain_orin: ['spark', 'coin'],
+};
+
+// Module-scope reusable math objects (zero per-frame allocations)
+const _vec3A = new THREE.Vector3();
+const _vec3B = new THREE.Vector3();
+const _vec3C = new THREE.Vector3();
+const _quat = new THREE.Quaternion();
+const _mat4 = new THREE.Matrix4();
+const _scale = new THREE.Vector3();
+const _color = new THREE.Color();
+const _raycaster = new THREE.Raycaster();
+const _ndc = new THREE.Vector2();
+const _groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+function detectSoftwareGl(gl: WebGLRenderingContext | WebGL2RenderingContext): boolean {
+  try {
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    if (ext) {
+      const ren = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) ?? '');
+      return /swiftshader|llvmpipe|software|mesa offscreen|angle.*warp/i.test(ren);
+    }
+    const base = String(gl.getParameter(gl.RENDERER) ?? '');
+    return /swiftshader|llvmpipe|software|mesa offscreen/i.test(base);
+  } catch {
+    return false;
+  }
+}
+
+function tileCharToTex(ch: string): TerrainTexKey | null {
+  switch (ch) {
+    case '.':
+    case 'T':
+    case 'P':
+    case 'A':
+    case 'H':
+    case 'F':
+      return 'grass';
+    case ',':
+      return 'wildflower';
+    case 'p':
+      return 'dirt';
+    case 'c':
+      return 'cobble';
+    case 'u':
+      return 'royal';
+    case 'b':
+      return 'bridge';
+    case 'd':
+      return 'dock';
+    case 'f':
+      return 'soil';
+    case '=':
+      return 'steps';
+    case 'm':
+      return 'moss';
+    case 'k':
+      return 'dryBed';
+    case 's':
+      return 'sand';
+    case 'o':
+      return 'ocean';
+    case 'w':
+      return 'water';
+    case 'K':
+      return 'cliff';
+    case 'q':
+      return 'quartz';
+    case 't':
+      return 'sakuraPaving';
+    case 'h':
+      return 'hotSpring';
+    case 'I':
+      return 'intFloor';
+    case 'R':
+      return 'intRug';
+    case 'W':
+      return 'intWall';
+    case 'S':
+      return 'cobble';
+    default:
+      return 'grass';
+  }
+}
+
+export class OverworldEngine3D {
+  private container: HTMLElement;
+  private cb: OverworldCallbacks;
+  private save: SaveState;
+  private renderer!: THREE.WebGLRenderer;
+  private overlayCanvas!: HTMLCanvasElement;
+  private overlayCtx!: CanvasRenderingContext2D;
+  private scene!: THREE.Scene;
+  private camera!: THREE.PerspectiveCamera;
+  private tex!: TextureLibrary3D;
+  private pmrem?: THREE.PMREMGenerator;
+  private envRT?: THREE.WebGLRenderTarget;
+  private isSoftwareGl = false;
+  private contextLost = false;
+
+  // Groups
+  private overworldGroup = new THREE.Group();
+  private interiorGroup = new THREE.Group();
+  private dynamicOverworld = new THREE.Group();
+  private dynamicInterior = new THREE.Group();
+
+  // Dynamic tracked meshes
+  private glowTargets: Array<{ mat: THREE.MeshStandardMaterial; day: number; night: number }> = [];
+  private animWindmills: THREE.Object3D[] = [];
+  private animFloatCrystals: THREE.Object3D[] = [];
+  private animFlames: THREE.Object3D[] = [];
+  private animBanners: THREE.Object3D[] = [];
+  private animBoats: THREE.Object3D[] = [];
+  private animLighthouseBeams: Array<{ group: THREE.Object3D; mat: THREE.MeshBasicMaterial }> = [];
+  private lanternPositions: THREE.Vector3[] = [];
+  private lanternPool: THREE.PointLight[] = [];
+
+  // Lighting
+  private hemiLight!: THREE.HemisphereLight;
+  private sunLight!: THREE.DirectionalLight;
+  private fog!: THREE.FogExp2;
+
+  // Dynamic entity maps
+  private playerGroup = new THREE.Group();
+  private playerSprite!: THREE.Mesh;
+  private playerSpriteMat!: THREE.MeshBasicMaterial;
+  private npcStates = new Map<string, NpcRuntime>();
+  private pickupMeshes = new Map<string, THREE.Group>();
+  private crateMeshes = new Map<string, THREE.Group>();
+  private gateMeshes = new Map<string, THREE.Group>();
+  private plateMeshes = new Map<string, { group: THREE.Group; pressed: boolean }>();
+  private resourceMeshes = new Map<string, { group: THREE.Group; hp: number }>();
+  private puzzleMeshes = new Map<string, { group: THREE.Group; stateVal: number; active: boolean }>();
+  private cropMeshes = new Map<string, { group: THREE.Group; key: string }>();
+  private furnitureGroupExt = new THREE.Group();
+  private furnitureGroupInt = new THREE.Group();
+  private houseBuildingMesh: THREE.Group | null = null;
+  private houseLevelBuilt: 1 | 2 | 3 = 1;
+  private merchantGroup = new THREE.Group();
+  private merchantWagon: THREE.Group | null = null;
+  private merchantSprite!: THREE.Mesh;
+  private merchantSpriteMat!: THREE.MeshBasicMaterial;
+  private sluiceBridgeGroup = new THREE.Group();
+  private sunBeamGroup = new THREE.Group();
+  private lastExtFurnSig = '';
+  private lastIntFurnSig = '';
+
+  private floatingTexts: FloatingText[] = [];
+
+  // Build Mode state
+  private buildMode = false;
+  private buildFurnitureId: FurnitureId | null = null;
+  private buildRemoveMode = false;
+  private buildRotation: 0 | 1 | 2 | 3 = 0;
+  private buildElevation = 0;
+  private hoverTile: { x: number; y: number } | null = null;
+  private ghostGroup: THREE.Group | null = null;
+  private ghostFurnitureId: FurnitureId | null = null;
+  private ghostValidMat = new THREE.MeshBasicMaterial({ color: '#47f08e', transparent: true, opacity: 0.52, depthWrite: false });
+  private ghostBadMat = new THREE.MeshBasicMaterial({ color: '#ff524a', transparent: true, opacity: 0.52, depthWrite: false });
+
+  // Runtime loop state
+  private rafId: number | null = null;
+  private pendingTimer: number | null = null;
+  private destroyed = false;
+  private lastTs = 0;
+  private elapsed = 0;
+  private active = true;
+  private keys = new Set<string>();
+  private virtualVec = { x: 0, y: 0 };
+
+  // Continuous player & camera
+  private px: number;
+  private py: number;
+  private dir: Direction;
+  private camYawIndex: 0 | 1 | 2 | 3 = 0;
+  private camYaw = 0;
+  private targetYaw = 0;
+  private camFocus = new THREE.Vector3();
+  private walkTimer = 0;
+  private stepSfxTimer = 0;
+  private pushCooldown = 0;
+  private timeAccum = 0;
+  private lastSavedPosAt = 0;
+  private lastPromptKey = '';
+  private lastFrameMs = 0;
+  private resizeObserver?: ResizeObserver;
+  private boundLost = (e: Event) => {
+    e.preventDefault();
+    this.contextLost = true;
+    this.cb.onWebglContextChange?.(true);
+  };
+  private boundRestored = () => {
+    this.contextLost = false;
+    this.cb.onWebglContextChange?.(false);
+  };
+
+  constructor(container: HTMLElement, initialSave: SaveState, cb: OverworldCallbacks) {
+    this.container = container;
+    this.save = initialSave;
+    this.cb = cb;
+    this.px = initialSave.playerX;
+    this.py = initialSave.playerY;
+    this.dir = initialSave.playerDir;
+
+    this.initRenderer();
+    this.initScene();
+    this.buildTerrain();
+    this.buildInterior();
+    this.buildWorldProps();
+    this.initPlayer();
+    this.initNpcs();
+    this.initMerchant();
+    this.syncWorldEntities(true);
+
+    const startH = getTileHeight(this.px, this.py, this.save.mapScope);
+    this.camFocus.set(this.px, startH + 0.5, this.py);
+    this.updateCamera(1);
+
+    if (!this.isSoftwareGl) {
+      this.renderer.compile(this.scene, this.camera);
+    }
+
+    this.handleResize();
+    this.resizeObserver = new ResizeObserver(() => this.handleResize());
+    this.resizeObserver.observe(this.container);
+  }
+
+  private initRenderer() {
+    // Probe context first to check software GL cleanly
+    const probeCanvas = document.createElement('canvas');
+    const probeGl = probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl');
+    this.isSoftwareGl = probeGl ? detectSoftwareGl(probeGl) : false;
+
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: !this.isSoftwareGl,
+      powerPreference: 'high-performance',
+      alpha: false,
+    });
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.shadowMap.enabled = !this.isSoftwareGl;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.domElement.className = 'block w-full h-full';
+    this.renderer.domElement.style.touchAction = 'none';
+    this.renderer.domElement.addEventListener('webglcontextlost', this.boundLost, false);
+    this.renderer.domElement.addEventListener('webglcontextrestored', this.boundRestored, false);
+
+    // Clear container safely and append WebGL canvas + sharp 2D overlay canvas
+    this.container.innerHTML = '';
+    this.container.appendChild(this.renderer.domElement);
+
+    this.overlayCanvas = document.createElement('canvas');
+    this.overlayCanvas.className = 'pointer-events-none absolute inset-0 w-full h-full';
+    this.overlayCtx = this.overlayCanvas.getContext('2d')!;
+    this.container.appendChild(this.overlayCanvas);
+
+    this.tex = new TextureLibrary3D(this.renderer.capabilities.getMaxAnisotropy());
+  }
+
+  private initScene() {
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color('#9cd1f0');
+    this.fog = new THREE.FogExp2('#9cd1f0', 0.011);
+    this.scene.fog = this.fog;
+
+    // RoomEnvironment PMREM for realistic material specular bounce on metal/water/glass
+    this.pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.envRT = this.pmrem.fromScene(new RoomEnvironment(), 0.04);
+    this.scene.environment = this.envRT.texture;
+
+    this.camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.5, 220);
+
+    // Sky/Ground hemisphere light + sun/moon directional key light
+    this.hemiLight = new THREE.HemisphereLight('#c8e8ff', '#5e7348', 0.85);
+    this.scene.add(this.hemiLight);
+
+    this.sunLight = new THREE.DirectionalLight('#fff2d1', 1.65);
+    this.sunLight.position.set(18, 28, 16);
+    if (!this.isSoftwareGl) {
+      this.sunLight.castShadow = true;
+      this.sunLight.shadow.mapSize.set(1024, 1024);
+      const d = 28;
+      this.sunLight.shadow.camera.left = -d;
+      this.sunLight.shadow.camera.right = d;
+      this.sunLight.shadow.camera.top = d;
+      this.sunLight.shadow.camera.bottom = -d;
+      this.sunLight.shadow.camera.near = 2;
+      this.sunLight.shadow.camera.far = 90;
+      this.sunLight.shadow.bias = -0.0008;
+    }
+    this.scene.add(this.sunLight);
+    this.scene.add(this.sunLight.target);
+
+    // Pool of 8 warm dynamic PointLights assigned to nearest lit lanterns/campfires at dusk & night
+    for (let i = 0; i < 8; i++) {
+      const pl = new THREE.PointLight('#ffaa38', 0, 10, 1.5);
+      pl.visible = false;
+      this.scene.add(pl);
+      this.lanternPool.push(pl);
+    }
+
+    this.scene.add(this.overworldGroup);
+    this.overworldGroup.add(this.dynamicOverworld);
+    this.overworldGroup.add(this.furnitureGroupExt);
+    this.overworldGroup.add(this.sluiceBridgeGroup);
+    this.overworldGroup.add(this.sunBeamGroup);
+
+    this.scene.add(this.interiorGroup);
+    this.interiorGroup.add(this.dynamicInterior);
+    this.interiorGroup.add(this.furnitureGroupInt);
+
+    // Build sluice gate stepping bridge (shown when mill_sluice_open is true)
+    const bridgeMat = sharedMats.std('#b8b0a0', { roughness: 0.9 });
+    for (const [bx, by] of [[69, 39], [70, 39], [71, 39]]) {
+      const step = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.34, 0.96), bridgeMat);
+      step.position.set(bx, 0.14, by);
+      step.receiveShadow = true;
+      this.sluiceBridgeGroup.add(step);
+    }
+    this.sluiceBridgeGroup.visible = false;
+
+    // Build herb meadow golden sunbeam alignment rays
+    const rayMat = new THREE.MeshBasicMaterial({
+      color: '#ffe570',
+      transparent: true,
+      opacity: 0.45,
+      depthWrite: false,
+    });
+    const ray1 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 2.2), rayMat);
+    ray1.position.set(17, getTileHeight(17, 40) + 0.85, 40);
+    const ray2 = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.14, 0.28), rayMat);
+    ray2.position.set(19, getTileHeight(19, 41) + 0.85, 41);
+    this.sunBeamGroup.add(ray1, ray2);
+    this.sunBeamGroup.visible = false;
+  }
+
+  private buildTerrain() {
+    const buckets = new Map<TerrainTexKey, Array<{ x: number; z: number; h: number }>>();
+    const oakCoords: Array<{ x: number; z: number; h: number }> = [];
+    const pineCoords: Array<{ x: number; z: number; h: number }> = [];
+    const sakuraCoords: Array<{ x: number; z: number; h: number }> = [];
+    const hedgeCoords: Array<{ x: number; z: number; h: number }> = [];
+    const fenceCoords: Array<{ x: number; z: number; h: number }> = [];
+    const stoneWallCoords: Array<{ x: number; z: number; h: number }> = [];
+
+    for (let y = 0; y < WORLD_H; y++) {
+      const row = WORLD_MAP.grid[y];
+      for (let x = 0; x < WORLD_W; x++) {
+        const ch = row[x];
+        const key = tileCharToTex(ch);
+        const h = getTileHeight(x, y, 'overworld');
+        if (key) {
+          let list = buckets.get(key);
+          if (!list) {
+            list = [];
+            buckets.set(key, list);
+          }
+          list.push({ x, z: y, h });
+        }
+        if (ch === 'T') oakCoords.push({ x, z: y, h });
+        else if (ch === 'P') pineCoords.push({ x, z: y, h });
+        else if (ch === 'A') sakuraCoords.push({ x, z: y, h });
+        else if (ch === 'H') hedgeCoords.push({ x, z: y, h });
+        else if (ch === 'F') fenceCoords.push({ x, z: y, h });
+        else if (ch === 'S') stoneWallCoords.push({ x, z: y, h });
+      }
+    }
+
+    const baseFloor = -1.2;
+    const unitBox = new THREE.BoxGeometry(1, 1, 1);
+
+    buckets.forEach((items, key) => {
+      const isWater = key === 'ocean' || key === 'water' || key === 'hotSpring';
+      const mat = new THREE.MeshStandardMaterial({
+        map: this.tex.terrain[key],
+        roughness: isWater ? 0.22 : key === 'royal' || key === 'quartz' ? 0.58 : 0.92,
+        metalness: isWater ? 0.12 : 0.0,
+      });
+      const im = new THREE.InstancedMesh(unitBox, mat, items.length);
+      im.receiveShadow = true;
+      im.castShadow = false;
+      items.forEach((it, i) => {
+        const tall = Math.max(0.2, it.h - baseFloor);
+        _vec3A.set(it.x, baseFloor + tall / 2, it.z);
+        _scale.set(1.005, tall, 1.005);
+        _mat4.compose(_vec3A, _quat.identity(), _scale);
+        im.setMatrixAt(i, _mat4);
+        // Subtle natural checker/organic tint variation on grass/moss
+        if (key === 'grass' || key === 'moss' || key === 'wildflower') {
+          const shade = ((it.x * 7 + it.z * 13) % 5) * 0.02;
+          _color.setRGB(1 - shade, 1 - shade * 0.5, 1 - shade);
+          im.setColorAt(i, _color);
+        }
+      });
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      im.computeBoundingSphere();
+      this.overworldGroup.add(im);
+    });
+
+    // Instanced Oak Trees
+    this.addInstancedTrees(oakCoords, 'oak');
+    // Instanced Pine Trees
+    this.addInstancedTrees(pineCoords, 'pine');
+    // Instanced Sakura Trees (pink cherry blossoms!)
+    this.addInstancedTrees(sakuraCoords, 'sakura');
+
+    // Instanced Hedges, Fences, Stone Walls
+    if (hedgeCoords.length > 0) {
+      const hMat = sharedMats.std('#356b3a', { roughness: 0.94 });
+      const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.96, 1.15, 0.96), hMat, hedgeCoords.length);
+      im.castShadow = !this.isSoftwareGl;
+      im.receiveShadow = true;
+      hedgeCoords.forEach((it, i) => {
+        _vec3A.set(it.x, it.h + 0.575, it.z);
+        _mat4.compose(_vec3A, _quat.identity(), _scale.set(1, 1, 1));
+        im.setMatrixAt(i, _mat4);
+      });
+      im.instanceMatrix.needsUpdate = true;
+      im.computeBoundingSphere();
+      this.overworldGroup.add(im);
+    }
+
+    if (fenceCoords.length > 0) {
+      const fMat = sharedMats.std('#855832', { roughness: 0.88 });
+      const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.98, 0.62, 0.22), fMat, fenceCoords.length);
+      im.castShadow = !this.isSoftwareGl;
+      im.receiveShadow = true;
+      fenceCoords.forEach((it, i) => {
+        _vec3A.set(it.x, it.h + 0.31, it.z);
+        _mat4.compose(_vec3A, _quat.identity(), _scale.set(1, 1, 1));
+        im.setMatrixAt(i, _mat4);
+      });
+      im.instanceMatrix.needsUpdate = true;
+      im.computeBoundingSphere();
+      this.overworldGroup.add(im);
+    }
+
+    if (stoneWallCoords.length > 0) {
+      const sMat = sharedMats.std('#827a6d', { roughness: 0.94 });
+      const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.98, 1.45, 0.98), sMat, stoneWallCoords.length);
+      im.castShadow = !this.isSoftwareGl;
+      im.receiveShadow = true;
+      stoneWallCoords.forEach((it, i) => {
+        _vec3A.set(it.x, it.h + 0.725, it.z);
+        _mat4.compose(_vec3A, _quat.identity(), _scale.set(1, 1, 1));
+        im.setMatrixAt(i, _mat4);
+      });
+      im.instanceMatrix.needsUpdate = true;
+      im.computeBoundingSphere();
+      this.overworldGroup.add(im);
+    }
+  }
+
+  private addInstancedTrees(coords: Array<{ x: number; z: number; h: number }>, kind: 'oak' | 'pine' | 'sakura') {
+    if (coords.length === 0) return;
+    const trunkGeo = new THREE.CylinderGeometry(0.15, 0.2, kind === 'pine' ? 1.15 : 1.0, 6);
+    const trunkMat = sharedMats.std(kind === 'pine' ? '#4a3220' : kind === 'sakura' ? '#5c3c36' : '#6e472c', { roughness: 0.94 });
+    const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, coords.length);
+    trunks.castShadow = !this.isSoftwareGl;
+    trunks.receiveShadow = true;
+
+    const crownGeo =
+      kind === 'pine'
+        ? new THREE.ConeGeometry(0.84, 2.0, 7)
+        : new THREE.DodecahedronGeometry(0.92, 0);
+    const crownMat = sharedMats.std(
+      kind === 'pine' ? '#285c42' : kind === 'sakura' ? '#f7a8be' : '#408a48',
+      { roughness: 0.88 }
+    );
+    const crowns = new THREE.InstancedMesh(crownGeo, crownMat, coords.length);
+    crowns.castShadow = !this.isSoftwareGl;
+    crowns.receiveShadow = true;
+
+    const topGeo = kind === 'pine' ? new THREE.ConeGeometry(0.62, 1.45, 7) : new THREE.DodecahedronGeometry(0.66, 0);
+    const topMat = sharedMats.std(
+      kind === 'pine' ? '#367554' : kind === 'sakura' ? '#ffd1df' : '#5fad57',
+      { roughness: 0.86 }
+    );
+    const tops = new THREE.InstancedMesh(topGeo, topMat, coords.length);
+    tops.castShadow = false;
+    tops.receiveShadow = true;
+
+    coords.forEach((it, i) => {
+      const varScale = 0.88 + ((it.x * 11 + it.z * 7) % 5) * 0.08;
+      // Trunk
+      _vec3A.set(it.x, it.h + 0.5 * varScale, it.z);
+      _scale.set(varScale, varScale, varScale);
+      _mat4.compose(_vec3A, _quat.identity(), _scale);
+      trunks.setMatrixAt(i, _mat4);
+      // Lower crown
+      _vec3A.set(it.x, it.h + (kind === 'pine' ? 1.7 : 1.55) * varScale, it.z);
+      _scale.set(varScale, varScale * (kind === 'sakura' ? 0.82 : 1.0), varScale);
+      _mat4.compose(_vec3A, _quat.identity(), _scale);
+      crowns.setMatrixAt(i, _mat4);
+      if (kind === 'sakura' && i % 3 === 0) {
+        _color.set('#ffb8cf');
+        crowns.setColorAt(i, _color);
+      } else if (kind === 'oak' && i % 5 === 0) {
+        _color.set('#559e4c');
+        crowns.setColorAt(i, _color);
+      }
+      // Upper crown accent
+      _vec3A.set(
+        it.x + (kind === 'pine' ? 0 : 0.14),
+        it.h + (kind === 'pine' ? 2.55 : 2.15) * varScale,
+        it.z
+      );
+      _scale.set(varScale * 0.9, varScale * 0.85, varScale * 0.9);
+      _mat4.compose(_vec3A, _quat.identity(), _scale);
+      tops.setMatrixAt(i, _mat4);
+    });
+    trunks.instanceMatrix.needsUpdate = true;
+    crowns.instanceMatrix.needsUpdate = true;
+    tops.instanceMatrix.needsUpdate = true;
+    if (crowns.instanceColor) crowns.instanceColor.needsUpdate = true;
+    trunks.computeBoundingSphere();
+    crowns.computeBoundingSphere();
+    tops.computeBoundingSphere();
+    this.overworldGroup.add(trunks, crowns, tops);
+  }
+
+  private buildInterior() {
+    const unit = new THREE.BoxGeometry(1, 1, 1);
+    for (let y = 0; y < INT_H; y++) {
+      for (let x = 0; x < INT_W; x++) {
+        const ch = INTERIOR_GRID[y][x];
+        const key = tileCharToTex(ch) ?? 'intFloor';
+        const isWall = ch === 'W';
+        const h = isWall ? 2.6 : 0.35;
+        const m = new THREE.Mesh(
+          unit,
+          new THREE.MeshStandardMaterial({ map: this.tex.terrain[key], roughness: isWall ? 0.9 : 0.78 })
+        );
+        m.scale.set(1.01, h, 1.01);
+        m.position.set(x, isWall ? h / 2 : -0.175, y);
+        m.receiveShadow = true;
+        this.interiorGroup.add(m);
+      }
+    }
+    // Cozy exit doormat marker
+    const mat = new THREE.Mesh(
+      new THREE.BoxGeometry(1.8, 0.06, 0.8),
+      sharedMats.std('#e59a24', { roughness: 0.9 })
+    );
+    mat.position.set(INTERIOR_EXIT.x + 0.5, 0.04, INTERIOR_EXIT.y - 0.3);
+    this.interiorGroup.add(mat);
+    // Warm cottage interior lamp
+    const lamp = buildLantern3D();
+    lamp.position.set(1.6, 0, 1.6);
+    this.collectGlows(lamp);
+    this.interiorGroup.add(lamp);
+    this.interiorGroup.visible = false;
+  }
+
+  private collectGlows(obj: THREE.Object3D) {
+    obj.traverse((child) => {
+      if (child.userData?.glow) {
+        const mesh = child as THREE.Mesh;
+        const mat = mesh.material as THREE.MeshStandardMaterial;
+        if (mat && 'emissiveIntensity' in mat) {
+          this.glowTargets.push({
+            mat,
+            day: child.userData.glow.day,
+            night: child.userData.glow.night,
+          });
+        }
+      }
+      if (child.userData?.windmillSails) this.animWindmills.push(child.userData.windmillSails);
+      if (child.userData?.floatCrystal) this.animFloatCrystals.push(child.userData.floatCrystal);
+      if (child.userData?.flame) this.animFlames.push(child.userData.flame);
+      if (child.userData?.banner) this.animBanners.push(child.userData.banner);
+      if (child.userData?.boat) this.animBoats.push(child.userData.boat);
+      if (child.userData?.lighthouseBeam && child.userData?.lighthouseBeamMat) {
+        this.animLighthouseBeams.push({
+          group: child.userData.lighthouseBeam,
+          mat: child.userData.lighthouseBeamMat,
+        });
+      }
+    });
+  }
+
+  private buildWorldProps() {
+    // Buildings
+    for (const b of WORLD_MAP.buildings) {
+      const cx = b.x + (b.w - 1) / 2;
+      const cz = b.y + (b.h - 1) / 2;
+      const h = getTileHeight(Math.round(cx), Math.round(cz));
+      const lv = b.kind === 'player_house' ? this.save.house.level : 1;
+      const mesh = buildBuilding3D(b, lv);
+      mesh.position.set(cx, h, cz);
+      this.collectGlows(mesh);
+      this.overworldGroup.add(mesh);
+      if (b.kind === 'player_house') {
+        this.houseBuildingMesh = mesh;
+        this.houseLevelBuilt = lv;
+      }
+    }
+
+    // Floating crisp signage labels above Crownport's 4 corner market stalls
+    Object.values(CITY_SHOPS).forEach((shop) => {
+      const label = CITY_SHOP_UI[this.save.language].shops[shop.id].shortLabel;
+      const tex = this.tex.getShopLabelTexture(label, shop.accentColor);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+      const h = getTileHeight(shop.x, shop.y);
+      sp.scale.set(2.5, 0.62, 1);
+      sp.position.set(shop.x, h + 3.25, shop.y - 1.1);
+      sp.userData.shopId = shop.id;
+      this.overworldGroup.add(sp);
+    });
+
+    // Street Lanterns (store positions for dynamic night PointLight pooling!)
+    for (const l of WORLD_MAP.lanterns) {
+      const mesh = buildLantern3D();
+      const h = getTileHeight(l.x, l.y);
+      mesh.position.set(l.x, h, l.y);
+      this.collectGlows(mesh);
+      this.overworldGroup.add(mesh);
+      this.lanternPositions.push(new THREE.Vector3(l.x, h + 2.0, l.y));
+    }
+
+    // Stations & Grand Landmarks (Lighthouse, Sailboats, Mine Arch, Torii, Hot Spring, etc.)
+    for (const st of WORLD_MAP.stations) {
+      if (st.kind === 'house_door' || st.kind === 'house_exit') continue;
+      const mesh = buildStation3D(st);
+      const h = st.kind === 'sailboat' ? -0.18 : getTileHeight(st.x, st.y);
+      mesh.position.set(st.x, h, st.y);
+      this.collectGlows(mesh);
+      this.overworldGroup.add(mesh);
+      if (st.kind === 'campfire') {
+        this.lanternPositions.push(new THREE.Vector3(st.x, h + 0.9, st.y));
+      }
+    }
+
+    // Crates
+    for (const c of WORLD_MAP.crates) {
+      const pos = this.save.cratePositions[c.id] ?? { x: c.x, y: c.y };
+      const mesh = buildCrate3D(c.style);
+      mesh.position.set(pos.x, getTileHeight(pos.x, pos.y), pos.y);
+      this.dynamicOverworld.add(mesh);
+      this.crateMeshes.set(c.id, mesh);
+    }
+
+    // Pressure Plates
+    for (const p of WORLD_MAP.plates) {
+      const mesh = buildPlate3D(false);
+      mesh.position.set(p.x, getTileHeight(p.x, p.y), p.y);
+      this.dynamicOverworld.add(mesh);
+      this.plateMeshes.set(p.id, { group: mesh, pressed: false });
+    }
+
+    // Gates
+    for (const gDef of WORLD_MAP.gates) {
+      const mesh = buildGate3D(gDef.w, gDef.h, gDef.style);
+      const cx = gDef.x + (gDef.w - 1) / 2;
+      const cz = gDef.y + (gDef.h - 1) / 2;
+      mesh.position.set(cx, getTileHeight(Math.round(cx), Math.round(cz)), cz);
+      this.dynamicOverworld.add(mesh);
+      this.gateMeshes.set(gDef.id, mesh);
+    }
+
+    // Pickups
+    for (const p of WORLD_MAP.pickups) {
+      const grp = new THREE.Group();
+      const spTex = this.tex.getPickupTexture(p.kind, p.ingredient, p.material);
+      const sp = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.75, 0.75),
+        new THREE.MeshBasicMaterial({ map: spTex, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide })
+      );
+      sp.position.y = 0.45;
+      grp.add(sp);
+      const sh = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.55, 0.55),
+        new THREE.MeshBasicMaterial({ map: this.tex.shadowTex, transparent: true, depthWrite: false })
+      );
+      sh.rotation.x = -Math.PI / 2;
+      sh.position.y = 0.03;
+      grp.add(sh);
+      grp.position.set(p.x, getTileHeight(p.x, p.y), p.y);
+      grp.userData.pickupDef = p;
+      grp.userData.billboard = sp;
+      this.dynamicOverworld.add(grp);
+      this.pickupMeshes.set(p.id, grp);
+    }
+  }
+
+  private initPlayer() {
+    this.playerSpriteMat = new THREE.MeshBasicMaterial({
+      map: this.tex.getCharacterTexture('player', this.dir, 0),
+      transparent: true,
+      alphaTest: 0.4,
+      side: THREE.DoubleSide,
+    });
+    this.playerSprite = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.32), this.playerSpriteMat);
+    this.playerSprite.position.y = 0.65;
+    this.playerSprite.castShadow = !this.isSoftwareGl;
+
+    const shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.75, 0.75),
+      new THREE.MeshBasicMaterial({ map: this.tex.shadowTex, transparent: true, depthWrite: false })
+    );
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.03;
+
+    this.playerGroup.add(this.playerSprite, shadow);
+    this.playerGroup.position.set(this.px, getTileHeight(this.px, this.py, this.save.mapScope), this.py);
+    this.scene.add(this.playerGroup);
+  }
+
+  private initNpcs() {
+    this.npcStates.clear();
+    WORLD_MAP.npcs.forEach((npc, idx) => {
+      const target = getNpcScheduleTarget(npc, this.save);
+      const grp = new THREE.Group();
+      const mat = new THREE.MeshBasicMaterial({
+        map: this.tex.getCharacterTexture(npc.sprite, 'down', 0),
+        transparent: true,
+        alphaTest: 0.4,
+        side: THREE.DoubleSide,
+      });
+      const sp = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.32), mat);
+      sp.position.y = 0.65;
+      const sh = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.72, 0.72),
+        new THREE.MeshBasicMaterial({ map: this.tex.shadowTex, transparent: true, depthWrite: false })
+      );
+      sh.rotation.x = -Math.PI / 2;
+      sh.position.y = 0.03;
+      const emoteMat = new THREE.SpriteMaterial({
+        map: this.tex.getEmoteTexture('spark'),
+        transparent: true,
+      });
+      const emoteSp = new THREE.Sprite(emoteMat);
+      emoteSp.scale.set(0.72, 0.72, 1);
+      emoteSp.position.y = 1.65;
+      emoteSp.visible = false;
+
+      grp.add(sp, sh, emoteSp);
+      grp.position.set(target.x, getTileHeight(target.x, target.y), target.y);
+      this.dynamicOverworld.add(grp);
+
+      this.npcStates.set(npc.id, {
+        x: target.x,
+        y: target.y,
+        dir: 'down',
+        walkTimer: 0,
+        wanderX: target.x,
+        wanderY: target.y,
+        wanderPause: 0.8 + (idx % 4) * 0.7,
+        emote: null,
+        emoteTimer: 0,
+        chatterText: null,
+        chatterTimer: 0,
+        chatterCooldown: 1.8 + (idx % 5) * 1.1,
+        group: grp,
+        sprite: sp,
+        spriteMat: mat,
+        emoteSprite: emoteSp,
+        emoteMat,
+      });
+    });
+  }
+
+  private initMerchant() {
+    this.merchantWagon = buildMerchantWagon3D();
+    this.merchantWagon.position.set(0, 0, -0.8);
+    this.collectGlows(this.merchantWagon);
+    this.merchantSpriteMat = new THREE.MeshBasicMaterial({
+      map: this.tex.getCharacterTexture('merchant', 'down', 0),
+      transparent: true,
+      alphaTest: 0.4,
+      side: THREE.DoubleSide,
+    });
+    this.merchantSprite = new THREE.Mesh(new THREE.PlaneGeometry(1.08, 1.35), this.merchantSpriteMat);
+    this.merchantSprite.position.set(0.1, 0.66, 0.65);
+    this.merchantGroup.add(this.merchantWagon, this.merchantSprite);
+    this.merchantGroup.visible = false;
+    this.dynamicOverworld.add(this.merchantGroup);
+  }
+
+  // =========================================================================
+  // PUBLIC API (mirrors OverworldEngine + 3D Camera & Build Rotation/Elevation)
+  // =========================================================================
+
+  public start() {
+    this.lastTs = performance.now();
+    this.scheduleNextTick();
+  }
+
+  private scheduleNextTick() {
+    if (this.destroyed) return;
+    if (this.isSoftwareGl) {
+      // Wait for GPU fence + short breather so software GL stays responsive and never stalls the tab
+      const gl = this.renderer.getContext() as WebGL2RenderingContext;
+      if (gl && typeof gl.fenceSync === 'function') {
+        const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        gl.flush();
+        const poll = () => {
+          if (this.destroyed) return;
+          const st = sync ? gl.clientWaitSync(sync, 0, 0) : gl.ALREADY_SIGNALED;
+          if (st === gl.TIMEOUT_EXPIRED) {
+            this.pendingTimer = window.setTimeout(poll, 16);
+          } else {
+            if (sync) gl.deleteSync(sync);
+            const wait = Math.max(0, 80 - (performance.now() - this.lastFrameMs));
+            this.pendingTimer = window.setTimeout(() => this.loop(performance.now()), wait);
+          }
+        };
+        this.pendingTimer = window.setTimeout(poll, 12);
+      } else {
+        this.pendingTimer = window.setTimeout(() => this.loop(performance.now()), 85);
+      }
+    } else {
+      this.rafId = requestAnimationFrame((ts) => this.loop(ts));
+    }
+  }
+
+  public destroy() {
+    this.destroyed = true;
+    if (this.rafId !== null) cancelAnimationFrame(this.rafId);
+    if (this.pendingTimer !== null) window.clearTimeout(this.pendingTimer);
+    this.resizeObserver?.disconnect();
+    this.renderer.domElement.removeEventListener('webglcontextlost', this.boundLost);
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.boundRestored);
+
+    disposeObject3D(this.scene);
+    this.ghostValidMat.dispose();
+    this.ghostBadMat.dispose();
+    this.tex.dispose();
+    this.envRT?.dispose();
+    this.pmrem?.dispose();
+    sharedMats.dispose();
+    this.renderer.dispose();
+  }
+
+  public setSave(next: SaveState) {
+    const posChanged = Math.hypot(next.playerX - this.px, next.playerY - this.py) > 1.5;
+    const scopeChanged = next.mapScope !== this.save.mapScope;
+    const langChanged = next.language !== this.save.language;
+    this.save = next;
+
+    if (posChanged || scopeChanged) {
+      this.px = next.playerX;
+      this.py = next.playerY;
+      this.dir = next.playerDir;
+      this.camFocus.set(this.px, getTileHeight(this.px, this.py, next.mapScope) + 0.5, this.py);
+    }
+
+    if (langChanged) {
+      // Refresh floating stall signs in new language
+      this.overworldGroup.children.forEach((child) => {
+        if (child.userData?.shopId) {
+          const sp = child as THREE.Sprite;
+          const sid = child.userData.shopId as keyof typeof CITY_SHOPS;
+          const txt = CITY_SHOP_UI[next.language].shops[sid].shortLabel;
+          sp.material.map = this.tex.getShopLabelTexture(txt, CITY_SHOPS[sid].accentColor);
+          sp.material.needsUpdate = true;
+        }
+      });
+    }
+
+    this.syncWorldEntities(false);
+  }
+
+  public setInteractive(active: boolean) {
+    this.active = active;
+    if (!active) {
+      this.keys.clear();
+      this.virtualVec = { x: 0, y: 0 };
+    }
+  }
+
+  public setBuildMode(enabled: boolean, furnitureId: FurnitureId | null, removeMode: boolean) {
+    this.buildMode = enabled;
+    this.buildFurnitureId = furnitureId;
+    this.buildRemoveMode = removeMode;
+    if (!enabled) {
+      this.hoverTile = null;
+      if (this.ghostGroup) this.ghostGroup.visible = false;
+    } else {
+      this.rebuildGhost();
+    }
+  }
+
+  public setBuildRotation(rot: 0 | 1 | 2 | 3) {
+    this.buildRotation = rot;
+  }
+
+  public setBuildElevation(yLevel: number) {
+    this.buildElevation = Math.max(0, Math.min(3, Math.round(yLevel)));
+  }
+
+  public rotateCamera(deltaStep: number) {
+    const nextIdx = (((this.camYawIndex + deltaStep) % 4) + 4) % 4 as 0 | 1 | 2 | 3;
+    this.camYawIndex = nextIdx;
+    this.targetYaw += deltaStep * (Math.PI / 2);
+    sound.click();
+    this.cb.onCameraYawChange?.(nextIdx);
+  }
+
+  public getCameraYawIndex(): 0 | 1 | 2 | 3 {
+    return this.camYawIndex;
+  }
+
+  public setKey(code: string, down: boolean) {
+    if (down) this.keys.add(code);
+    else this.keys.delete(code);
+  }
+
+  public setVirtualDirection(x: number, y: number) {
+    this.virtualVec.x = x;
+    this.virtualVec.y = y;
+  }
+
+  public handleCanvasPointerMove(clientX: number, clientY: number) {
+    if (!this.buildMode) {
+      this.hoverTile = null;
+      return;
+    }
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    _ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    _ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    _raycaster.setFromCamera(_ndc, this.camera);
+    const groundY = this.save.mapScope === 'homestead_int' ? 0 : getTileHeight(15, 62);
+    _groundPlane.set(new THREE.Vector3(0, 1, 0), -groundY);
+    if (_raycaster.ray.intersectPlane(_groundPlane, _vec3A)) {
+      this.hoverTile = { x: Math.round(_vec3A.x), y: Math.round(_vec3A.z) };
+    }
+  }
+
+  public handleCanvasPointerDown(clientX: number, clientY: number) {
+    if (!this.buildMode || !this.active) return;
+    this.handleCanvasPointerMove(clientX, clientY);
+    if (!this.hoverTile) return;
+    const { x, y } = this.hoverTile;
+    if (this.buildRemoveMode) {
+      this.cb.onBuildRemoveRequest?.(x, y);
+      return;
+    }
+    if (!this.buildFurnitureId) return;
+    if (this.canPlaceFurnitureAt(x, y, this.buildFurnitureId, this.buildElevation)) {
+      this.cb.onBuildPlaceRequest?.(x, y, this.buildRotation, this.buildElevation);
+    } else {
+      sound.invalidSwap();
+    }
+  }
+
+  public enterHouse() {
+    sound.click();
+    const next: SaveState = {
+      ...this.save,
+      mapScope: 'homestead_int',
+      zone: 'homestead_int',
+      overworldReturnX: 13,
+      overworldReturnY: 60,
+      playerX: 5.5,
+      playerY: 6.2,
+      playerDir: 'up',
+    };
+    this.px = next.playerX;
+    this.py = next.playerY;
+    this.dir = 'up';
+    this.save = next;
+    this.cb.onStateChange(next);
+    this.syncWorldEntities(true);
+    this.cb.onZoneBanner(
+      REGION_NAMES[next.language].homestead_int,
+      ZONE_SUBTITLES[next.language].homestead_int
+    );
+  }
+
+  public exitHouse() {
+    sound.click();
+    const rx = this.save.overworldReturnX || 13;
+    const ry = this.save.overworldReturnY || 60;
+    const next: SaveState = {
+      ...this.save,
+      mapScope: 'overworld',
+      zone: 'player_homestead',
+      playerX: rx,
+      playerY: ry,
+      playerDir: 'down',
+    };
+    this.px = rx;
+    this.py = ry;
+    this.dir = 'down';
+    this.save = next;
+    this.cb.onStateChange(next);
+    this.syncWorldEntities(true);
+    this.cb.onZoneBanner(
+      REGION_NAMES[next.language].player_homestead,
+      ZONE_SUBTITLES[next.language].player_homestead
+    );
+  }
+
+  public resetCratesInRegion() {
+    const region = this.save.zone;
+    const nextPos = { ...this.save.cratePositions };
+    let changed = false;
+    for (const c of WORLD_MAP.crates) {
+      if (c.regionId === region) {
+        nextPos[c.id] = { x: c.x, y: c.y };
+        changed = true;
+      }
+    }
+    if (changed) {
+      sound.shuffle();
+      const next = { ...this.save, cratePositions: nextPos };
+      this.save = next;
+      this.cb.onStateChange(next);
+      this.syncWorldEntities(false);
+    }
+  }
+
+  public hasPuzzlesInCurrentRegion(): boolean {
+    if (this.save.mapScope !== 'overworld') return false;
+    return WORLD_MAP.crates.some((c) => c.regionId === this.save.zone);
+  }
+
+  public spawnCelebrationBurst(_tx: number, _ty: number, _color: string, _count = 0) {
+    // Particles disabled for smoother frame pacing
+  }
+
+  public spawnFloatingText(tx: number, ty: number, text: string, color = '#ffd859') {
+    const h = getTileHeight(tx, ty, this.save.mapScope);
+    this.floatingTexts.push({
+      wx: tx,
+      wy: h + 1.45,
+      wz: ty,
+      text,
+      color,
+      life: 0,
+      maxLife: 1.35,
+    });
+  }
+
+  public renderMinimap(canvas: HTMLCanvasElement) {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const cw = canvas.width;
+    const ch = canvas.height;
+    ctx.clearRect(0, 0, cw, ch);
+
+    if (this.save.mapScope === 'homestead_int') {
+      ctx.fillStyle = '#4f3524';
+      ctx.fillRect(0, 0, cw, ch);
+      ctx.fillStyle = '#b07b4a';
+      ctx.fillRect(8, 8, cw - 16, ch - 16);
+      const px = (this.px / INT_W) * cw;
+      const py = (this.py / INT_H) * ch;
+      ctx.fillStyle = '#ffe566';
+      ctx.fillRect(px - 3, py - 3, 6, 6);
+      return;
+    }
+
+    const sx = cw / WORLD_W;
+    const sy = ch / WORLD_H;
+    for (let y = 0; y < WORLD_H; y += 2) {
+      const row = WORLD_MAP.grid[y];
+      for (let x = 0; x < WORLD_W; x += 2) {
+        const c = row[x];
+        if (c === 'o') ctx.fillStyle = '#1d5d8c';
+        else if (c === 'w') ctx.fillStyle = '#3b88bd';
+        else if (c === 'h') ctx.fillStyle = '#62d1d4';
+        else if (c === 's') ctx.fillStyle = '#e6cf99';
+        else if (c === 'K') ctx.fillStyle = '#5c564f';
+        else if (c === 'q') ctx.fillStyle = '#7b8a9e';
+        else if (c === 't') ctx.fillStyle = '#e8d8d5';
+        else if (c === 'A') ctx.fillStyle = '#f59cb4';
+        else if (c === 'u') ctx.fillStyle = '#e0d6be';
+        else if (c === 'm') ctx.fillStyle = '#385c38';
+        else if (c === 'T' || c === 'P') ctx.fillStyle = '#295732';
+        else if (c === 'p' || c === 'c') ctx.fillStyle = '#cfb486';
+        else if (c === 'd' || c === 'b') ctx.fillStyle = '#9e6b3f';
+        else ctx.fillStyle = '#689e4f';
+        ctx.fillRect(Math.floor(x * sx), Math.floor(y * sy), Math.ceil(sx * 2.1), Math.ceil(sy * 2.1));
+      }
+    }
+    // Waystones cyan dots
+    ctx.fillStyle = '#6ce8ff';
+    for (const ws of WORLD_MAP.waystones) {
+      ctx.fillRect(ws.x * sx - 1.5, ws.y * sy - 1.5, 3, 3);
+    }
+    // Active merchant caravan gold dot
+    if (this.save.merchant?.active) {
+      ctx.fillStyle = '#ffd859';
+      ctx.fillRect(this.save.merchant.x * sx - 2, this.save.merchant.y * sy - 2, 4, 4);
+    }
+    // Player bright white/gold chevron dot
+    const ppx = this.px * sx;
+    const ppy = this.py * sy;
+    ctx.fillStyle = '#24170f';
+    ctx.fillRect(ppx - 3, ppy - 3, 6, 6);
+    ctx.fillStyle = '#ffe566';
+    ctx.fillRect(ppx - 2, ppy - 2, 4, 4);
+  }
+
+  // =========================================================================
+  // SYNC WORLD STATE -> 3D SCENE
+  // =========================================================================
+
+  private syncWorldEntities(forceRebuild: boolean) {
+    const isInt = this.save.mapScope === 'homestead_int';
+    this.overworldGroup.visible = !isInt;
+    this.interiorGroup.visible = isInt;
+
+    // House upgrade visual swap!
+    if (this.save.house.level !== this.houseLevelBuilt) {
+      const def = WORLD_MAP.buildings.find((b) => b.kind === 'player_house');
+      if (def) {
+        if (this.houseBuildingMesh) {
+          this.overworldGroup.remove(this.houseBuildingMesh);
+          disposeObject3D(this.houseBuildingMesh);
+        }
+        const cx = def.x + (def.w - 1) / 2;
+        const cz = def.y + (def.h - 1) / 2;
+        const nextMesh = buildBuilding3D(def, this.save.house.level);
+        nextMesh.position.set(cx, getTileHeight(Math.round(cx), Math.round(cz)), cz);
+        this.collectGlows(nextMesh);
+        this.overworldGroup.add(nextMesh);
+        this.houseBuildingMesh = nextMesh;
+        this.houseLevelBuilt = this.save.house.level;
+      }
+    }
+
+    // Sluice gate bridge & meadow sunbeam
+    this.sluiceBridgeGroup.visible = Boolean(this.save.flags.mill_sluice_open);
+    this.sunBeamGroup.visible =
+      (this.save.puzzleStates.hm_mirror_1 ?? 1) === 2 &&
+      (this.save.puzzleStates.hm_mirror_2 ?? 0) === 1;
+
+    // Crates
+    for (const c of WORLD_MAP.crates) {
+      const pos = this.save.cratePositions[c.id] ?? { x: c.x, y: c.y };
+      const mesh = this.crateMeshes.get(c.id);
+      if (mesh) mesh.position.set(pos.x, getTileHeight(pos.x, pos.y), pos.y);
+    }
+
+    // Gates
+    for (const g of WORLD_MAP.gates) {
+      const mesh = this.gateMeshes.get(g.id);
+      if (mesh) mesh.visible = !this.save.flags[g.openWhenFlag];
+    }
+
+    // Plates
+    for (const p of WORLD_MAP.plates) {
+      const pressed = this.isCrateAt(p.x, p.y);
+      const entry = this.plateMeshes.get(p.id);
+      if (entry && entry.pressed !== pressed) {
+        this.dynamicOverworld.remove(entry.group);
+        disposeObject3D(entry.group);
+        const nm = buildPlate3D(pressed);
+        nm.position.set(p.x, getTileHeight(p.x, p.y), p.y);
+        this.dynamicOverworld.add(nm);
+        this.plateMeshes.set(p.id, { group: nm, pressed });
+      }
+    }
+
+    // Pickups visibility
+    this.pickupMeshes.forEach((grp, id) => {
+      const p = grp.userData.pickupDef as PickupDef;
+      const collected = this.save.collectedPickups.includes(id);
+      const condOk = !p.visibleWhenFlag || Boolean(this.save.flags[p.visibleWhenFlag]);
+      grp.visible = !collected && condOk;
+    });
+
+    // Resource Nodes
+    for (const rn of WORLD_MAP.resources) {
+      const hp = this.save.harvestedNodes[rn.id] ?? rn.maxHp;
+      const existing = this.resourceMeshes.get(rn.id);
+      if (!existing || existing.hp !== hp || forceRebuild) {
+        if (existing) {
+          this.dynamicOverworld.remove(existing.group);
+          disposeObject3D(existing.group);
+        }
+        const grp = buildResourceNode3D(rn.kind);
+        grp.position.set(rn.x, getTileHeight(rn.x, rn.y), rn.y);
+        grp.visible = hp > 0;
+        this.dynamicOverworld.add(grp);
+        this.resourceMeshes.set(rn.id, { group: grp, hp });
+      }
+    }
+
+    // Environmental Puzzles
+    for (const pz of WORLD_MAP.puzzles) {
+      const stateVal = this.save.puzzleStates[pz.id] ?? pz.state;
+      const active =
+        pz.type === 'sluice_gate'
+          ? Boolean(this.save.flags.mill_sluice_open)
+          : stateVal > 0;
+      const existing = this.puzzleMeshes.get(pz.id);
+      if (!existing || existing.stateVal !== stateVal || existing.active !== active || forceRebuild) {
+        if (existing) {
+          this.dynamicOverworld.remove(existing.group);
+          disposeObject3D(existing.group);
+        }
+        const grp = buildPuzzle3D(pz, active, stateVal);
+        grp.position.set(pz.x, getTileHeight(pz.x, pz.y), pz.y);
+        this.collectGlows(grp);
+        this.dynamicOverworld.add(grp);
+        this.puzzleMeshes.set(pz.id, { group: grp, stateVal, active });
+      }
+    }
+
+    // Crops
+    const seenCrops = new Set<string>();
+    for (const crop of this.save.house.crops) {
+      const ck = `${crop.x},${crop.y}`;
+      seenCrops.add(ck);
+      const stateKey = `${crop.seedId ?? 'none'}_${crop.growthStage}_${crop.watered ? 1 : 0}`;
+      const existing = this.cropMeshes.get(ck);
+      if (!existing || existing.key !== stateKey) {
+        if (existing) {
+          this.dynamicOverworld.remove(existing.group);
+          disposeObject3D(existing.group);
+        }
+        if (crop.seedId) {
+          const grp = buildCrop3D(crop.growthStage, crop.watered, crop.seedId);
+          grp.position.set(crop.x, getTileHeight(crop.x, crop.y), crop.y);
+          this.dynamicOverworld.add(grp);
+          this.cropMeshes.set(ck, { group: grp, key: stateKey });
+        } else {
+          this.cropMeshes.delete(ck);
+        }
+      }
+    }
+    this.cropMeshes.forEach((v, k) => {
+      if (!seenCrops.has(k)) {
+        this.dynamicOverworld.remove(v.group);
+        disposeObject3D(v.group);
+        this.cropMeshes.delete(k);
+      }
+    });
+
+    // Placed Furniture (with 3D vertical stacking yLevel support!)
+    this.syncFurnitureGroup(this.save.house.exteriorPlaced, this.furnitureGroupExt, 'homestead_ext');
+    this.syncFurnitureGroup(this.save.house.interiorPlaced, this.furnitureGroupInt, 'homestead_int');
+
+    // Merchant wagon
+    if (this.save.merchant?.active) {
+      this.merchantGroup.visible = true;
+      const mh = getTileHeight(this.save.merchant.x, this.save.merchant.y);
+      this.merchantGroup.position.set(this.save.merchant.x, mh, this.save.merchant.y);
+    } else {
+      this.merchantGroup.visible = false;
+    }
+  }
+
+  private syncFurnitureGroup(
+    list: PlacedItem[],
+    group: THREE.Group,
+    scope: 'homestead_ext' | 'homestead_int'
+  ) {
+    const sig = list.map((p) => `${p.instanceId}:${p.x},${p.y},${p.rotation},${p.yLevel ?? 0}`).join('|');
+    if (scope === 'homestead_ext' && sig === this.lastExtFurnSig) return;
+    if (scope === 'homestead_int' && sig === this.lastIntFurnSig) return;
+    if (scope === 'homestead_ext') this.lastExtFurnSig = sig;
+    else this.lastIntFurnSig = sig;
+
+    while (group.children.length > 0) {
+      const c = group.children[0];
+      group.remove(c);
+      disposeObject3D(c);
+    }
+    for (const item of list) {
+      const mesh = buildFurniture3D(item.furnitureId);
+      const baseH = scope === 'homestead_int' ? 0 : getTileHeight(item.x, item.y);
+      const yOffset = getFurnitureStackOffset(list, item.x, item.y, item.yLevel ?? 0);
+      mesh.position.set(item.x, baseH + yOffset, item.y);
+      mesh.rotation.y = (item.rotation % 4) * (Math.PI / 2);
+      this.collectGlows(mesh);
+      group.add(mesh);
+    }
+  }
+
+  private rebuildGhost() {
+    if (this.ghostGroup) {
+      this.scene.remove(this.ghostGroup);
+      disposeObject3D(this.ghostGroup);
+      this.ghostGroup = null;
+    }
+    if (!this.buildFurnitureId) return;
+    const g = buildFurniture3D(this.buildFurnitureId);
+    g.traverse((ch) => {
+      const mesh = ch as THREE.Mesh;
+      if (mesh.isMesh) {
+        mesh.castShadow = false;
+        mesh.receiveShadow = false;
+        mesh.material = this.ghostValidMat;
+      }
+    });
+    this.ghostGroup = g;
+    this.ghostFurnitureId = this.buildFurnitureId;
+    this.scene.add(g);
+  }
+
+  // =========================================================================
+  // COLLISION (ESCAPE-SAFE NPC BLOCKING PRESERVED!)
+  // =========================================================================
+
+  private isCrateAt(tx: number, ty: number): boolean {
+    return WORLD_MAP.crates.some((c) => {
+      const p = this.save.cratePositions[c.id] ?? { x: c.x, y: c.y };
+      return p.x === tx && p.y === ty;
+    });
+  }
+
+  private isSolidTile(tx: number, ty: number): boolean {
+    const scope = this.save.mapScope;
+    if (scope === 'homestead_int') {
+      if (tx < 0 || ty < 0 || tx >= INT_W || ty >= INT_H) return true;
+      const ch = INTERIOR_GRID[ty]?.[tx];
+      if (!ch || SOLID_TILES.has(ch)) return true;
+      return this.save.house.interiorPlaced.some((p) => {
+        if ((p.yLevel ?? 0) > 0) return false;
+        const def = FURNITURE[p.furnitureId];
+        return !def.walkable && p.x === tx && p.y === ty;
+      });
+    }
+
+    if (tx < 0 || ty < 0 || tx >= WORLD_W || ty >= WORLD_H) return true;
+    const ch = WORLD_MAP.grid[ty]?.[tx];
+    if (!ch) return true;
+    // Opened sluice gate walkway!
+    if (ch === 'k' && this.save.flags.mill_sluice_open) return false;
+    if (SOLID_TILES.has(ch)) return true;
+
+    // Buildings
+    for (const b of WORLD_MAP.buildings) {
+      if (b.kind === 'shrine_arch') continue; // walk under shrine arch!
+      if (tx >= b.x && tx < b.x + b.w && ty >= b.y && ty < b.y + b.h) return true;
+    }
+    // Closed gates
+    for (const g of WORLD_MAP.gates) {
+      if (this.save.flags[g.openWhenFlag]) continue;
+      if (tx >= g.x && tx < g.x + g.w && ty >= g.y && ty < g.y + g.h) return true;
+    }
+    // Crates
+    if (this.isCrateAt(tx, ty)) return true;
+    // Solid placed exterior furniture (ground layer only)
+    if (
+      this.save.house.exteriorPlaced.some((p) => {
+        if ((p.yLevel ?? 0) > 0) return false;
+        return !FURNITURE[p.furnitureId].walkable && p.x === tx && p.y === ty;
+      })
+    ) {
+      return true;
+    }
+    // Active resource nodes
+    if (
+      WORLD_MAP.resources.some(
+        (rn) => rn.x === tx && rn.y === ty && (this.save.harvestedNodes[rn.id] ?? rn.maxHp) > 0
+      )
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  private blocksByNpc(fromX: number, fromY: number, toX: number, toY: number): boolean {
+    if (this.save.mapScope !== 'overworld') return false;
+    const minDist = 0.62;
+    for (const npc of WORLD_MAP.npcs) {
+      const rt = this.npcStates.get(npc.id);
+      if (!rt) continue;
+      const curDist = Math.hypot(fromX - rt.x, fromY - rt.y);
+      const nextDist = Math.hypot(toX - rt.x, toY - rt.y);
+      // Escape-safe: only block if moving DEEPER inside the NPC circle!
+      if (nextDist < minDist && nextDist < curDist - 1e-4) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private canPlaceFurnitureAt(tx: number, ty: number, fid: FurnitureId, yLevel: number): boolean {
+    const scope = this.save.mapScope === 'homestead_int' ? 'homestead_int' : 'homestead_ext';
+    const def = FURNITURE[fid];
+    if (!def.allowedScopes.includes(scope)) return false;
+
+    const zone = scope === 'homestead_int' ? INTERIOR_BUILD_ZONE : WORLD_MAP.buildZone;
+    if (tx < zone.x || ty < zone.y || tx >= zone.x + zone.w || ty >= zone.y + zone.h) return false;
+
+    const list = scope === 'homestead_int' ? this.save.house.interiorPlaced : this.save.house.exteriorPlaced;
+    // Prevent placing twice on exact same (tx, ty, yLevel)
+    if (list.some((p) => p.x === tx && p.y === ty && (p.yLevel ?? 0) === yLevel)) return false;
+
+    if (yLevel === 0) {
+      const ch = scope === 'homestead_int' ? INTERIOR_GRID[ty]?.[tx] : WORLD_MAP.grid[ty]?.[tx];
+      if (!ch || SOLID_TILES.has(ch)) return false;
+      if (scope === 'homestead_ext') {
+        for (const b of WORLD_MAP.buildings) {
+          if (tx >= b.x && tx < b.x + b.w && ty >= b.y && ty < b.y + b.h) return false;
+        }
+      }
+      return true;
+    }
+
+    // Stacking validation: require a stackable item directly at yLevel - 1!
+    const below = list.find((p) => p.x === tx && p.y === ty && (p.yLevel ?? 0) === yLevel - 1);
+    if (!below) return false;
+    return Boolean(FURNITURE[below.furnitureId].stackable);
+  }
+
+  // =========================================================================
+  // MAIN LOOP
+  // =========================================================================
+
+  private loop(ts: number) {
+    if (this.destroyed) return;
+    const dt = Math.min(0.05, Math.max(0.001, (ts - this.lastTs) / 1000));
+    this.lastTs = ts;
+    this.elapsed += dt;
+
+    if (!this.contextLost) {
+      this.update(dt);
+      this.render();
+      this.lastFrameMs = performance.now();
+    }
+    this.scheduleNextTick();
+  }
+
+  private update(dt: number) {
+    // Smoothly advance world clock while actively playing
+    if (this.active && !this.save.worldTime.paused) {
+      this.timeAccum += dt;
+      if (this.timeAccum >= 2.2) {
+        this.timeAccum = 0;
+        let { day, hour, minute } = this.save.worldTime;
+        minute += 10;
+        if (minute >= 60) {
+          minute = 0;
+          hour += 1;
+          if (hour >= 24) {
+            hour = 0;
+            day += 1;
+            const refreshed = {
+              ...this.save,
+              merchant: generateMerchantEvent(day, 6),
+              cityShopStocks: createDefaultCityShopStocks(),
+              worldTime: { ...this.save.worldTime, day, hour, minute },
+            };
+            this.save = refreshed;
+            this.cb.onStateChange(refreshed);
+          } else {
+            this.save = { ...this.save, worldTime: { ...this.save.worldTime, day, hour, minute } };
+            if (hour === 8 && this.save.merchant && !this.save.merchant.active) {
+              this.save = { ...this.save, merchant: { ...this.save.merchant, active: true } };
+              this.syncWorldEntities(false);
+            }
+          }
+        } else {
+          this.save = { ...this.save, worldTime: { ...this.save.worldTime, minute } };
+        }
+      }
+    }
+
+    // Update player movement (camera-relative!)
+    if (this.active && !this.buildMode) {
+      this.updatePlayer(dt);
+    }
+
+    // Update living wandering NPCs
+    this.updateNpcs(dt);
+
+    // Update pickups auto-collect & gentle bob
+    this.updatePickups();
+
+    // Update ambient animations (water scroll, windmill, lighthouse beam, boat bob, flames, crystals)
+    this.updateAnimations(dt);
+
+    // Update day-night lighting & pooled warm lantern PointLights
+    this.updateDayNightLighting();
+
+    // Update Build Mode ghost preview
+    this.updateBuildGhost();
+
+    // Update floating coin texts
+    this.updateFloatingTexts(dt);
+
+    // Smooth camera orbit & follow
+    this.updateCamera(dt);
+
+    // Update context-sensitive interaction prompt
+    if (this.active && !this.buildMode) {
+      this.updateInteractPrompt();
+    } else if (this.lastPromptKey !== '') {
+      this.lastPromptKey = '';
+      this.cb.onPromptChange(null);
+    }
+  }
+
+  private updatePlayer(dt: number) {
+    let rawX = this.virtualVec.x;
+    let rawY = this.virtualVec.y;
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) rawX -= 1;
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) rawX += 1;
+    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) rawY -= 1;
+    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) rawY += 1;
+
+    let moving = false;
+    if (Math.hypot(rawX, rawY) > 0.05) {
+      moving = true;
+      const len = Math.hypot(rawX, rawY);
+      const ix = rawX / len;
+      const iy = rawY / len;
+
+      // Project input onto camera XZ basis!
+      const fwdX = -Math.sin(this.camYaw);
+      const fwdZ = -Math.cos(this.camYaw);
+      const rightX = Math.cos(this.camYaw);
+      const rightZ = -Math.sin(this.camYaw);
+
+      const moveX = rightX * ix - fwdX * iy;
+      const moveZ = rightZ * ix - fwdZ * iy;
+      const speed = 5.4;
+      const nextX = this.px + moveX * speed * dt;
+      const nextY = this.py + moveZ * speed * dt;
+
+      // Cardinal visual direction
+      if (Math.abs(ix) > Math.abs(iy)) this.dir = ix > 0 ? 'right' : 'left';
+      else this.dir = iy > 0 ? 'down' : 'up';
+
+      // Slide X / Z independently with escape-safe NPC check
+      const rad = 0.28;
+      const canX =
+        !this.isSolidTile(Math.round(nextX + (moveX > 0 ? rad : -rad)), Math.round(this.py)) &&
+        !this.blocksByNpc(this.px, this.py, nextX, this.py);
+      if (canX) this.px = nextX;
+      else if (this.pushCooldown <= 0) {
+        this.tryPushCrate(Math.sign(moveX), 0);
+      }
+
+      const canZ =
+        !this.isSolidTile(Math.round(this.px), Math.round(nextY + (moveZ > 0 ? rad : -rad))) &&
+        !this.blocksByNpc(this.px, this.py, this.px, nextY);
+      if (canZ) this.py = nextY;
+      else if (this.pushCooldown <= 0) {
+        this.tryPushCrate(0, Math.sign(moveZ));
+      }
+
+      // Trigger cottage door entry / exit automatically when stepping onto threshold
+      if (this.save.mapScope === 'overworld') {
+        if (Math.hypot(this.px - 13, this.py - 59.35) < 0.72 && moveZ < -0.1) {
+          this.enterHouse();
+          return;
+        }
+        // Detect region change for banner + waystone unlock
+        const reg = getRegionAt(Math.round(this.px), Math.round(this.py));
+        if (reg !== this.save.zone) {
+          const unlocked = this.save.unlockedWaystones.includes(reg)
+            ? this.save.unlockedWaystones
+            : [...this.save.unlockedWaystones, reg];
+          this.save = { ...this.save, zone: reg, unlockedWaystones: unlocked };
+          this.cb.onStateChange(this.save);
+          this.cb.onZoneBanner(
+            REGION_NAMES[this.save.language][reg],
+            ZONE_SUBTITLES[this.save.language][reg]
+          );
+        }
+      } else {
+        if (this.py >= INTERIOR_EXIT.y - 0.15 && this.px >= INTERIOR_EXIT.x - 0.2 && this.px <= INTERIOR_EXIT.x + 1.2) {
+          this.exitHouse();
+          return;
+        }
+      }
+
+      this.walkTimer += dt * 8.5;
+      this.stepSfxTimer -= dt;
+      if (this.stepSfxTimer <= 0) {
+        this.stepSfxTimer = 0.28;
+        sound.step();
+      }
+      if (this.elapsed - this.lastSavedPosAt > 1.2) {
+        this.lastSavedPosAt = this.elapsed;
+        this.save = { ...this.save, playerX: this.px, playerY: this.py, playerDir: this.dir };
+      }
+    }
+
+    if (this.pushCooldown > 0) this.pushCooldown -= dt;
+
+    const frame = (moving ? (Math.floor(this.walkTimer) % 2) + 1 : 0) as 0 | 1 | 2;
+    this.playerSpriteMat.map = this.tex.getCharacterTexture('player', this.dir, frame);
+    const groundY = getTileHeight(this.px, this.py, this.save.mapScope);
+    this.playerGroup.position.set(this.px, groundY, this.py);
+    // Upright billboard facing camera yaw
+    this.playerSprite.rotation.y = this.camYaw;
+  }
+
+  private tryPushCrate(dx: number, dy: number) {
+    if (this.save.mapScope !== 'overworld') return;
+    const tx = Math.round(this.px + dx * 0.85);
+    const ty = Math.round(this.py + dy * 0.85);
+    const crate = WORLD_MAP.crates.find((c) => {
+      const p = this.save.cratePositions[c.id] ?? { x: c.x, y: c.y };
+      return p.x === tx && p.y === ty;
+    });
+    if (!crate) return;
+    const nx = tx + dx;
+    const ny = ty + dy;
+    if (this.isSolidTile(nx, ny)) return;
+    this.pushCooldown = 0.26;
+    const nextPos = { ...this.save.cratePositions, [crate.id]: { x: nx, y: ny } };
+    sound.cratePush();
+    let nextFlags = { ...this.save.flags };
+    for (const plate of WORLD_MAP.plates) {
+      if (plate.x === nx && plate.y === ny) {
+        sound.plateClick();
+        if (!nextFlags[plate.linkedFlag]) {
+          nextFlags[plate.linkedFlag] = true;
+          sound.gateOpen();
+          this.cb.onToast(PLATE_LABELS[this.save.language][plate.id] ?? 'Gate opened!', 'success');
+        }
+      }
+    }
+    const next = { ...this.save, cratePositions: nextPos, flags: nextFlags };
+    this.save = next;
+    this.cb.onStateChange(next);
+    this.syncWorldEntities(false);
+  }
+
+  private updateNpcs(dt: number) {
+    if (this.save.mapScope !== 'overworld') return;
+    WORLD_MAP.npcs.forEach((npc) => {
+      const rt = this.npcStates.get(npc.id);
+      if (!rt) return;
+
+      const distToPlayer = Math.hypot(this.px - rt.x, this.py - rt.y);
+      // Pause nearby NPCs when dialog/shop/menu is active so they never walk onto the player!
+      const holdStill = !this.active && distToPlayer < 2.2;
+
+      if (!holdStill) {
+        const target = getNpcScheduleTarget(npc, this.save);
+        const rad = target.wanderRadius ?? 2.2;
+        if (rt.wanderPause > 0) {
+          rt.wanderPause -= dt;
+          if (rt.wanderPause <= 0) {
+            const ang = Math.random() * Math.PI * 2;
+            const d = Math.random() * rad;
+            const wx = target.x + Math.cos(ang) * d;
+            const wy = target.y + Math.sin(ang) * d;
+            if (!this.isSolidTile(Math.round(wx), Math.round(wy))) {
+              rt.wanderX = wx;
+              rt.wanderY = wy;
+            }
+          }
+        } else {
+          const dx = rt.wanderX - rt.x;
+          const dy = rt.wanderY - rt.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 0.15) {
+            rt.wanderPause = 2.0 + Math.random() * 2.5;
+            rt.walkTimer = 0;
+          } else {
+            const spd = 1.05;
+            const nx = rt.x + (dx / dist) * spd * dt;
+            const ny = rt.y + (dy / dist) * spd * dt;
+            if (!this.isSolidTile(Math.round(nx), Math.round(ny))) {
+              rt.x = nx;
+              rt.y = ny;
+              rt.walkTimer += dt * 5;
+              if (Math.abs(dx) > Math.abs(dy)) rt.dir = dx > 0 ? 'right' : 'left';
+              else rt.dir = dy > 0 ? 'down' : 'up';
+            } else {
+              rt.wanderPause = 1.5;
+            }
+          }
+        }
+      }
+
+      // Emote & ambient chatter bubble timers (only when reasonably close to player)
+      if (rt.emoteTimer > 0) {
+        rt.emoteTimer -= dt;
+        if (rt.emoteTimer <= 0) {
+          rt.emote = null;
+          rt.emoteSprite.visible = false;
+        }
+      }
+      if (rt.chatterTimer > 0) {
+        rt.chatterTimer -= dt;
+        if (rt.chatterTimer <= 0) rt.chatterText = null;
+      }
+      rt.chatterCooldown -= dt;
+      if (rt.chatterCooldown <= 0 && distToPlayer < 12) {
+        rt.chatterCooldown = 7 + Math.random() * 7;
+        if (Math.random() < 0.55) {
+          const pool = NPC_EMOTE_POOL[npc.id] ?? ['spark'];
+          const e = pool[Math.floor(Math.random() * pool.length)];
+          rt.emote = e;
+          rt.emoteTimer = 2.6;
+          rt.emoteMat.map = this.tex.getEmoteTexture(e);
+          rt.emoteSprite.visible = true;
+        } else {
+          rt.chatterText = getNpcAmbientChatter(npc.id, this.save);
+          rt.chatterTimer = 3.2;
+        }
+      }
+
+      const frame = (rt.walkTimer > 0 && !holdStill ? (Math.floor(rt.walkTimer) % 2) + 1 : 0) as 0 | 1 | 2;
+      rt.spriteMat.map = this.tex.getCharacterTexture(npc.sprite, rt.dir, frame);
+      rt.sprite.rotation.y = this.camYaw;
+      rt.group.position.set(rt.x, getTileHeight(rt.x, rt.y), rt.y);
+    });
+  }
+
+  private updatePickups() {
+    if (this.save.mapScope !== 'overworld') return;
+    this.pickupMeshes.forEach((grp, id) => {
+      if (!grp.visible) return;
+      const sp = grp.userData.billboard as THREE.Mesh;
+      sp.rotation.y = this.camYaw;
+      sp.position.y = 0.45 + Math.sin(this.elapsed * 3.5 + grp.position.x) * 0.1;
+
+      if (!this.active) return;
+      const p = grp.userData.pickupDef as PickupDef;
+      if (Math.hypot(this.px - p.x, this.py - p.y) < 0.85) {
+        const next = {
+          ...this.save,
+          collectedPickups: [...this.save.collectedPickups, id],
+        };
+        const lang = next.language;
+        if (p.kind === 'herb' && p.ingredient) {
+          next.herbs = { ...next.herbs, [p.ingredient]: (next.herbs[p.ingredient] ?? 0) + 1 };
+          sound.pickupHerb();
+          this.cb.onToast(`+1 ${INGREDIENT_TEXT[lang][p.ingredient].name}`, 'success');
+        } else if (p.kind === 'material' && p.material) {
+          const amt = p.amount ?? 1;
+          next.materials = { ...next.materials, [p.material]: (next.materials[p.material] ?? 0) + amt };
+          sound.pickupHerb();
+          this.cb.onToast(`+${amt} ${MATERIAL_TEXT[lang][p.material]}`, 'success');
+        } else if (p.kind === 'coin') {
+          const amt = p.amount ?? 20;
+          next.coins += amt;
+          sound.coin();
+          this.spawnFloatingText(p.x, p.y, `+${amt}`, '#ffd859');
+          this.cb.onToast(`+${amt} ${CITY_SHOP_UI[lang].currencyName}`, 'success');
+        } else if (p.kind === 'bread') {
+          const amt = p.amount ?? 1;
+          next.bread += amt;
+          sound.pickupHerb();
+          this.cb.onToast(`+${amt} Bread`, 'success');
+        } else if (p.kind === 'toolbox') {
+          next.flags = { ...next.flags, has_toolbox: true };
+          sound.victory();
+          this.cb.onToast(
+            lang === 'id' ? 'Kotak Perkakas ditemukan!' : lang === 'ja-ro' ? 'Kougu-bako wo mitsuketa!' : 'Toolbox found!',
+            'success'
+          );
+        } else if (p.kind === 'relic' && p.relic) {
+          next.relics = [...next.relics, p.relic];
+          sound.victory();
+          this.cb.onToast(RELIC_TEXT[lang][p.relic].name, 'success');
+        }
+        this.save = next;
+        this.cb.onStateChange(next);
+        grp.visible = false;
+      }
+    });
+  }
+
+  private updateAnimations(dt: number) {
+    // Scroll water textures gently
+    this.tex.terrain.ocean.offset.x = (this.elapsed * 0.04) % 1;
+    this.tex.terrain.ocean.offset.y = (this.elapsed * 0.015) % 1;
+    this.tex.terrain.water.offset.y = (this.elapsed * 0.09) % 1;
+    this.tex.terrain.hotSpring.offset.x = (this.elapsed * 0.025) % 1;
+
+    this.animWindmills.forEach((s) => {
+      s.rotation.z -= dt * 0.75;
+    });
+    this.animFloatCrystals.forEach((c, i) => {
+      c.rotation.y += dt * 1.4;
+      c.position.y = 1.98 + Math.sin(this.elapsed * 2.5 + i) * 0.14;
+    });
+    this.animFlames.forEach((f, i) => {
+      const s = 0.9 + Math.sin(this.elapsed * 12 + i * 2) * 0.14;
+      f.scale.set(s, 0.92 + Math.cos(this.elapsed * 15 + i) * 0.16, s);
+    });
+    this.animBanners.forEach((b, i) => {
+      b.rotation.y = Math.sin(this.elapsed * 3.2 + i) * 0.18;
+    });
+    this.animBoats.forEach((boat, i) => {
+      boat.position.y = Math.sin(this.elapsed * 1.5 + i * 2.2) * 0.09;
+      boat.rotation.z = Math.sin(this.elapsed * 1.2 + i) * 0.045;
+      boat.rotation.x = Math.cos(this.elapsed * 1.1 + i) * 0.03;
+    });
+    this.animLighthouseBeams.forEach(({ group }) => {
+      group.rotation.y += dt * 0.65;
+    });
+    if (this.merchantGroup.visible) {
+      this.merchantSprite.rotation.y = this.camYaw;
+    }
+  }
+
+  private updateDayNightLighting() {
+    if (this.save.mapScope === 'homestead_int') {
+      _color.set('#2c2019');
+      this.scene.background = _color;
+      this.fog.color.copy(_color);
+      this.fog.density = 0.015;
+      this.hemiLight.intensity = 1.1;
+      this.sunLight.intensity = 1.05;
+      this.sunLight.color.set('#ffe4b8');
+      this.lanternPool.forEach((p) => (p.visible = false));
+      return;
+    }
+
+    const t = this.save.worldTime.hour + this.save.worldTime.minute / 60;
+    // Keyframe curve: Dawn (6), Day (12), Dusk (18.5), Night (22..4)
+    let nightFactor = 0;
+    if (t >= 19.5 || t < 5) nightFactor = 1;
+    else if (t >= 16.5) nightFactor = (t - 16.5) / 3;
+    else if (t >= 5 && t < 7.5) nightFactor = 1 - (t - 5) / 2.5;
+
+    const duskPeak = Math.max(0, 1 - Math.abs(t - 18) / 2.0);
+    const dawnPeak = Math.max(0, 1 - Math.abs(t - 6.2) / 1.8);
+    const golden = Math.max(duskPeak, dawnPeak);
+
+    // Horizon / sky color
+    const skyDay = _vec3A.set(0.58, 0.81, 0.96);
+    const skyDusk = _vec3B.set(0.92, 0.58, 0.42);
+    const skyNight = _vec3C.set(0.08, 0.11, 0.22);
+
+    const r = skyDay.x * (1 - nightFactor) + skyNight.x * nightFactor + (skyDusk.x - skyDay.x) * golden * 0.65;
+    const g = skyDay.y * (1 - nightFactor) + skyNight.y * nightFactor + (skyDusk.y - skyDay.y) * golden * 0.65;
+    const b = skyDay.z * (1 - nightFactor) + skyNight.z * nightFactor + (skyDusk.z - skyDay.z) * golden * 0.65;
+    _color.setRGB(Math.max(0.04, Math.min(1, r)), Math.max(0.06, Math.min(1, g)), Math.max(0.14, Math.min(1, b)));
+    this.scene.background = _color;
+    this.fog.color.copy(_color);
+    this.fog.density = 0.0085 + nightFactor * 0.008;
+
+    // Directional Sun/Moon key light
+    const sunAngle = ((t - 6) / 12) * Math.PI;
+    const sY = 14 + Math.max(0, Math.sin(sunAngle)) * 18;
+    const sX = Math.cos(sunAngle) * 26;
+    this.sunLight.position.set(this.px + sX, sY, this.py + 18);
+    this.sunLight.target.position.set(this.px, 0, this.py);
+    this.sunLight.intensity = 1.65 * (1 - nightFactor) + 0.52 * nightFactor;
+    if (nightFactor > 0.6) this.sunLight.color.set('#a8c4ff');
+    else if (golden > 0.3) this.sunLight.color.set('#ffc58a');
+    else this.sunLight.color.set('#fff4d8');
+
+    this.hemiLight.intensity = 0.92 * (1 - nightFactor) + 0.38 * nightFactor;
+    this.hemiLight.color.set(nightFactor > 0.5 ? '#5b75a8' : golden > 0.3 ? '#ffd8b0' : '#c8e8ff');
+
+    // Ramp up emissive lanterns, glowing cottage windows, crystals & Lighthouse beam!
+    for (const gt of this.glowTargets) {
+      gt.mat.emissiveIntensity = gt.day + (gt.night - gt.day) * Math.max(nightFactor, golden * 0.7);
+    }
+    this.animLighthouseBeams.forEach(({ mat }) => {
+      mat.opacity = 0.07 + Math.max(nightFactor, golden * 0.5) * 0.28;
+    });
+
+    // Assign pooled 8 warm PointLights to nearest glowing lanterns/campfires around player!
+    const poolActive = Math.max(nightFactor, golden * 0.65);
+    if (poolActive < 0.05) {
+      this.lanternPool.forEach((pl) => (pl.visible = false));
+    } else {
+      const sorted = this.lanternPositions
+        .map((pos) => ({ pos, d: (pos.x - this.px) ** 2 + (pos.z - this.py) ** 2 }))
+        .sort((a, b) => a.d - b.d);
+      for (let i = 0; i < this.lanternPool.length; i++) {
+        const pl = this.lanternPool[i];
+        const entry = sorted[i];
+        if (entry && entry.d < 34 * 34) {
+          pl.visible = true;
+          pl.position.copy(entry.pos);
+          pl.intensity = (2.6 + Math.sin(this.elapsed * 7 + i) * 0.25) * poolActive;
+        } else {
+          pl.visible = false;
+        }
+      }
+    }
+  }
+
+  private updateBuildGhost() {
+    if (!this.buildMode || !this.hoverTile || this.buildRemoveMode || !this.buildFurnitureId) {
+      if (this.ghostGroup) this.ghostGroup.visible = false;
+      return;
+    }
+    if (this.ghostFurnitureId !== this.buildFurnitureId) this.rebuildGhost();
+    if (!this.ghostGroup) return;
+
+    const { x, y } = this.hoverTile;
+    const scope = this.save.mapScope === 'homestead_int' ? 'homestead_int' : 'homestead_ext';
+    const list = scope === 'homestead_int' ? this.save.house.interiorPlaced : this.save.house.exteriorPlaced;
+    const baseH = scope === 'homestead_int' ? 0 : getTileHeight(x, y);
+    const yOff = getFurnitureStackOffset(list, x, y, this.buildElevation);
+    const ok = this.canPlaceFurnitureAt(x, y, this.buildFurnitureId, this.buildElevation);
+
+    this.ghostGroup.visible = true;
+    this.ghostGroup.position.set(x, baseH + yOff, y);
+    this.ghostGroup.rotation.y = (this.buildRotation % 4) * (Math.PI / 2);
+    this.ghostGroup.traverse((ch) => {
+      const m = ch as THREE.Mesh;
+      if (m.isMesh) m.material = ok ? this.ghostValidMat : this.ghostBadMat;
+    });
+  }
+
+  private updateFloatingTexts(dt: number) {
+    for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+      const ft = this.floatingTexts[i];
+      ft.life += dt;
+      ft.wy += dt * 1.15;
+      if (ft.life >= ft.maxLife) this.floatingTexts.splice(i, 1);
+    }
+  }
+
+  private updateCamera(dt: number) {
+    this.camYaw = THREE.MathUtils.damp(this.camYaw, this.targetYaw, 8.5, dt);
+    const targetH = getTileHeight(this.px, this.py, this.save.mapScope);
+    const tgtX = this.px;
+    const tgtY = targetH + 0.65;
+    const tgtZ = this.py;
+
+    this.camFocus.x = THREE.MathUtils.damp(this.camFocus.x, tgtX, 8, dt);
+    this.camFocus.y = THREE.MathUtils.damp(this.camFocus.y, tgtY, 8, dt);
+    this.camFocus.z = THREE.MathUtils.damp(this.camFocus.z, tgtZ, 8, dt);
+
+    const dist = this.save.mapScope === 'homestead_int' ? 12.5 : 17.5;
+    const height = this.save.mapScope === 'homestead_int' ? 11.0 : 13.8;
+    this.camera.position.set(
+      this.camFocus.x + Math.sin(this.camYaw) * dist,
+      this.camFocus.y + height,
+      this.camFocus.z + Math.cos(this.camYaw) * dist
+    );
+    this.camera.lookAt(this.camFocus);
+  }
+
+  private updateInteractPrompt() {
+    const lang = this.save.language;
+    let best: { dist: number; prompt: InteractPrompt } | null = null;
+
+    const consider = (x: number, y: number, prompt: InteractPrompt, maxDist = 2.0) => {
+      const d = Math.hypot(this.px - x, this.py - y);
+      if (d <= maxDist && (!best || d < best.dist)) {
+        best = { dist: d, prompt };
+      }
+    };
+
+    if (this.save.mapScope === 'homestead_int') {
+      // Interior placed furniture
+      for (const item of this.save.house.interiorPlaced) {
+        if (['wooden_bed', 'alchemy_table', 'bakery_oven'].includes(item.furnitureId)) {
+          consider(item.x, item.y, {
+            label: FURNITURE_TEXT[lang][item.furnitureId].name,
+            targetX: item.x,
+            targetY: item.y,
+            kind: 'furniture',
+            furnitureItem: item,
+          });
+        }
+      }
+    } else {
+      // Merchant caravan
+      if (this.save.merchant?.active) {
+        consider(
+          this.save.merchant.x,
+          this.save.merchant.y,
+          {
+            label: V3_UI[lang].merchantTitle,
+            targetX: this.save.merchant.x,
+            targetY: this.save.merchant.y,
+            kind: 'merchant',
+          },
+          2.6
+        );
+      }
+
+      // NPCs
+      for (const npc of WORLD_MAP.npcs) {
+        const rt = this.npcStates.get(npc.id);
+        if (rt) {
+          consider(rt.x, rt.y, {
+            label: `${lang === 'id' ? 'Sapa' : lang === 'ja-ro' ? 'Hanasu' : 'Talk'}: ${npc.name}`,
+            targetX: rt.x,
+            targetY: rt.y,
+            kind: 'npc',
+            npc,
+          });
+        }
+      }
+
+      // Stations (Market stalls, cauldrons, waystones, Lighthouse, Sailboats, Torii, Hot Spring, Mine!)
+      for (const st of WORLD_MAP.stations) {
+        const lbl =
+          st.kind === 'city_shop' && st.shopId
+            ? CITY_SHOP_UI[lang].shops[st.shopId].name
+            : getStationPromptLabel(st.kind, lang);
+        consider(
+          st.x,
+          st.y,
+          {
+            label: lbl,
+            targetX: st.x,
+            targetY: st.y,
+            kind: 'station',
+            station: st,
+          },
+          st.kind === 'lighthouse' || st.kind === 'sailboat' ? 3.2 : 2.3
+        );
+      }
+
+      // Closed gates
+      for (const g of WORLD_MAP.gates) {
+        if (this.save.flags[g.openWhenFlag]) continue;
+        consider(g.x + (g.w - 1) / 2, g.y + (g.h - 1) / 2, {
+          label: GATE_HINTS[lang][g.id] ?? g.lockedHint,
+          targetX: g.x,
+          targetY: g.y,
+          kind: 'gate',
+          gateId: g.id,
+          lockedHint: g.lockedHint,
+        });
+      }
+
+      // Resource nodes
+      for (const rn of WORLD_MAP.resources) {
+        if ((this.save.harvestedNodes[rn.id] ?? rn.maxHp) <= 0) continue;
+        consider(rn.x, rn.y, {
+          label:
+            rn.requiredTool === 'axe'
+              ? lang === 'id' ? 'Tebang Kayu' : 'Chop Wood'
+              : lang === 'id' ? 'Tambang Batu' : 'Mine Rock',
+          targetX: rn.x,
+          targetY: rn.y,
+          kind: 'resource',
+          resource: rn,
+        });
+      }
+
+      // Puzzles
+      for (const pz of WORLD_MAP.puzzles) {
+        consider(pz.x, pz.y, {
+          label:
+            pz.type === 'sun_mirror'
+              ? lang === 'id' ? 'Putar Cermin' : 'Rotate Mirror'
+              : pz.type === 'sluice_gate'
+              ? lang === 'id' ? 'Tarik Katrol' : 'Pull Sluice'
+              : pz.type === 'chime_stone'
+              ? lang === 'id' ? 'Ketuk Lonceng' : 'Ring Chime'
+              : lang === 'id' ? 'Nyalakan Obor' : 'Light Torch',
+          targetX: pz.x,
+          targetY: pz.y,
+          kind: 'puzzle',
+          puzzle: pz,
+        });
+      }
+
+      // Exterior farm crops (tiles marked 'f' inside homestead)
+      const cx = Math.round(this.px);
+      const cy = Math.round(this.py);
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const tx = cx + dx;
+          const ty = cy + dy;
+          if (WORLD_MAP.grid[ty]?.[tx] === 'f') {
+            const crop = this.save.house.crops.find((c) => c.x === tx && c.y === ty);
+            const label =
+              crop?.seedId && crop.growthStage >= 3
+                ? lang === 'id' ? 'Panen!' : 'Harvest!'
+                : crop?.seedId && !crop.watered
+                ? lang === 'id' ? 'Siram' : 'Water'
+                : lang === 'id' ? 'Tanam Bibit' : 'Plant Seed';
+            consider(tx, ty, {
+              label,
+              targetX: tx,
+              targetY: ty,
+              kind: 'crop',
+              cropPos: { x: tx, y: ty },
+            }, 1.35);
+          }
+        }
+      }
+
+      // Exterior interactive furniture
+      for (const item of this.save.house.exteriorPlaced) {
+        if (['wooden_bed', 'alchemy_table', 'bakery_oven'].includes(item.furnitureId)) {
+          consider(item.x, item.y, {
+            label: FURNITURE_TEXT[lang][item.furnitureId].name,
+            targetX: item.x,
+            targetY: item.y,
+            kind: 'furniture',
+            furnitureItem: item,
+          });
+        }
+      }
+    }
+
+    const chosen = best ? (best as { dist: number; prompt: InteractPrompt }).prompt : null;
+    const key = chosen ? `${chosen.kind}:${chosen.targetX},${chosen.targetY}:${chosen.label}` : '';
+    if (key !== this.lastPromptKey) {
+      this.lastPromptKey = key;
+      this.cb.onPromptChange(chosen);
+    }
+  }
+
+  private render() {
+    this.renderer.render(this.scene, this.camera);
+    this.renderOverlay2D();
+  }
+
+  private renderOverlay2D() {
+    const ctx = this.overlayCtx;
+    const w = this.overlayCanvas.width;
+    const h = this.overlayCanvas.height;
+    ctx.clearRect(0, 0, w, h);
+    if (this.save.mapScope !== 'overworld' && this.floatingTexts.length === 0) return;
+
+    const project = (wx: number, wy: number, wz: number) => {
+      _vec3A.set(wx, wy, wz).project(this.camera);
+      if (_vec3A.z < -1 || _vec3A.z > 1) return null;
+      return {
+        sx: (_vec3A.x * 0.5 + 0.5) * w,
+        sy: (-_vec3A.y * 0.5 + 0.5) * h,
+      };
+    };
+
+    // Crisp NPC ambient chatter speech bubbles!
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (this.save.mapScope === 'overworld') {
+      ctx.font = 'bold 12px "JetBrains Mono", monospace';
+      this.npcStates.forEach((rt) => {
+        if (!rt.chatterText) return;
+        const p = project(rt.x, getTileHeight(rt.x, rt.y) + 1.9, rt.y);
+        if (!p) return;
+        const padX = 8;
+        const tw = ctx.measureText(rt.chatterText).width + padX * 2;
+        const bx = Math.round(p.sx - tw / 2);
+        const by = Math.round(p.sy - 14);
+        ctx.fillStyle = 'rgba(255, 249, 234, 0.96)';
+        ctx.strokeStyle = '#3d281a';
+        ctx.lineWidth = 2;
+        ctx.fillRect(bx, by, tw, 24);
+        ctx.strokeRect(bx, by, tw, 24);
+        ctx.fillStyle = '#2e2017';
+        ctx.fillText(rt.chatterText, p.sx, by + 12);
+      });
+    }
+
+    // Floating coin & reward texts
+    ctx.font = 'bold 16px "JetBrains Mono", monospace';
+    for (const ft of this.floatingTexts) {
+      const p = project(ft.wx, ft.wy, ft.wz);
+      if (!p) continue;
+      const alpha = Math.max(0, 1 - ft.life / ft.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = '#24170f';
+      ctx.fillText(ft.text, p.sx + 1, p.sy + 1);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, p.sx, p.sy);
+      ctx.restore();
+    }
+  }
+
+  private handleResize() {
+    const w = this.container.clientWidth || window.innerWidth;
+    const h = this.container.clientHeight || window.innerHeight;
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h, false);
+    this.overlayCanvas.width = w;
+    this.overlayCanvas.height = h;
+  }
+}

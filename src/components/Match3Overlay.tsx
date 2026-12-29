@@ -450,7 +450,7 @@ export function Match3Overlay({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-[#1e140e]/65 p-3 sm:p-5 backdrop-blur-[2px]"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-[#1e140e]/78 p-3 sm:p-5"
       onPointerUp={() => {
         dragStartRef.current = null;
       }}

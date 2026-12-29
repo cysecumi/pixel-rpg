@@ -2,9 +2,11 @@ import type {
   BuildingDef,
   CropPlot,
   Direction,
+  EmoteType,
   FurnitureId,
   IngredientId,
   MaterialId,
+  NpcSpriteRole,
   PuzzleEntity,
   ResourceNodeDef,
   StationDef,
@@ -457,6 +459,41 @@ export function drawStation(
     ctx.fillRect(px + 6, py + 3, 4, 4);
     return;
   }
+  if (kind === 'waystone') {
+    // Fast-travel wooden compass signpost with glowing gold crystal diamond!
+    ctx.fillStyle = 'rgba(20,14,10,0.34)';
+    ctx.fillRect(px + 3, py + 12, 10, 3);
+    ctx.fillStyle = '#5c5549';
+    ctx.fillRect(px + 4, py + 10, 8, 4);
+    ctx.fillStyle = '#5c3a20';
+    ctx.fillRect(px + 7, py + 5, 2, 7);
+    ctx.fillStyle = '#3b2312';
+    ctx.fillRect(px + 2, py + 2, 12, 5);
+    ctx.fillStyle = '#c48f5a';
+    ctx.fillRect(px + 3, py + 3, 10, 3);
+    const glow = Math.sin(time * 5 + px) > 0 ? '#9ef0ff' : '#ffd866';
+    ctx.fillStyle = '#2979b8';
+    ctx.fillRect(px + 6, py - 1, 4, 4);
+    ctx.fillStyle = glow;
+    ctx.fillRect(px + 7, py, 2, 2);
+    return;
+  }
+
+  if (kind === 'royal_banner') {
+    ctx.fillStyle = 'rgba(20,14,10,0.28)';
+    ctx.fillRect(px + 5, py + 12, 6, 3);
+    ctx.fillStyle = '#5c3a20';
+    ctx.fillRect(px + 7, py + 1, 2, 13);
+    ctx.fillStyle = '#e59a24';
+    ctx.fillRect(px + 6, py, 4, 2);
+    const wave = Math.sin(time * 4 + px) > 0 ? 1 : 0;
+    ctx.fillStyle = '#2c538c';
+    ctx.fillRect(px + 9, py + 2, 5 + wave, 8);
+    ctx.fillStyle = '#f5c049';
+    ctx.fillRect(px + 10, py + 4, 3, 3);
+    return;
+  }
+
   if (kind === 'signpost') {
     ctx.fillStyle = 'rgba(20,14,10,0.28)';
     ctx.fillRect(px + 4, py + 12, 8, 3);
@@ -552,6 +589,31 @@ export function drawBuilding(ctx: CanvasRenderingContext2D, b: BuildingDef, time
     ctx.fillRect(px + 1, py + 1, pw - 2, 6);
     ctx.fillStyle = '#4f8f76';
     ctx.fillRect(px + 3, py + 2, pw - 6, 3);
+    return;
+  }
+
+  if (b.kind === 'castle_keep') {
+    drawCastleKeep(ctx, px, py, pw, ph, time);
+    return;
+  }
+  if (b.kind === 'clock_tower') {
+    drawClockTower(ctx, px, py, pw, ph, time);
+    return;
+  }
+  if (b.kind === 'guild_hall') {
+    drawGuildHall(ctx, px, py, pw, ph);
+    return;
+  }
+  if (b.kind === 'royal_fountain') {
+    drawRoyalFountain(ctx, px, py, pw, ph, time);
+    return;
+  }
+  if (b.kind === 'market_stall_red' || b.kind === 'market_stall_blue' || b.kind === 'market_stall_gold') {
+    drawMarketStall(ctx, px, py, pw, ph, b.kind);
+    return;
+  }
+  if (b.kind === 'ranger_cabin') {
+    drawRangerCabin(ctx, px, py, pw, ph, time);
     return;
   }
 
@@ -840,7 +902,7 @@ export function drawCharacter(
   px: number,
   py: number,
   dir: Direction,
-  role: 'player' | 'elder' | 'baker' | 'gardener' | 'miller' | 'explorer',
+  role: 'player' | NpcSpriteRole,
   walkFrame: number,
   time: number
 ) {
@@ -851,13 +913,22 @@ export function drawCharacter(
   ctx.fillStyle = 'rgba(20, 14, 10, 0.34)';
   ctx.fillRect(px + 4, py + 13, 8, 3);
 
-  const palettes = {
+  const palettes: Record<'player' | NpcSpriteRole, { hair: string; coat: string; accent: string; skin: string; hat: string }> = {
     player: { hair: '#5e351e', coat: '#328263', accent: '#f0b843', skin: '#f2ccb0', hat: '#2c6950' },
     elder: { hair: '#d9d4c7', coat: '#634c82', accent: '#e59a24', skin: '#ecc3a4', hat: '' },
     baker: { hair: '#8a5632', coat: '#f2ece1', accent: '#c85038', skin: '#f0c5a5', hat: '#ffffff' },
     gardener: { hair: '#a84e2e', coat: '#4f8a4b', accent: '#f5c049', skin: '#f2ccb0', hat: '#d9b566' },
     miller: { hair: '#4a3d33', coat: '#4e7396', accent: '#d9c49c', skin: '#e8bc9c', hat: '#7d5738' },
     explorer: { hair: '#2e3842', coat: '#3d5e59', accent: '#d97643', skin: '#e8be9e', hat: '#29403c' },
+    guard: { hair: '#3b332c', coat: '#395a8a', accent: '#d4dce6', skin: '#ecc3a4', hat: '#738294' },
+    florist: { hair: '#7d3a4b', coat: '#d97b93', accent: '#fff0d6', skin: '#f5d2ba', hat: '' },
+    smith: { hair: '#29221d', coat: '#52443b', accent: '#c86032', skin: '#e0b08d', hat: '' },
+    bard: { hair: '#b87a2e', coat: '#734599', accent: '#ffd866', skin: '#f2ccb0', hat: '#502f6b' },
+    ranger: { hair: '#473624', coat: '#2d5c40', accent: '#c48f5a', skin: '#e6b896', hat: '#21422e' },
+    merchant: { hair: '#3d281c', coat: '#a63838', accent: '#ffd859', skin: '#ebb994', hat: '#7a2525' },
+    captain: { hair: '#383029', coat: '#214266', accent: '#f0b843', skin: '#e6b694', hat: '#1a324d' },
+    miner: { hair: '#523424', coat: '#6e5847', accent: '#7ce3ff', skin: '#e3b28f', hat: '#b8861e' },
+    shrine_keeper: { hair: '#2e2030', coat: '#f7f2eb', accent: '#d94848', skin: '#f7d8c6', hat: '#f29eb3' },
   };
   const pal = palettes[role];
 
@@ -1352,4 +1423,359 @@ export function drawFurniture(
   ctx.fillRect(px + 5, py + 3, 6, 7);
   ctx.fillStyle = Math.sin(time * 5) > 0 ? '#e6fbff' : '#9fe2f2';
   ctx.fillRect(px + 6, py + 2, 4, 6);
+}
+
+// =========================================================================
+// V3.0 GRAND REALM: ROYAL CITY, DEEP FOREST, MERCHANT CARAVAN & BUBBLES
+// =========================================================================
+
+export function drawRoyalPaving(ctx: CanvasRenderingContext2D, px: number, py: number, variant: number) {
+  ctx.fillStyle = '#cbc1ae';
+  ctx.fillRect(px, py, TILE, TILE);
+  const tint = variant % 3 === 0 ? '#e8dfcd' : variant % 3 === 1 ? '#e2d8c5' : '#dad0bd';
+  ctx.fillStyle = tint;
+  ctx.fillRect(px + 1, py + 1, 6, 6);
+  ctx.fillRect(px + 8, py + 1, 7, 6);
+  ctx.fillRect(px + 1, py + 8, 7, 7);
+  ctx.fillRect(px + 9, py + 8, 6, 7);
+  ctx.fillStyle = '#f5efe2';
+  ctx.fillRect(px + 1, py + 1, 5, 1);
+  ctx.fillRect(px + 8, py + 1, 6, 1);
+}
+
+function drawCastleKeep(
+  ctx: CanvasRenderingContext2D,
+  px: number,
+  py: number,
+  pw: number,
+  ph: number,
+  time: number
+) {
+  ctx.fillStyle = 'rgba(20, 16, 14, 0.36)';
+  ctx.fillRect(px + 2, py + ph - 3, pw - 4, 6);
+  // Twin side turrets
+  ctx.fillStyle = '#cfc7b8';
+  ctx.fillRect(px + 4, py + 14, 22, ph - 14);
+  ctx.fillRect(px + pw - 26, py + 14, 22, ph - 14);
+  // Main stone wall
+  ctx.fillStyle = '#e3dbcc';
+  ctx.fillRect(px + 20, py + 18, pw - 40, ph - 18);
+  // Royal blue spire roofs
+  ctx.fillStyle = '#2d4d80';
+  ctx.fillRect(px + 2, py + 4, 26, 14);
+  ctx.fillRect(px + pw - 28, py + 4, 26, 14);
+  ctx.fillRect(px + pw / 2 - 20, py + 2, 40, 18);
+  ctx.fillStyle = '#4770b0';
+  ctx.fillRect(px + 5, py + 6, 12, 6);
+  ctx.fillRect(px + pw - 25, py + 6, 12, 6);
+  ctx.fillRect(px + pw / 2 - 14, py + 5, 22, 6);
+  // Golden flags waving at the crest
+  const wave = Math.sin(time * 5) > 0 ? 1 : 0;
+  ctx.fillStyle = '#f5c049';
+  ctx.fillRect(px + 14, py - 6, 2, 10);
+  ctx.fillRect(px + 16, py - 6, 7 + wave, 4);
+  ctx.fillRect(px + pw - 16, py - 6, 2, 10);
+  ctx.fillRect(px + pw - 14, py - 6, 7 - wave, 4);
+  ctx.fillRect(px + pw / 2 - 1, py - 10, 2, 12);
+  ctx.fillRect(px + pw / 2 + 1, py - 10, 9 + wave, 5);
+  // Grand arched oak gate
+  ctx.fillStyle = '#3d2412';
+  ctx.fillRect(px + pw / 2 - 12, py + ph - 26, 24, 26);
+  ctx.fillStyle = '#6b4224';
+  ctx.fillRect(px + pw / 2 - 10, py + ph - 24, 20, 24);
+  ctx.fillStyle = '#e59a24';
+  ctx.fillRect(px + pw / 2 - 10, py + ph - 16, 20, 2);
+  // Glowing stained glass rose window above gate
+  ctx.fillStyle = '#ffe582';
+  ctx.fillRect(px + pw / 2 - 6, py + ph - 40, 12, 10);
+  ctx.fillStyle = '#7ed9ff';
+  ctx.fillRect(px + pw / 2 - 4, py + ph - 38, 8, 6);
+}
+
+function drawClockTower(
+  ctx: CanvasRenderingContext2D,
+  px: number,
+  py: number,
+  pw: number,
+  ph: number,
+  time: number
+) {
+  ctx.fillStyle = 'rgba(20, 16, 14, 0.34)';
+  ctx.fillRect(px + 4, py + ph - 2, pw - 8, 5);
+  ctx.fillStyle = '#d9d0c0';
+  ctx.fillRect(px + 8, py + 12, pw - 16, ph - 12);
+  ctx.fillStyle = '#b8ae9e';
+  ctx.fillRect(px + pw - 16, py + 12, 8, ph - 12);
+  // Roof spire
+  ctx.fillStyle = '#8a3232';
+  ctx.fillRect(px + 6, py + 4, pw - 12, 14);
+  ctx.fillRect(px + 12, py - 4, pw - 24, 10);
+  ctx.fillStyle = '#e5b34c';
+  ctx.fillRect(px + pw / 2 - 2, py - 10, 4, 6);
+  // Glowing golden clock face
+  const cx = px + pw / 2;
+  const cy = py + 32;
+  ctx.fillStyle = '#3b2b1e';
+  ctx.fillRect(cx - 10, cy - 10, 20, 20);
+  ctx.fillStyle = '#fff5d6';
+  ctx.fillRect(cx - 8, cy - 8, 16, 16);
+  // Animated clock hand
+  ctx.fillStyle = '#2e2017';
+  const hand = Math.floor(time * 0.6) % 4;
+  ctx.fillRect(cx - 1, cy - 6, 2, 6);
+  if (hand === 0) ctx.fillRect(cx, cy - 1, 6, 2);
+  else if (hand === 1) ctx.fillRect(cx - 1, cy, 2, 6);
+  else if (hand === 2) ctx.fillRect(cx - 6, cy - 1, 6, 2);
+  else ctx.fillRect(cx, cy - 4, 4, 2);
+  // Arched door
+  ctx.fillStyle = '#472c18';
+  ctx.fillRect(cx - 6, py + ph - 16, 12, 16);
+}
+
+function drawGuildHall(ctx: CanvasRenderingContext2D, px: number, py: number, pw: number, ph: number) {
+  ctx.fillStyle = 'rgba(20, 16, 14, 0.34)';
+  ctx.fillRect(px + 2, py + ph - 2, pw - 4, 5);
+  ctx.fillStyle = '#ede3cf';
+  ctx.fillRect(px + 4, py + 20, pw - 8, ph - 20);
+  ctx.fillStyle = '#5e3d24';
+  ctx.fillRect(px + 4, py + 20, 4, ph - 20);
+  ctx.fillRect(px + pw - 8, py + 20, 4, ph - 20);
+  // Deep plum/slate roof
+  ctx.fillStyle = '#4d3a66';
+  ctx.fillRect(px + 1, py + 6, pw - 2, 18);
+  ctx.fillStyle = '#6b538a';
+  ctx.fillRect(px + 4, py + 8, pw - 8, 6);
+  ctx.fillStyle = '#e5b34c';
+  ctx.fillRect(px + pw / 2 - 8, py + 22, 16, 7);
+  ctx.fillStyle = '#3b2412';
+  ctx.fillRect(px + pw / 2 - 7, py + ph - 16, 14, 16);
+  // Warm windows
+  ctx.fillStyle = '#ffe082';
+  ctx.fillRect(px + 12, py + ph - 24, 10, 8);
+  ctx.fillRect(px + pw - 22, py + ph - 24, 10, 8);
+}
+
+function drawRoyalFountain(
+  ctx: CanvasRenderingContext2D,
+  px: number,
+  py: number,
+  pw: number,
+  ph: number,
+  time: number
+) {
+  ctx.fillStyle = 'rgba(20,25,28,0.28)';
+  ctx.fillRect(px + 2, py + ph - 3, pw - 4, 5);
+  ctx.fillStyle = '#9e9788';
+  ctx.fillRect(px + 2, py + 3, pw - 4, ph - 6);
+  ctx.fillStyle = '#e8dfcd';
+  ctx.fillRect(px + 4, py + 5, pw - 8, ph - 10);
+  ctx.fillStyle = '#398bc4';
+  ctx.fillRect(px + 8, py + 9, pw - 16, ph - 18);
+  // Marble tiered spout
+  ctx.fillStyle = '#f5efe2';
+  ctx.fillRect(px + pw / 2 - 5, py + ph / 2 - 8, 10, 12);
+  ctx.fillStyle = '#e5b34c';
+  ctx.fillRect(px + pw / 2 - 3, py + ph / 2 - 11, 6, 4);
+  const w = Math.floor(time * 6) % 3;
+  ctx.fillStyle = '#c2f0ff';
+  ctx.fillRect(px + pw / 2 - 2, py + ph / 2 - 14 - w, 4, 4);
+  ctx.fillRect(px + 10 + w * 2, py + 14, 5, 1);
+  ctx.fillRect(px + pw - 16 - w * 2, py + ph - 14, 5, 1);
+}
+
+function drawMarketStall(
+  ctx: CanvasRenderingContext2D,
+  px: number,
+  py: number,
+  pw: number,
+  ph: number,
+  kind: 'market_stall_red' | 'market_stall_blue' | 'market_stall_gold'
+) {
+  const c1 = kind === 'market_stall_red' ? '#b84232' : kind === 'market_stall_blue' ? '#325b8f' : '#c98b24';
+  const c2 = '#fff5e0';
+  ctx.fillStyle = 'rgba(20,14,10,0.28)';
+  ctx.fillRect(px + 2, py + ph - 2, pw - 4, 4);
+  // Counter wood
+  ctx.fillStyle = '#633c1e';
+  ctx.fillRect(px + 3, py + 16, pw - 6, 12);
+  ctx.fillStyle = '#a87447';
+  ctx.fillRect(px + 4, py + 15, pw - 8, 6);
+  // Little goods crates on counter
+  ctx.fillStyle = '#d9483b';
+  ctx.fillRect(px + 8, py + 14, 5, 4);
+  ctx.fillStyle = '#4ec986';
+  ctx.fillRect(px + 18, py + 14, 5, 4);
+  ctx.fillStyle = '#ffd866';
+  ctx.fillRect(px + 28, py + 14, 5, 4);
+  // Poles
+  ctx.fillStyle = '#472c18';
+  ctx.fillRect(px + 4, py + 6, 2, 16);
+  ctx.fillRect(px + pw - 6, py + 6, 2, 16);
+  // Striped canopy awning
+  for (let i = 0; i < 6; i++) {
+    ctx.fillStyle = i % 2 === 0 ? c1 : c2;
+    ctx.fillRect(px + 2 + i * 7, py + 2, 7, 10);
+  }
+}
+
+function drawRangerCabin(
+  ctx: CanvasRenderingContext2D,
+  px: number,
+  py: number,
+  pw: number,
+  ph: number,
+  time: number
+) {
+  ctx.fillStyle = 'rgba(20,14,10,0.34)';
+  ctx.fillRect(px + 2, py + ph - 2, pw - 4, 5);
+  ctx.fillStyle = '#754c29';
+  ctx.fillRect(px + 4, py + 18, pw - 8, ph - 18);
+  ctx.fillStyle = '#5c3b1e';
+  ctx.fillRect(px + 4, py + 24, pw - 8, 2);
+  ctx.fillRect(px + 4, py + 32, pw - 8, 2);
+  ctx.fillStyle = '#2a593f';
+  ctx.fillRect(px + 1, py + 6, pw - 2, 15);
+  ctx.fillRect(px + 5, py + 2, pw - 10, 6);
+  ctx.fillStyle = '#427d5b';
+  ctx.fillRect(px + 4, py + 7, pw - 8, 4);
+  // Chimney smoke
+  ctx.fillStyle = '#6e5f54';
+  ctx.fillRect(px + pw - 12, py - 2, 5, 9);
+  const puff = (time * 7) % 9;
+  ctx.fillStyle = 'rgba(255,250,240,0.5)';
+  ctx.fillRect(px + pw - 11, py - 6 - puff * 0.5, 4, 3);
+  // Door & glowing window
+  ctx.fillStyle = '#3b2412';
+  ctx.fillRect(px + pw / 2 - 4, py + ph - 12, 8, 12);
+  ctx.fillStyle = '#ffe082';
+  ctx.fillRect(px + 10, py + ph - 14, 8, 7);
+}
+
+export function drawMerchantWagon(
+  ctx: CanvasRenderingContext2D,
+  px: number,
+  py: number,
+  time: number
+) {
+  // Festive traveling merchant caravan wagon with striped cloth canopy & glowing lantern!
+  ctx.fillStyle = 'rgba(20,14,10,0.38)';
+  ctx.fillRect(px - 10, py + 10, 38, 6);
+  // Wooden wheels
+  ctx.fillStyle = '#3b2412';
+  ctx.fillRect(px - 7, py + 8, 7, 7);
+  ctx.fillRect(px + 18, py + 8, 7, 7);
+  ctx.fillStyle = '#8f5e35';
+  ctx.fillRect(px - 5, py + 10, 3, 3);
+  ctx.fillRect(px + 20, py + 10, 3, 3);
+  // Wagon body
+  ctx.fillStyle = '#5c381c';
+  ctx.fillRect(px - 9, py + 1, 36, 10);
+  ctx.fillStyle = '#9e6b3f';
+  ctx.fillRect(px - 8, py + 2, 34, 7);
+  // Arched festive canopy (crimson & cream stripes)
+  for (let i = 0; i < 6; i++) {
+    ctx.fillStyle = i % 2 === 0 ? '#a63838' : '#fff2d6';
+    ctx.fillRect(px - 10 + i * 6, py - 11, 6, 13);
+  }
+  ctx.fillStyle = '#f5c049';
+  ctx.fillRect(px - 10, py - 12, 36, 2);
+  // Glowing hanging lantern on wagon front
+  const sway = Math.sin(time * 4) > 0 ? 1 : 0;
+  ctx.fillStyle = '#ffe582';
+  ctx.fillRect(px + 25 + sway, py - 2, 4, 5);
+  // Rare goods sparkling on front mat
+  ctx.fillStyle = '#8958c9';
+  ctx.fillRect(px - 4, py + 4, 3, 3);
+  ctx.fillStyle = '#7ed9ff';
+  ctx.fillRect(px + 2, py + 4, 3, 3);
+  ctx.fillStyle = '#ffd859';
+  ctx.fillRect(px + 8, py + 4, 3, 3);
+}
+
+export function drawEmoteBubble(
+  ctx: CanvasRenderingContext2D,
+  px: number,
+  py: number,
+  emote: EmoteType,
+  time: number
+) {
+  const bob = Math.sin(time * 6) * 1.5;
+  const bx = Math.round(px + 2);
+  const by = Math.round(py - 14 + bob);
+
+  // Small pixel speech bubble
+  ctx.fillStyle = '#2e1f16';
+  ctx.fillRect(bx, by, 12, 10);
+  ctx.fillRect(bx + 4, by + 10, 3, 2);
+  ctx.fillStyle = '#fff9eb';
+  ctx.fillRect(bx + 1, by + 1, 10, 8);
+  ctx.fillRect(bx + 5, by + 9, 1, 2);
+
+  if (emote === 'heart') {
+    ctx.fillStyle = '#d9483b';
+    ctx.fillRect(bx + 3, by + 3, 2, 2);
+    ctx.fillRect(bx + 7, by + 3, 2, 2);
+    ctx.fillRect(bx + 4, by + 4, 4, 2);
+    ctx.fillRect(bx + 5, by + 6, 2, 1);
+  } else if (emote === 'music') {
+    ctx.fillStyle = '#5c3b9c';
+    ctx.fillRect(bx + 4, by + 2, 4, 1);
+    ctx.fillRect(bx + 4, by + 3, 1, 4);
+    ctx.fillRect(bx + 7, by + 3, 1, 4);
+    ctx.fillRect(bx + 3, by + 6, 2, 2);
+    ctx.fillRect(bx + 6, by + 6, 2, 2);
+  } else if (emote === 'spark') {
+    ctx.fillStyle = '#e59a24';
+    ctx.fillRect(bx + 5, by + 2, 2, 6);
+    ctx.fillRect(bx + 3, by + 4, 6, 2);
+  } else if (emote === 'coin') {
+    ctx.fillStyle = '#c47b14';
+    ctx.fillRect(bx + 4, by + 2, 4, 6);
+    ctx.fillStyle = '#ffd859';
+    ctx.fillRect(bx + 5, by + 3, 2, 4);
+  } else if (emote === 'leaf') {
+    ctx.fillStyle = '#329666';
+    ctx.fillRect(bx + 4, by + 3, 4, 4);
+    ctx.fillRect(bx + 5, by + 2, 2, 1);
+  } else {
+    // question
+    ctx.fillStyle = '#2e2017';
+    ctx.fillRect(bx + 4, by + 2, 4, 1);
+    ctx.fillRect(bx + 7, by + 3, 1, 2);
+    ctx.fillRect(bx + 5, by + 4, 2, 1);
+    ctx.fillRect(bx + 5, by + 6, 2, 1);
+  }
+}
+
+export function drawChatterBubble(
+  ctx: CanvasRenderingContext2D,
+  px: number,
+  py: number,
+  text: string,
+  alpha: number
+) {
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  ctx.font = 'bold 5.5px "DM Sans", sans-serif';
+  const metrics = ctx.measureText(text);
+  const w = Math.min(82, Math.max(24, Math.ceil(metrics.width) + 7));
+  const h = 10;
+  const bx = Math.round(px + TILE / 2 - w / 2);
+  const by = Math.round(py - 14);
+
+  ctx.fillStyle = '#2e1f16';
+  ctx.fillRect(bx - 1, by - 1, w + 2, h + 2);
+  ctx.fillStyle = '#fff9ec';
+  ctx.fillRect(bx, by, w, h);
+  // Speech pointer
+  ctx.fillStyle = '#2e1f16';
+  ctx.fillRect(Math.round(px + TILE / 2 - 1), by + h, 3, 2);
+  ctx.fillStyle = '#fff9ec';
+  ctx.fillRect(Math.round(px + TILE / 2), by + h - 1, 1, 2);
+
+  ctx.fillStyle = '#2e2017';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, Math.round(px + TILE / 2), by + h / 2 + 0.5, w - 4);
+  ctx.restore();
 }

@@ -5,6 +5,7 @@ import {
   ArrowRight,
   ArrowUp,
   BookOpen,
+  Compass,
   Droplets,
   Globe,
   Hammer,
@@ -14,6 +15,9 @@ import {
   Pause,
   Pickaxe,
   RotateCcw,
+  RotateCw,
+  Sparkles,
+  Store,
   Sun,
   Sunrise,
   Sunset,
@@ -25,6 +29,7 @@ import {
 import { sound } from '../game/audio';
 import {
   canAffordFurniture,
+  CITY_SHOPS,
   computeHouseBuffs,
   formatClock,
   FURNITURE,
@@ -32,9 +37,11 @@ import {
   getAffinityHearts,
   getTimePhase,
   getTotalBrewBonusSeconds,
+  HERB_SELL_PRICES,
   INGREDIENT_LIST,
   isRecipeUnlocked,
   MATERIAL_LIST,
+  MATERIAL_SELL_PRICES,
   MATERIALS,
   QUESTS,
   RECIPE_ORDER,
@@ -42,6 +49,7 @@ import {
   TOOL_LIST,
 } from '../game/data';
 import {
+  CITY_SHOP_UI,
   FURNITURE_TEXT,
   INGREDIENT_TEXT,
   LANGUAGE_META,
@@ -54,20 +62,27 @@ import {
   TOOL_TEXT,
   UI_TEXT,
   V2_UI,
+  V3_UI,
+  V4_UI,
 } from '../game/i18n';
-import type { OverworldEngine } from '../game/overworld';
+import type { OverworldEngine3D } from '../game/overworld3d';
 import type {
+  CityShopId,
+  CityShopItem,
   DialogPayload,
   FurnitureId,
   IngredientId,
   Language,
   MaterialId,
+  MerchantStockItem,
   RecipeId,
+  RegionId,
   SaveState,
   ToastItem,
   ToolId,
 } from '../game/types';
-import { IngredientIcon, RelicIcon, StarIcon } from './PixelIcons';
+import { WORLD_MAP } from '../game/worldMap';
+import { CoinIcon, IngredientIcon, RelicIcon, StarIcon } from './PixelIcons';
 
 export function LanguageSwitcher({
   language,
@@ -158,12 +173,23 @@ export function TopHud({
             <span>{clockStr}</span>
           </span>
           <span className="text-[#8d745f] text-xs" aria-hidden="true">·</span>
-          <span className="font-mono text-xs tabular-nums text-[#f5ecd7] whitespace-nowrap">
-            {save.coins}g
+          <span
+            className="inline-flex items-center gap-1 font-mono text-xs tabular-nums font-bold text-[#ffd866] whitespace-nowrap"
+            title={CITY_SHOP_UI[save.language].currencyName}
+          >
+            <CoinIcon size={13} />
+            {save.coins}
           </span>
           {totalStars > 0 && (
             <span className="hidden sm:inline font-mono text-xs tabular-nums text-[#ffd866] whitespace-nowrap">
               {totalStars}★
+            </span>
+          )}
+          {save.merchant?.active && (
+            <span className="hidden md:inline-flex items-center gap-1 text-[11px] font-medium text-[#ffda73] whitespace-nowrap">
+              <span className="text-[#8d745f]" aria-hidden="true">·</span>
+              <Store size={11} />
+              <span>{V3_UI[save.language].merchantActiveChip(REGION_NAMES[save.language][save.merchant.regionId])}</span>
             </span>
           )}
         </div>
@@ -260,12 +286,18 @@ export function MiniMapWidget({
   engineRef,
   language,
   zone,
+  cameraYawIndex = 0,
+  onRotateCamera,
 }: {
-  engineRef: React.RefObject<OverworldEngine | null>;
+  engineRef: React.RefObject<OverworldEngine3D | null>;
   language: Language;
   zone: SaveState['zone'];
+  cameraYawIndex?: 0 | 1 | 2 | 3;
+  onRotateCamera?: (deltaStep: number) => void;
 }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
+  const v4 = V4_UI[language];
+  const compassLabels = ['N', 'E', 'S', 'W'];
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -277,13 +309,40 @@ export function MiniMapWidget({
   }, [engineRef]);
 
   return (
-    <div className="pointer-events-none fixed top-16 right-2 sm:right-3 z-10 hidden sm:flex flex-col items-end">
+    <div className="pointer-events-auto fixed top-16 right-2 sm:right-3 z-10 hidden sm:flex flex-col items-end gap-1">
       <div className="pixel-panel-dark p-1">
-        <canvas ref={ref} width={112} height={78} className="block pixelated" />
+        <canvas ref={ref} width={144} height={90} className="block pixelated" />
       </div>
-      <span className="text-[10px] font-mono text-[#fff5d9] bg-[#1e130d]/80 px-1.5 py-0.5 mt-0.5">
-        {REGION_NAMES[language][zone] ?? zone}
-      </span>
+      <div className="flex items-center gap-1">
+        {onRotateCamera && (
+          <>
+            <button
+              type="button"
+              onClick={() => onRotateCamera(-1)}
+              title={v4.camLeftTitle}
+              className="pixel-btn bg-[#4d3526] text-[#ffe599] px-1.5 py-0.5 text-[10px] font-bold flex items-center gap-0.5 cursor-pointer"
+            >
+              <RotateCcw size={11} />
+              <span className="font-mono">Q</span>
+            </button>
+            <span className="text-[10px] font-mono font-bold text-[#ffd859] bg-[#1e130d]/92 px-1.5 py-0.5 border border-[#5e4230]">
+              {compassLabels[cameraYawIndex]}
+            </span>
+            <button
+              type="button"
+              onClick={() => onRotateCamera(1)}
+              title={v4.camRightTitle}
+              className="pixel-btn bg-[#4d3526] text-[#ffe599] px-1.5 py-0.5 text-[10px] font-bold flex items-center gap-0.5 cursor-pointer"
+            >
+              <span className="font-mono">E</span>
+              <RotateCw size={11} />
+            </button>
+          </>
+        )}
+        <span className="text-[10px] font-mono text-[#fff5d9] bg-[#1e130d]/92 px-1.5 py-0.5">
+          {REGION_NAMES[language][zone] ?? zone}
+        </span>
+      </div>
     </div>
   );
 }
@@ -344,26 +403,35 @@ export function BuildModeBar({
   save,
   selectedId,
   removeMode,
+  rotation = 0,
+  elevation = 0,
   onSelectFurniture,
+  onRotate,
+  onElevationChange,
   onToggleRemove,
   onDone,
 }: {
   save: SaveState;
   selectedId: FurnitureId;
   removeMode: boolean;
+  rotation?: 0 | 1 | 2 | 3;
+  elevation?: number;
   onSelectFurniture: (id: FurnitureId) => void;
+  onRotate?: () => void;
+  onElevationChange?: (next: number) => void;
   onToggleRemove: () => void;
   onDone: () => void;
 }) {
   const lang = save.language;
   const v2 = V2_UI[lang];
+  const v4 = V4_UI[lang];
   const scope = save.mapScope === 'homestead_int' ? 'homestead_int' : 'homestead_ext';
 
   const items = FURNITURE_LIST.filter((id) => FURNITURE[id].allowedScopes.includes(scope));
 
   return (
     <div className="pointer-events-auto fixed bottom-3 inset-x-0 z-30 flex justify-center px-2 sm:px-4">
-      <div className="pixel-panel w-full max-w-[780px] p-2.5 sm:p-3">
+      <div className="pixel-panel w-full max-w-[840px] p-2.5 sm:p-3">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
           <div>
             <span
@@ -374,7 +442,39 @@ export function BuildModeBar({
             </span>
             <span className="text-[11px] text-[#654f3d]">{v2.buildPlaceHint}</span>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {onRotate && (
+              <button
+                type="button"
+                onClick={onRotate}
+                className="pixel-btn bg-[#f0dec0] text-[#2e2017] px-2 py-1 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                title={v4.buildRotate}
+              >
+                <RotateCw size={12} />
+                <span>{rotation * 90}° (R)</span>
+              </button>
+            )}
+            {onElevationChange && (
+              <div className="flex items-center border-2 border-[#5e4230] bg-[#e6d7b4] text-[#2e2017] text-xs font-bold">
+                <button
+                  type="button"
+                  onClick={() => onElevationChange(Math.max(0, elevation - 1))}
+                  title={v4.buildLevelDown}
+                  className="px-1.5 py-0.5 hover:bg-[#d6c298] cursor-pointer"
+                >
+                  −
+                </button>
+                <span className="px-1.5 text-[11px] font-mono">{v4.buildLevel(elevation)}</span>
+                <button
+                  type="button"
+                  onClick={() => onElevationChange(Math.min(3, elevation + 1))}
+                  title={v4.buildLevelUp}
+                  className="px-1.5 py-0.5 hover:bg-[#d6c298] cursor-pointer"
+                >
+                  +
+                </button>
+              </div>
+            )}
             <button
               type="button"
               onClick={onToggleRemove}
@@ -488,7 +588,7 @@ export function DialogOverlay({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') {
+      if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyF') {
         e.preventDefault();
         advance();
       } else if (e.code === 'Escape') {
@@ -607,7 +707,7 @@ export function SatchelModal({
     }`;
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#1e140e]/65 p-3 sm:p-5 backdrop-blur-[2px]">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#1e140e]/78 p-3 sm:p-5">
       <div className="pixel-panel w-full max-w-[700px] max-h-[90vh] flex flex-col p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3 pb-3 border-b-2 border-[#d9c69e]">
           <h2
@@ -616,14 +716,23 @@ export function SatchelModal({
           >
             {t.journalTitle}
           </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t.closeJournalAria}
-            className="pixel-btn bg-[#e6d7b4] text-[#2e2017] p-2 cursor-pointer"
-          >
-            <X size={18} />
-          </button>
+          <div className="flex items-center gap-2.5">
+            <span
+              className="inline-flex items-center gap-1.5 font-mono font-bold text-sm tabular-nums text-[#2e2017]"
+              title={CITY_SHOP_UI[lang].currencyName}
+            >
+              <CoinIcon size={16} />
+              {save.coins}
+            </span>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t.closeJournalAria}
+              className="pixel-btn bg-[#e6d7b4] text-[#2e2017] p-2 cursor-pointer"
+            >
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 my-3">
@@ -810,9 +919,15 @@ export function SatchelModal({
                           className="w-4 h-4 inline-block border border-[#2e1f16]"
                           style={{ backgroundColor: mat.color }}
                         />
-                        <span className="text-xs font-bold text-[#2e2017]">
-                          {MATERIAL_TEXT[lang][mid]}
-                        </span>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-[#2e2017] truncate">
+                            {MATERIAL_TEXT[lang][mid]}
+                          </div>
+                          <div className="inline-flex items-center gap-0.5 text-[10px] font-mono tabular-nums text-[#7a6042]">
+                            <CoinIcon size={10} />
+                            <span>{MATERIAL_SELL_PRICES[mid]}</span>
+                          </div>
+                        </div>
                       </div>
                       <span className="font-mono font-bold text-sm text-[#2e2017]">
                         {save.materials[mid] ?? 0}
@@ -860,7 +975,13 @@ export function SatchelModal({
                         <div className="flex items-center gap-2.5 min-w-0">
                           <IngredientIcon id={ingId} size={26} />
                           <div className="min-w-0">
-                            <div className="text-sm font-bold text-[#2e2017]">{ingText.name}</div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-sm font-bold text-[#2e2017] truncate">{ingText.name}</span>
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-mono tabular-nums text-[#7a6042] shrink-0">
+                                <CoinIcon size={10} />
+                                {HERB_SELL_PRICES[ingId]}
+                              </span>
+                            </div>
                             <div className="text-[11px] text-[#654f3d] truncate">{ingText.hint}</div>
                           </div>
                         </div>
@@ -945,7 +1066,7 @@ export function PauseModal({
   const [confirmReset, setConfirmReset] = useState(false);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1e140e]/65 p-4 backdrop-blur-[2px]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1e140e]/78 p-4">
       <div className="pixel-panel w-full max-w-[380px] p-5 text-center">
         <h2
           className="text-3xl font-bold text-[#2e2017] mb-1"
@@ -1038,7 +1159,7 @@ export function VictoryModal({
   const totalStars = Object.values(save.stars).reduce<number>((sum, s) => sum + (s ?? 0), 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#181224]/72 p-4 backdrop-blur-[2px]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#181224]/82 p-4">
       <div className="pixel-panel w-full max-w-[440px] p-6 text-center">
         <div className="text-xs font-medium text-[#654f3d] mb-1">{t.victoryKicker}</div>
         <h2
@@ -1060,7 +1181,10 @@ export function VictoryModal({
           </div>
           <div>
             <div className="text-[11px] font-sans text-[#654f3d]">{t.statCoins}</div>
-            <div className="text-xl font-bold text-[#2e2017]">{save.coins}g</div>
+            <div className="text-xl font-bold text-[#2e2017] inline-flex items-center justify-center gap-1">
+              <CoinIcon size={17} />
+              <span>{save.coins}</span>
+            </div>
           </div>
         </div>
 
@@ -1159,6 +1283,524 @@ export function TouchControls({
       >
         {actionLabel ? t.touchAct : t.touchAction}
       </button>
+    </div>
+  );
+}
+
+export function FastTravelModal({
+  save,
+  onTravel,
+  onClose,
+}: {
+  save: SaveState;
+  onTravel: (regionId: RegionId) => void;
+  onClose: () => void;
+}) {
+  const lang = save.language;
+  const v3 = V3_UI[lang];
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#1e140e]/78 p-3 sm:p-5">
+      <div className="pixel-panel w-full max-w-[600px] max-h-[88vh] flex flex-col p-4 sm:p-5">
+        <div className="flex items-start justify-between gap-3 pb-3 border-b-2 border-[#d9c69e]">
+          <div>
+            <h2
+              className="text-2xl font-bold text-[#2e2017] flex items-center gap-2"
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
+              <Compass size={22} className="text-[#358a5e]" />
+              <span>{v3.fastTravelTitle}</span>
+            </h2>
+            <p className="text-xs text-[#654f3d] mt-0.5">{v3.fastTravelSub}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={v3.closeBtn}
+            className="pixel-btn bg-[#e6d7b4] text-[#2e2017] p-2 cursor-pointer"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="overflow-y-auto pr-1 mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {WORLD_MAP.waystones.map((ws) => {
+            const unlocked = save.unlockedWaystones.includes(ws.regionId);
+            const isHere = save.mapScope === 'overworld' && save.zone === ws.regionId;
+            const hasMerchant = save.merchant?.active && save.merchant.regionId === ws.regionId;
+            const regionName = REGION_NAMES[lang][ws.regionId] ?? ws.regionId;
+
+            return (
+              <div
+                key={ws.id}
+                className={`border-2 p-3 flex flex-col justify-between gap-2 ${
+                  isHere
+                    ? 'border-[#358a5e] bg-[#eef8f2]'
+                    : unlocked
+                    ? 'border-[#876347] bg-[#fff9ec]'
+                    : 'border-[#c9b796] bg-[#efe5ce]/70 opacity-75'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-1">
+                    <span
+                      className="text-base font-bold text-[#2e2017]"
+                      style={{ fontFamily: 'var(--font-display)' }}
+                    >
+                      {regionName}
+                    </span>
+                    {hasMerchant && (
+                      <span
+                        className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 bg-[#f5c049] text-[#2e2017] border border-[#2e1f16]"
+                        title={v3.merchantTitle}
+                      >
+                        <Store size={10} />
+                        Marco
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-[#654f3d] mt-0.5 font-mono">
+                    {isHere ? v3.waystoneCurrent : unlocked ? `${ws.spawnX},${ws.spawnY}` : v3.waystoneLocked}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={!unlocked || isHere}
+                  onClick={() => onTravel(ws.regionId)}
+                  className={`pixel-btn px-3 py-1.5 text-xs font-bold cursor-pointer ${
+                    isHere
+                      ? 'bg-[#b9d9c8] text-[#1c4d32]'
+                      : unlocked
+                      ? 'bg-[#358a5e] text-[#fffdf5]'
+                      : 'bg-[#cbbba0] text-[#594738]'
+                  }`}
+                >
+                  {isHere ? v3.waystoneCurrent : unlocked ? v3.waystoneGo : v3.waystoneLocked}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function MerchantModal({
+  save,
+  onBuy,
+  onClose,
+}: {
+  save: SaveState;
+  onBuy: (item: MerchantStockItem) => void;
+  onClose: () => void;
+}) {
+  const lang = save.language;
+  const v3 = V3_UI[lang];
+  const v2 = V2_UI[lang];
+  const mRegion = REGION_NAMES[lang][save.merchant.regionId] ?? save.merchant.regionId;
+
+  const getItemLabel = (item: MerchantStockItem): string => {
+    if (item.kind === 'herb' && item.itemId) {
+      return `${INGREDIENT_TEXT[lang][item.itemId as IngredientId]?.name ?? item.itemId} ×${item.amount}`;
+    }
+    if (item.kind === 'material' && item.itemId) {
+      return `${MATERIAL_TEXT[lang][item.itemId as MaterialId] ?? item.itemId} ×${item.amount}`;
+    }
+    if (item.kind === 'seed' && item.itemId) {
+      return `${INGREDIENT_TEXT[lang][item.itemId as IngredientId]?.name ?? item.itemId} ${v3.seedSuffix} ×${item.amount}`;
+    }
+    if (item.kind === 'bread') {
+      return `${v2.breadLabel} ×${item.amount}`;
+    }
+    return `${item.amount}g`;
+  };
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#1e140e]/78 p-3 sm:p-5">
+      <div className="pixel-panel w-full max-w-[620px] max-h-[88vh] flex flex-col p-4 sm:p-5">
+        <div className="flex items-start justify-between gap-3 pb-3 border-b-2 border-[#d9c69e]">
+          <div>
+            <h2
+              className="text-2xl font-bold text-[#2e2017] flex items-center gap-2"
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
+              <Store size={22} className="text-[#b06e1e]" />
+              <span>{v3.merchantTitle}</span>
+            </h2>
+            <p className="text-xs text-[#654f3d] mt-0.5">{v3.merchantSub(mRegion)}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span
+              className="inline-flex items-center gap-1.5 font-mono font-bold text-sm tabular-nums px-2.5 py-1 bg-[#2e1f16] text-[#ffd866]"
+              title={CITY_SHOP_UI[lang].currencyName}
+            >
+              <CoinIcon size={15} />
+              <span>{save.coins}</span>
+            </span>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={v3.merchantClose}
+              className="pixel-btn bg-[#e6d7b4] text-[#2e2017] p-2 cursor-pointer"
+            >
+              <X size={18} />
+            </button>
+          </div>
+        </div>
+
+        <div className="overflow-y-auto pr-1 mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {save.merchant.stock.map((item) => {
+            const soldOut = item.stock <= 0;
+            const canAfford = save.coins >= item.price;
+            const label = getItemLabel(item);
+
+            return (
+              <div
+                key={item.id}
+                className={`border-2 p-3 flex flex-col justify-between gap-2.5 ${
+                  soldOut
+                    ? 'border-[#c9b796] bg-[#efe5ce]/65 opacity-70'
+                    : item.rare
+                    ? 'border-[#b87b12] bg-[#fff6dc]'
+                    : 'border-[#876347] bg-[#fff9ec]'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {(item.kind === 'herb' || item.kind === 'seed') && item.itemId ? (
+                      <IngredientIcon id={item.itemId as IngredientId} size={26} />
+                    ) : item.kind === 'material' && item.itemId ? (
+                      <span
+                        className="w-6 h-6 shrink-0 border-2 border-[#2e1f16] inline-block"
+                        style={{ backgroundColor: MATERIALS[item.itemId as MaterialId]?.color ?? '#999' }}
+                      />
+                    ) : (
+                      <span className="text-xl leading-none">🍞</span>
+                    )}
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-[#2e2017] leading-tight">{label}</div>
+                      <div className="text-[11px] text-[#654f3d] font-mono">
+                        {soldOut ? v3.merchantSoldOut : v3.merchantStockLeft(item.stock)}
+                      </div>
+                    </div>
+                  </div>
+                  {item.rare && (
+                    <span className="inline-flex items-center gap-0.5 shrink-0 text-[10px] font-bold px-1.5 py-0.5 bg-[#e59a24] text-[#fffdf5]">
+                      <Sparkles size={10} />
+                      {v3.merchantRareTag}
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={soldOut || !canAfford}
+                  onClick={() => onBuy(item)}
+                  className={`pixel-btn px-3 py-1.5 text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer ${
+                    soldOut || !canAfford
+                      ? 'bg-[#cbbba0] text-[#594738]'
+                      : 'bg-[#358a5e] text-[#fffdf5]'
+                  }`}
+                >
+                  {soldOut ? (
+                    v3.merchantSoldOut
+                  ) : (
+                    <>
+                      <span>{CITY_SHOP_UI[lang].btnBuy}</span>
+                      <CoinIcon size={12} />
+                      <span className="font-mono tabular-nums">{item.price}</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function CityShopModal({
+  save,
+  shopId,
+  onBuy,
+  onSell,
+  onClose,
+}: {
+  save: SaveState;
+  shopId: CityShopId;
+  onBuy: (shopId: CityShopId, item: CityShopItem) => void;
+  onSell: (kind: 'herb' | 'material', itemId: IngredientId | MaterialId, qty: number) => void;
+  onClose: () => void;
+}) {
+  const [tab, setTab] = useState<'buy' | 'sell'>('buy');
+  const lang = save.language;
+  const shop = CITY_SHOPS[shopId];
+  const shopText = CITY_SHOP_UI[lang];
+  const meta = shopText.shops[shopId];
+  const v2 = V2_UI[lang];
+  const v3 = V3_UI[lang];
+  const stockMap = save.cityShopStocks?.[shopId] ?? {};
+
+  useEffect(() => {
+    setTab('buy');
+  }, [shopId]);
+
+  const getItemLabel = (item: CityShopItem): string => {
+    if (item.kind === 'herb' && item.itemId) {
+      return `${INGREDIENT_TEXT[lang][item.itemId as IngredientId]?.name ?? item.itemId} ×${item.amount}`;
+    }
+    if (item.kind === 'material' && item.itemId) {
+      return `${MATERIAL_TEXT[lang][item.itemId as MaterialId] ?? item.itemId} ×${item.amount}`;
+    }
+    if (item.kind === 'seed' && item.itemId) {
+      return `${INGREDIENT_TEXT[lang][item.itemId as IngredientId]?.name ?? item.itemId} ${v3.seedSuffix} ×${item.amount}`;
+    }
+    return `${v2.breadLabel} ×${item.amount}`;
+  };
+
+  const sellEntries: Array<{
+    key: string;
+    kind: 'herb' | 'material';
+    itemId: IngredientId | MaterialId;
+    name: string;
+    owned: number;
+    unitPrice: number;
+  }> = [];
+
+  for (const hid of shop.acceptsHerbs) {
+    const owned = save.herbs[hid] ?? 0;
+    if (owned > 0) {
+      sellEntries.push({
+        key: `herb_${hid}`,
+        kind: 'herb',
+        itemId: hid,
+        name: INGREDIENT_TEXT[lang][hid].name,
+        owned,
+        unitPrice: HERB_SELL_PRICES[hid],
+      });
+    }
+  }
+  for (const mid of shop.acceptsMaterials) {
+    const owned = save.materials[mid] ?? 0;
+    if (owned > 0) {
+      sellEntries.push({
+        key: `mat_${mid}`,
+        kind: 'material',
+        itemId: mid,
+        name: MATERIAL_TEXT[lang][mid],
+        owned,
+        unitPrice: MATERIAL_SELL_PRICES[mid],
+      });
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#1e140e]/78 p-3 sm:p-5">
+      <div className="pixel-panel w-full max-w-[640px] max-h-[88vh] flex flex-col p-4 sm:p-5">
+        <div className="flex items-start justify-between gap-3 pb-3 border-b-2 border-[#d9c69e]">
+          <div className="min-w-0">
+            <h2
+              className="text-2xl font-bold text-[#2e2017] flex items-center gap-2"
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
+              <Store size={22} style={{ color: shop.accentColor }} />
+              <span className="truncate">{meta.name}</span>
+            </h2>
+            <p className="text-xs text-[#654f3d] mt-0.5">
+              {meta.keeper} · {meta.subtitle}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <span
+              className="inline-flex items-center gap-1.5 font-mono font-bold text-sm tabular-nums px-2.5 py-1 bg-[#2e1f16] text-[#ffd866]"
+              title={shopText.currencyName}
+            >
+              <CoinIcon size={15} />
+              <span>{save.coins}</span>
+            </span>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={v3.closeBtn}
+              className="pixel-btn bg-[#e6d7b4] text-[#2e2017] p-2 cursor-pointer"
+            >
+              <X size={18} />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 my-3">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setTab('buy');
+                sound.click();
+              }}
+              className={`pixel-btn px-4 py-1.5 text-xs font-bold cursor-pointer ${
+                tab === 'buy' ? 'bg-[#358a5e] text-[#fffdf5]' : 'bg-[#e6d7b4] text-[#2e2017]'
+              }`}
+            >
+              {shopText.tabBuy}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTab('sell');
+                sound.click();
+              }}
+              className={`pixel-btn px-4 py-1.5 text-xs font-bold cursor-pointer ${
+                tab === 'sell' ? 'bg-[#b87b12] text-[#fffdf5]' : 'bg-[#e6d7b4] text-[#2e2017]'
+              }`}
+            >
+              {shopText.tabSell} {sellEntries.length > 0 ? `(${sellEntries.length})` : ''}
+            </button>
+          </div>
+          {tab === 'buy' && (
+            <span className="text-[11px] text-[#654f3d] hidden sm:inline">
+              {shopText.dailyResetHint}
+            </span>
+          )}
+        </div>
+
+        <div className="overflow-y-auto pr-1 flex-1">
+          {tab === 'buy' ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {shop.buyItems.map((item) => {
+                const remaining = stockMap[item.id] ?? item.dailyStock;
+                const soldOut = remaining <= 0;
+                const canAfford = save.coins >= item.price;
+
+                return (
+                  <div
+                    key={item.id}
+                    className={`border-2 p-3 flex flex-col justify-between gap-2.5 ${
+                      soldOut
+                        ? 'border-[#c9b796] bg-[#efe5ce]/65 opacity-70'
+                        : 'border-[#876347] bg-[#fff9ec]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {(item.kind === 'herb' || item.kind === 'seed') && item.itemId ? (
+                        <IngredientIcon id={item.itemId as IngredientId} size={26} />
+                      ) : item.kind === 'material' && item.itemId ? (
+                        <span
+                          className="w-6 h-6 shrink-0 border-2 border-[#2e1f16] inline-block"
+                          style={{
+                            backgroundColor: MATERIALS[item.itemId as MaterialId]?.color ?? '#999',
+                          }}
+                        />
+                      ) : (
+                        <span className="text-xl leading-none" aria-hidden="true">🍞</span>
+                      )}
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-[#2e2017] leading-tight">
+                          {getItemLabel(item)}
+                        </div>
+                        <div className="text-[11px] text-[#654f3d] font-mono tabular-nums">
+                          {soldOut ? shopText.soldOut : shopText.stockLabel(remaining)}
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={soldOut || !canAfford}
+                      onClick={() => onBuy(shopId, item)}
+                      className={`pixel-btn px-3 py-1.5 text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer ${
+                        soldOut || !canAfford
+                          ? 'bg-[#cbbba0] text-[#594738]'
+                          : 'bg-[#358a5e] text-[#fffdf5]'
+                      }`}
+                    >
+                      {soldOut ? (
+                        shopText.soldOut
+                      ) : (
+                        <>
+                          <span>{shopText.btnBuy}</span>
+                          <CoinIcon size={12} />
+                          <span className="font-mono tabular-nums">{item.price}</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          ) : sellEntries.length === 0 ? (
+            <div className="border-2 border-dashed border-[#c9b796] bg-[#fff9ec]/70 p-6 text-center text-sm text-[#654f3d]">
+              {shopText.emptySell}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {sellEntries.map((entry) => (
+                <div
+                  key={entry.key}
+                  className="border-2 border-[#876347] bg-[#fff9ec] p-3 flex flex-col justify-between gap-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {entry.kind === 'herb' ? (
+                        <IngredientIcon id={entry.itemId as IngredientId} size={26} />
+                      ) : (
+                        <span
+                          className="w-6 h-6 shrink-0 border-2 border-[#2e1f16] inline-block"
+                          style={{
+                            backgroundColor: MATERIALS[entry.itemId as MaterialId]?.color ?? '#999',
+                          }}
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-[#2e2017] truncate">
+                          {entry.name}
+                        </div>
+                        <div className="flex items-center gap-2 text-[11px] text-[#654f3d] font-mono tabular-nums">
+                          <span>{shopText.ownedLabel(entry.owned)}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-0.5 text-[#8a5d10] font-bold">
+                            <CoinIcon size={11} />
+                            {entry.unitPrice}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onSell(entry.kind, entry.itemId, 1)}
+                      className="pixel-btn bg-[#e59a24] text-[#fffdf5] px-2 py-1.5 text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <span>{shopText.btnSellOne}</span>
+                      <CoinIcon size={11} />
+                      <span className="font-mono tabular-nums">{entry.unitPrice}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onSell(entry.kind, entry.itemId, entry.owned)}
+                      disabled={entry.owned <= 1}
+                      className={`pixel-btn px-2 py-1.5 text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer ${
+                        entry.owned <= 1
+                          ? 'bg-[#cbbba0] text-[#594738]'
+                          : 'bg-[#358a5e] text-[#fffdf5]'
+                      }`}
+                    >
+                      <span>{shopText.btnSellAll}</span>
+                      <CoinIcon size={11} />
+                      <span className="font-mono tabular-nums">{entry.unitPrice * entry.owned}</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
