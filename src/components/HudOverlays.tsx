@@ -13,6 +13,7 @@ import {
   Hammer,
   Hand,
   Heart,
+  Map as MapIcon,
   Moon,
   Pause,
   Pickaxe,
@@ -67,6 +68,7 @@ import {
   V3_UI,
   V4_UI,
 } from '../game/i18n';
+import { getBuildingInterior } from '../game/buildingInteriors';
 import type { OverworldEngine3D } from '../game/overworld3d';
 import type {
   CityShopId,
@@ -132,6 +134,7 @@ export function TopHud({
   onToggleTouchControls,
   onToggleBuild,
   onOpenSatchel,
+  onOpenWorldMap,
   onCycleLanguage,
   onResetCrates,
   onToggleMute,
@@ -146,6 +149,7 @@ export function TopHud({
   onToggleTouchControls: () => void;
   onToggleBuild: () => void;
   onOpenSatchel: () => void;
+  onOpenWorldMap: () => void;
   onCycleLanguage: () => void;
   onResetCrates: () => void;
   onToggleMute: () => void;
@@ -154,7 +158,11 @@ export function TopHud({
   const t = UI_TEXT[save.language];
   const v2 = V2_UI[save.language];
   const v4 = V4_UI[save.language];
-  const regionName = REGION_NAMES[save.language][save.zone] ?? save.zone;
+  const buildingDef =
+    save.mapScope === 'building_int' ? getBuildingInterior(save.activeBuildingId) : null;
+  const regionName = buildingDef
+    ? buildingDef.title[save.language]
+    : REGION_NAMES[save.language][save.zone] ?? save.zone;
   const totalStars = Object.values(save.stars).reduce<number>((sum, s) => sum + (s ?? 0), 0);
   const phase = getTimePhase(save.worldTime.hour);
   const clockStr = formatClock(save.worldTime.hour, save.worldTime.minute);
@@ -247,6 +255,17 @@ export function TopHud({
 
         <button
           type="button"
+          onClick={onOpenWorldMap}
+          className="pixel-btn bg-[#e6d7b4] text-[#2e2017] px-2.5 py-2 text-xs font-bold flex items-center gap-1 whitespace-nowrap cursor-pointer"
+          title={v4.worldMapBtnTitle}
+          aria-label={v4.worldMapBtnTitle}
+        >
+          <MapIcon size={15} />
+          <span className="hidden md:inline font-mono">M</span>
+        </button>
+
+        <button
+          type="button"
           onClick={onOpenSatchel}
           className="pixel-btn bg-[#f5ecd7] text-[#2e2017] px-2.5 py-2 sm:px-3 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
           aria-label={t.openJournalAria}
@@ -308,12 +327,14 @@ export function MiniMapWidget({
   zone,
   cameraYawIndex = 0,
   onRotateCamera,
+  onOpenWorldMap,
 }: {
   engineRef: React.RefObject<OverworldEngine3D | null>;
   language: Language;
   zone: SaveState['zone'];
   cameraYawIndex?: 0 | 1 | 2 | 3;
   onRotateCamera?: (deltaStep: number) => void;
+  onOpenWorldMap?: () => void;
 }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const v4 = V4_UI[language];
@@ -330,9 +351,15 @@ export function MiniMapWidget({
 
   return (
     <div className="pointer-events-auto fixed top-16 right-2 sm:right-3 z-10 hidden sm:flex flex-col items-end gap-1">
-      <div className="pixel-panel-dark p-1">
+      <button
+        type="button"
+        onClick={onOpenWorldMap}
+        title={v4.worldMapBtnTitle}
+        aria-label={v4.worldMapBtnTitle}
+        className="pixel-panel-dark p-1 cursor-pointer hover:brightness-110 transition"
+      >
         <canvas ref={ref} width={144} height={90} className="block pixelated" />
-      </div>
+      </button>
       <div className="flex items-center gap-1">
         {onRotateCamera && (
           <>

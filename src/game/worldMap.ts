@@ -15,40 +15,28 @@ import type {
   WaystoneDef,
   WorldMapDef,
 } from './types';
+import {
+  CONTINENT_FERRY_DOCKS,
+  CONTINENT_H,
+  CONTINENT_REGIONS,
+  CONTINENT_SPAWNS,
+  CONTINENT_W,
+  getContinentGrid,
+  getContinentRegionAt,
+  getContinentTileHeight,
+  shiftCoord,
+} from './worldChunks';
 
-export const WORLD_W = 160;
-export const WORLD_H = 100;
+export const WORLD_W = CONTINENT_W;
+export const WORLD_H = CONTINENT_H;
 
 export const INT_W = 12;
 export const INT_H = 9;
 
-// 160×100 Grand HD-2D Realm layout connecting Village, Forest, Crownport Royal City, and 3 new biomes:
-// [Sunbeam Shrine:    x 28..60,  y  0..21]  [Royal City:       x 78..119, y  0..54]  [Crystal Mine:   x 120..159, y  0..42]
-// [Herb Meadow:       x  0..27,  y 22..48]  [Village Square:   x 28..60,  y 22..48]  [Old Mill Creek: x  61..77,  y 22..48]
-// [Player Homestead:  x  0..34,  y 49..79]  [Whispering Pines: x 35..77,  y 49..79]  [Deep Forest:    x  78..119, y 55..79]  [Sakura Springs: x 120..159, y 43..79]
-// [Sunlit Harbor & Lighthouse: x 0..159, y 80..99]
-export const REGIONS: RegionBounds[] = [
-  { id: 'sunbeam_shrine', x: 28, y: 0, w: 33, h: 22, name: 'Sunbeam Shrine', subtitle: 'Lantern Terrace & Secret Glade' },
-  { id: 'herb_meadow', x: 0, y: 22, w: 28, h: 27, name: 'Herb Meadow', subtitle: 'Tessa’s Sunlit Garden' },
-  { id: 'village_square', x: 28, y: 22, w: 33, h: 27, name: 'Village Square', subtitle: 'Heart of Briarbrook' },
-  { id: 'old_mill_creek', x: 61, y: 22, w: 17, h: 27, name: 'Old Mill Creek', subtitle: 'Bram’s Sparkling Brook' },
-  { id: 'player_homestead', x: 0, y: 49, w: 35, h: 31, name: 'Player Homestead', subtitle: 'Your Cozy Apothecary Plot' },
-  { id: 'whispering_pinewood', x: 35, y: 49, w: 43, h: 31, name: 'Whispering Pinewood', subtitle: 'Echo Well & Ancient Pines' },
-  { id: 'royal_city', x: 78, y: 0, w: 42, h: 55, name: 'Crownport City', subtitle: 'Royal Keep & Grand Market' },
-  { id: 'deep_forest', x: 78, y: 55, w: 42, h: 25, name: 'Deep Forest', subtitle: 'Elder Pines & Ranger Camp' },
-  { id: 'crystal_mine', x: 120, y: 0, w: 40, h: 43, name: 'Crystal Mine', subtitle: 'Highland Peaks & Ore Terrace' },
-  { id: 'sakura_springs', x: 120, y: 43, w: 40, h: 37, name: 'Sakura Springs', subtitle: 'Cherry Blossoms & Hot Springs' },
-  { id: 'sunlit_harbor', x: 0, y: 80, w: 160, h: 20, name: 'Sunlit Harbor', subtitle: 'South Pier & Lighthouse Beacon' },
-];
+// 240×240 Multi-Sector Archipelago Continent divided into 6 Macro-Sectors (A–F) and 12×12 chunks of 20×20 tiles
+export const REGIONS: RegionBounds[] = CONTINENT_REGIONS;
 
-export function getRegionAt(tx: number, ty: number): RegionId {
-  for (const r of REGIONS) {
-    if (tx >= r.x && tx < r.x + r.w && ty >= r.y && ty < r.y + r.h) {
-      return r.id;
-    }
-  }
-  return 'village_square';
-}
+export const getRegionAt = getContinentRegionAt;
 
 export function getRegionBounds(id: RegionId): RegionBounds {
   if (id === 'homestead_int') {
@@ -62,11 +50,7 @@ export function getRegionBounds(id: RegionId): RegionBounds {
       subtitle: 'Cozy Home Interior',
     };
   }
-  return REGIONS.find((r) => r.id === id) ?? REGIONS[2];
-}
-
-function makeGrid(w: number, h: number, fill: TileChar = '.'): TileChar[][] {
-  return Array.from({ length: h }, () => Array.from({ length: w }, () => fill));
+  return REGIONS.find((r) => r.id === id) ?? REGIONS[14];
 }
 
 function fillRect(grid: TileChar[][], x: number, y: number, w: number, h: number, ch: TileChar) {
@@ -86,298 +70,258 @@ function strokeRect(grid: TileChar[][], x: number, y: number, w: number, h: numb
   fillRect(grid, x + w - 1, y, 1, h, ch);
 }
 
+function fillShiftRect(
+  grid: TileChar[][],
+  regionId: RegionId,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  ch: TileChar
+) {
+  const o = shiftCoord(regionId, x, y);
+  fillRect(grid, o.x, o.y, w, h, ch);
+}
+
+function strokeShiftRect(
+  grid: TileChar[][],
+  regionId: RegionId,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  ch: TileChar
+) {
+  const o = shiftCoord(regionId, x, y);
+  strokeRect(grid, o.x, o.y, w, h, ch);
+}
+
+function setShiftTile(grid: TileChar[][], regionId: RegionId, x: number, y: number, ch: TileChar) {
+  const o = shiftCoord(regionId, x, y);
+  if (grid[o.y]?.[o.x] !== undefined) grid[o.y][o.x] = ch;
+}
+
+function carveRoad(
+  grid: TileChar[][],
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  ch: TileChar = 'p',
+  halfWidth = 1
+) {
+  const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) + 1;
+  for (let s = 0; s <= steps; s++) {
+    const t = s / steps;
+    const px = Math.round(x0 + (x1 - x0) * t);
+    const py = Math.round(y0 + (y1 - y0) * t);
+    for (let dy = -halfWidth; dy <= halfWidth; dy++) {
+      for (let dx = -halfWidth; dx <= halfWidth; dx++) {
+        if (dx * dx + dy * dy > halfWidth * halfWidth + 0.5) continue;
+        const nx = px + dx;
+        const ny = py + dy;
+        if (nx < 1 || ny < 1 || nx >= WORLD_W - 1 || ny >= WORLD_H - 1) continue;
+        const cur = grid[ny][nx];
+        if (cur === 'o' || cur === 'w' || cur === 'h') grid[ny][nx] = 'b';
+        else if (cur !== 'b' && cur !== 'd' && cur !== 'u' && cur !== 'c') grid[ny][nx] = ch;
+      }
+    }
+  }
+}
+
+function clearBrushDisk(grid: TileChar[][], cx: number, cy: number, radius: number, ground: TileChar) {
+  for (let y = cy - radius; y <= cy + radius; y++) {
+    if (y < 1 || y >= WORLD_H - 1) continue;
+    for (let x = cx - radius; x <= cx + radius; x++) {
+      if (x < 1 || x >= WORLD_W - 1) continue;
+      if ((x - cx) ** 2 + (y - cy) ** 2 <= radius * radius) {
+        const cur = grid[y][x];
+        if (cur === 'T' || cur === 'P' || cur === 'A' || cur === 'K' || cur === 'o' || cur === 'w') {
+          grid[y][x] = ground;
+        }
+      }
+    }
+  }
+}
+
 function buildOverworld(): WorldMapDef {
-  const g = makeGrid(WORLD_W, WORLD_H, '.');
+  const g: TileChar[][] = getContinentGrid().map((row) => row.split('') as TileChar[]);
 
-  // Subtle wildflowers across open meadows
-  for (let y = 1; y < WORLD_H - 1; y++) {
-    for (let x = 1; x < WORLD_W - 1; x++) {
-      if (((x * 17 + y * 31) % 8) === 0) g[y][x] = ',';
-    }
+  // =========================================================================
+  // 1. SUNBEAM SHRINE (Sector B: +84, +32)
+  // =========================================================================
+  fillShiftRect(g, 'sunbeam_shrine', 34, 4, 21, 13, '.');
+  fillShiftRect(g, 'sunbeam_shrine', 36, 5, 17, 10, 'c');
+  strokeShiftRect(g, 'sunbeam_shrine', 33, 3, 23, 15, 'S');
+  fillShiftRect(g, 'sunbeam_shrine', 44, 17, 2, 5, 'p');
+  fillShiftRect(g, 'sunbeam_shrine', 43, 3, 4, 3, '=');
+  fillShiftRect(g, 'sunbeam_shrine', 43, 11, 4, 1, '=');
+  fillShiftRect(g, 'sunbeam_shrine', 35, 6, 2, 2, 'w');
+  fillShiftRect(g, 'sunbeam_shrine', 52, 6, 2, 2, 'w');
+  fillShiftRect(g, 'sunbeam_shrine', 55, 9, 1, 2, 'p');
+  fillShiftRect(g, 'sunbeam_shrine', 56, 5, 4, 10, '.');
+  fillShiftRect(g, 'sunbeam_shrine', 56, 9, 3, 2, 'p');
+
+  // =========================================================================
+  // 2. HERB MEADOW (Sector A West: +88, +156)
+  // =========================================================================
+  fillShiftRect(g, 'herb_meadow', 2, 25, 25, 21, '.');
+  strokeShiftRect(g, 'herb_meadow', 9, 27, 11, 6, 'F');
+  fillShiftRect(g, 'herb_meadow', 10, 28, 9, 4, 'f');
+  setShiftTile(g, 'herb_meadow', 15, 32, 'p');
+  strokeShiftRect(g, 'herb_meadow', 3, 27, 4, 5, 'H');
+  fillShiftRect(g, 'herb_meadow', 4, 28, 2, 3, ',');
+  setShiftTile(g, 'herb_meadow', 4, 31, '.');
+  setShiftTile(g, 'herb_meadow', 5, 31, '.');
+  fillShiftRect(g, 'herb_meadow', 10, 38, 5, 4, 'f');
+  fillShiftRect(g, 'herb_meadow', 16, 37, 8, 7, '.');
+  fillShiftRect(g, 'herb_meadow', 3, 34, 24, 2, 'p');
+
+  // =========================================================================
+  // 3. VILLAGE SQUARE (Sector A Center: +94, +172)
+  // =========================================================================
+  fillShiftRect(g, 'village_square', 33, 25, 25, 19, '.');
+  fillShiftRect(g, 'village_square', 38, 29, 14, 12, 'c');
+  fillShiftRect(g, 'village_square', 39, 28, 12, 14, 'c');
+  fillShiftRect(g, 'village_square', 35, 29, 3, 2, 'p');
+  fillShiftRect(g, 'village_square', 52, 29, 3, 2, 'p');
+  fillShiftRect(g, 'village_square', 53, 36, 2, 2, 'p');
+  fillShiftRect(g, 'village_square', 30, 34, 29, 2, 'p');
+
+  // =========================================================================
+  // 4. OLD MILL CREEK (Sector A East: +96, +164)
+  // =========================================================================
+  fillShiftRect(g, 'old_mill_creek', 61, 25, 17, 19, '.');
+  fillShiftRect(g, 'old_mill_creek', 67, 22, 2, 27, 'w');
+  fillShiftRect(g, 'old_mill_creek', 67, 34, 2, 2, 'b');
+  fillShiftRect(g, 'old_mill_creek', 65, 33, 2, 7, 'd');
+  fillShiftRect(g, 'old_mill_creek', 69, 33, 2, 4, 'd');
+  // Sluice gate channel (row 39 is dry bed 'k' crossed when mill_sluice_open is true)
+  fillShiftRect(g, 'old_mill_creek', 69, 38, 4, 1, 'w');
+  fillShiftRect(g, 'old_mill_creek', 69, 39, 4, 1, 'k');
+  fillShiftRect(g, 'old_mill_creek', 73, 37, 4, 5, ',');
+  strokeShiftRect(g, 'old_mill_creek', 70, 27, 4, 4, 'F');
+  setShiftTile(g, 'old_mill_creek', 71, 28, '.');
+  setShiftTile(g, 'old_mill_creek', 72, 28, '.');
+  setShiftTile(g, 'old_mill_creek', 71, 30, 'p');
+  fillShiftRect(g, 'old_mill_creek', 61, 34, 6, 2, 'p');
+  fillShiftRect(g, 'old_mill_creek', 69, 34, 8, 2, 'p');
+
+  // =========================================================================
+  // 5. PLAYER HOMESTEAD (Sector A SW: +88, +150)
+  // =========================================================================
+  fillShiftRect(g, 'player_homestead', 6, 54, 26, 18, '.');
+  fillShiftRect(g, 'player_homestead', 4, 52, 2, 22, 'w');
+  fillShiftRect(g, 'player_homestead', 6, 61, 1, 2, 'd');
+  fillShiftRect(g, 'player_homestead', 22, 60, 8, 4, 'f');
+  fillShiftRect(g, 'player_homestead', 11, 59, 5, 2, 'c');
+  fillShiftRect(g, 'player_homestead', 15, 55, 16, 2, 'p');
+  fillShiftRect(g, 'player_homestead', 15, 55, 2, 7, 'p');
+  fillShiftRect(g, 'player_homestead', 10, 60, 12, 2, 'p');
+
+  // Connect Briarbrook Heartland towns smoothly with roads
+  const vSqW = shiftCoord('village_square', 33, 35);
+  const vSqE = shiftCoord('village_square', 57, 35);
+  const vSqS = shiftCoord('village_square', 44, 42);
+  const hMdE = shiftCoord('herb_meadow', 26, 35);
+  const hMdS = shiftCoord('herb_meadow', 15, 44);
+  const hsN = shiftCoord('player_homestead', 15, 55);
+  const hsE = shiftCoord('player_homestead', 31, 56);
+  const omW = shiftCoord('old_mill_creek', 61, 35);
+  carveRoad(g, hMdE.x, hMdE.y, vSqW.x, vSqW.y, 'p', 1);
+  carveRoad(g, hMdS.x, hMdS.y, hsN.x, hsN.y, 'p', 1);
+  carveRoad(g, hsE.x, hsE.y, vSqW.x, vSqW.y, 'p', 1);
+  carveRoad(g, vSqE.x, vSqE.y, omW.x, omW.y, 'p', 1);
+  carveRoad(g, vSqS.x, vSqS.y, 134, 224, 'p', 1);
+
+  // =========================================================================
+  // 6. WHISPERING PINEWOOD & DEEP FOREST (Sector D Amberwood: -6,+98 & -54,+140)
+  // =========================================================================
+  fillShiftRect(g, 'whispering_pinewood', 47, 56, 17, 13, 'r');
+  fillShiftRect(g, 'whispering_pinewood', 52, 60, 7, 4, 'c');
+  fillShiftRect(g, 'whispering_pinewood', 60, 62, 6, 4, 'r');
+  fillShiftRect(g, 'deep_forest', 88, 58, 17, 13, 'r');
+  fillShiftRect(g, 'deep_forest', 92, 63, 7, 5, 'p');
+  fillShiftRect(g, 'deep_forest', 105, 63, 5, 4, 'w');
+  fillShiftRect(g, 'deep_forest', 99, 57, 4, 3, ',');
+
+  // =========================================================================
+  // 7. CROWNPORT ROYAL CITY (Sector F Archipelago: +126, +4)
+  // =========================================================================
+  fillShiftRect(g, 'royal_city', 82, 10, 31, 41, 'u');
+  fillShiftRect(g, 'royal_city', 82, 4, 31, 8, '.');
+  fillShiftRect(g, 'royal_city', 85, 6, 4, 4, 'w');
+  fillShiftRect(g, 'royal_city', 104, 6, 4, 4, 'w');
+  fillShiftRect(g, 'royal_city', 94, 11, 6, 6, 'c');
+  fillShiftRect(g, 'royal_city', 80, 33, 33, 4, 'u');
+  fillShiftRect(g, 'royal_city', 93, 25, 8, 22, 'u');
+  fillShiftRect(g, 'royal_city', 96, 11, 2, 44, 'u');
+  fillShiftRect(g, 'royal_city', 88, 27, 3, 2, ',');
+  fillShiftRect(g, 'royal_city', 103, 27, 3, 2, ',');
+  fillShiftRect(g, 'royal_city', 88, 41, 3, 2, ',');
+  fillShiftRect(g, 'royal_city', 103, 41, 3, 2, ',');
+  fillShiftRect(g, 'royal_city', 83, 12, 8, 1, 'H');
+  fillShiftRect(g, 'royal_city', 103, 12, 8, 1, 'H');
+  // City stone perimeter walls with open west gate & south ferry harbor pier
+  fillShiftRect(g, 'royal_city', 78, 4, 1, 30, 'S');
+  fillShiftRect(g, 'royal_city', 78, 36, 1, 19, 'S');
+  fillShiftRect(g, 'royal_city', 78, 33, 1, 4, 'u');
+  fillShiftRect(g, 'royal_city', 78, 54, 9, 1, 'S');
+  fillShiftRect(g, 'royal_city', 99, 54, 14, 1, 'S');
+  fillShiftRect(g, 'royal_city', 87, 45, 6, 10, 'd'); // Crownport Harbor Ferry Pier (x=213..218)
+
+  // =========================================================================
+  // 8. CRYSTAL MINE (Sector C East: +32, +124)
+  // =========================================================================
+  fillShiftRect(g, 'crystal_mine', 124, 11, 28, 22, 'q');
+  fillShiftRect(g, 'crystal_mine', 124, 18, 22, 3, 'c');
+  fillShiftRect(g, 'crystal_mine', 139, 13, 3, 19, 'c');
+  fillShiftRect(g, 'crystal_mine', 137, 11, 7, 4, 'q');
+
+  // =========================================================================
+  // 9. SAKURA SPRINGS (Sector B East: +66, +38)
+  // =========================================================================
+  fillShiftRect(g, 'sakura_springs', 122, 48, 33, 26, '.');
+  fillShiftRect(g, 'sakura_springs', 120, 56, 26, 3, 't');
+  fillShiftRect(g, 'sakura_springs', 139, 49, 3, 22, 't');
+  fillShiftRect(g, 'sakura_springs', 143, 56, 8, 6, 'h');
+  fillShiftRect(g, 'sakura_springs', 142, 57, 1, 4, 't');
+  fillShiftRect(g, 'sakura_springs', 143, 55, 8, 1, 't');
+  fillShiftRect(g, 'sakura_springs', 143, 62, 8, 1, 't');
+  fillShiftRect(g, 'sakura_springs', 151, 57, 1, 4, 't');
+  fillShiftRect(g, 'sakura_springs', 124, 55, 8, 5, 't');
+  for (const [ax, ay] of [
+    [122, 50], [126, 49], [131, 51], [146, 50], [151, 52],
+    [124, 64], [130, 66], [147, 65], [152, 64],
+  ]) {
+    setShiftTile(g, 'sakura_springs', ax, ay, 'A');
   }
 
-  // Soft forest borders around outer perimeter of the 160×100 realm (south edge will be ocean!)
-  strokeRect(g, 0, 0, WORLD_W, 80, 'T');
-  fillRect(g, 0, 0, 1, WORLD_H, 'T');
-  fillRect(g, WORLD_W - 1, 0, 1, WORLD_H, 'T');
-  // Upper-left mountain woods framing Sunbeam Shrine
-  fillRect(g, 0, 0, 28, 22, 'T');
-  fillRect(g, 26, 0, 2, 22, 'P');
-  // Woodland buffer between Shrine and Royal City north ridge
-  fillRect(g, 61, 0, 17, 22, 'P');
+  // =========================================================================
+  // 10. SUNLIT HARBOR & FERRY PIERS (Sector A South: +46, +140)
+  // =========================================================================
+  fillShiftRect(g, 'sunlit_harbor', 42, 81, 96, 3, 'd');
+  fillShiftRect(g, 'sunlit_harbor', 68, 84, 5, 11, 'd'); // West Fishing Pier (114..118)
+  fillShiftRect(g, 'sunlit_harbor', 94, 84, 6, 12, 'd'); // Grand Harbor Pier (140..145)
+  fillShiftRect(g, 'sunlit_harbor', 128, 86, 12, 8, 's');
+  fillShiftRect(g, 'sunlit_harbor', 131, 86, 6, 5, 'c');
+  fillShiftRect(g, 'sunlit_harbor', 130, 83, 6, 4, 'd'); // Lighthouse Causeway (176..181)
+  // Sunlit Harbor Ferry Terminal Pier (x=132..136, y=224..234)
+  fillRect(g, 132, 224, 5, 11, 'd');
+
+  // Ensure all new Biome Waystones & Ferry Docks stand on clean walkable ground
+  clearBrushDisk(g, 64, 48, 3, 'v');
+  clearBrushDisk(g, 84, 102, 3, 'n');
+  clearBrushDisk(g, 126, 139, 3, 'g');
+  clearBrushDisk(g, 118, 177, 3, 'g');
+  clearBrushDisk(g, 28, 108, 3, 'i');
+  clearBrushDisk(g, 188, 31, 3, ',');
+  carveRoad(g, 124, 139, 136, 139, 'p', 1); // Sky Rift River bridge guarantee
 
   // =========================================================================
-  // FOREST BIOMES (Whispering Pinewood + Deep Forest)
+  // BUILDINGS (Coordinates auto-shifted to 240×240 continent!)
   // =========================================================================
-  fillRect(g, 35, 49, 43, 30, 'm');
-  fillRect(g, 78, 55, 41, 24, 'm');
-
-  // Lush scattered pines framing clearings (keeping wide roads & clearings open)
-  const pineCoords: Array<[number, number]> = [
-    // Whispering Pinewood
-    [37, 51], [38, 51], [37, 52], [41, 50], [49, 50], [53, 51], [60, 51], [64, 51],
-    [38, 60], [39, 60], [41, 69], [42, 70], [48, 72], [53, 73], [59, 73], [65, 72],
-    [40, 74], [46, 75], [56, 75], [68, 74], [73, 72], [75, 70], [74, 58],
-    [48, 57], [60, 56], [65, 58], [73, 53],
-    // Deep Forest majestic groves
-    [80, 57], [81, 57], [82, 58], [86, 56], [91, 56], [103, 56], [107, 57], [112, 57],
-    [114, 59], [115, 62], [115, 66], [114, 71], [111, 74], [106, 75], [101, 74],
-    [92, 74], [85, 73], [81, 72], [80, 68], [83, 62], [88, 70], [104, 62], [109, 61],
-    [108, 70], [103, 71], [86, 68], [111, 67],
-  ];
-  for (const [px, py] of pineCoords) {
-    if (g[py]?.[px]) g[py][px] = 'P';
-  }
-
-  // =========================================================================
-  // GRAND CONNECTED ROADS (Wide 2–3 tile highways across the 120×80 realm)
-  // =========================================================================
-  // 1. East-West Royal Highway (Herb Meadow <-> Village Square <-> Old Mill Creek <-> Crownport City)
-  fillRect(g, 3, 34, 113, 2, 'p');
-  // 2. North-South Shrine Road (Sunbeam Shrine <-> Village Square <-> Homestead/Pinewood junction)
-  fillRect(g, 44, 6, 2, 50, 'p');
-  // 3. Homestead Access Road (Village South -> Homestead Cottage & Garden)
-  fillRect(g, 15, 55, 31, 2, 'p');
-  fillRect(g, 15, 55, 2, 10, 'p');
-  fillRect(g, 10, 60, 13, 2, 'p');
-  // 4. Pinewood & Deep Forest Grand Trail
-  fillRect(g, 45, 55, 2, 11, 'p');
-  fillRect(g, 45, 64, 64, 2, 'p');
-  // 5. Royal City North-South Avenue (Castle Keep -> Grand Market -> Deep Forest Camp!)
-  fillRect(g, 96, 11, 2, 56, 'u');
-  // 6. Old Mill Creek East Bank Shortcut (Mill Bridge <-> Pinewood Trail)
-  fillRect(g, 70, 35, 2, 30, 'p');
-
-  // Subtle decorative natural region borders (wide highway gaps left fully open)
-  fillRect(g, 27, 22, 1, 12, 'T');
-  fillRect(g, 27, 36, 1, 13, 'T');
-  fillRect(g, 60, 22, 1, 12, 'T');
-  fillRect(g, 60, 36, 1, 13, 'T');
-  fillRect(g, 28, 22, 16, 1, 'T');
-  fillRect(g, 46, 22, 15, 1, 'T');
-  fillRect(g, 34, 58, 1, 20, 'P');
-  // Royal City West Stone Wall with wide Highway Gate (y=33..36)
-  fillRect(g, 78, 4, 1, 30, 'S');
-  fillRect(g, 78, 36, 1, 19, 'S');
-  fillRect(g, 78, 33, 1, 4, 'u');
-  // Royal City South Stone Wall with Avenue Gate (x=95..98)
-  fillRect(g, 78, 54, 17, 1, 'S');
-  fillRect(g, 99, 54, 19, 1, 'S');
-  fillRect(g, 95, 54, 4, 1, 'u');
-
-  // =========================================================================
-  // 1. SUNBEAM SHRINE (North: x=28..60, y=0..21)
-  // =========================================================================
-  fillRect(g, 34, 4, 21, 13, '.');
-  fillRect(g, 36, 5, 17, 10, 'c');
-  strokeRect(g, 33, 3, 23, 15, 'S');
-  fillRect(g, 43, 17, 4, 5, 'p');
-  fillRect(g, 43, 3, 4, 3, '=');
-  fillRect(g, 43, 11, 4, 1, '=');
-  fillRect(g, 35, 6, 2, 2, 'w');
-  fillRect(g, 52, 6, 2, 2, 'w');
-  // Secret Glade east of shrine
-  fillRect(g, 55, 9, 1, 2, 'p');
-  fillRect(g, 56, 5, 4, 10, '.');
-  fillRect(g, 56, 9, 3, 2, 'p');
-
-  // =========================================================================
-  // 2. HERB MEADOW (West: x=0..27, y=22..48)
-  // =========================================================================
-  strokeRect(g, 9, 27, 11, 6, 'F');
-  fillRect(g, 10, 28, 9, 4, 'f');
-  g[32][15] = 'p'; // gate slot
-  // Sunflower hedge alcove hiding Brass Hourglass
-  strokeRect(g, 3, 27, 4, 5, 'H');
-  fillRect(g, 4, 28, 2, 3, ',');
-  g[31][4] = '.';
-  g[31][5] = '.';
-  // Garden beds & open Sun Mirror puzzle lawn
-  fillRect(g, 10, 38, 5, 4, 'f');
-  fillRect(g, 16, 37, 8, 7, '.');
-
-  // =========================================================================
-  // 3. VILLAGE SQUARE (Center: x=28..60, y=22..48)
-  // =========================================================================
-  fillRect(g, 38, 29, 14, 12, 'c');
-  fillRect(g, 39, 28, 12, 14, 'c');
-  fillRect(g, 35, 29, 3, 2, 'p');
-  fillRect(g, 52, 29, 3, 2, 'p');
-  fillRect(g, 53, 36, 2, 2, 'p');
-
-  // =========================================================================
-  // 4. OLD MILL CREEK (Bridge District: x=61..77, y=22..48)
-  // =========================================================================
-  fillRect(g, 67, 22, 2, 27, 'w');
-  // Grand wooden bridge on East-West Royal Highway
-  fillRect(g, 67, 34, 2, 2, 'b');
-  // Wooden docks flanking west & east riverbanks
-  fillRect(g, 65, 33, 2, 7, 'd');
-  fillRect(g, 69, 33, 2, 4, 'd');
-  // Lower crystal bank channel controlled by Sluice Gate Lever at (66,39)
-  fillRect(g, 69, 38, 4, 2, 'w');
-  fillRect(g, 73, 37, 4, 5, ',');
-  // Fenced enclosure north-east for Whisk Charm
-  strokeRect(g, 70, 27, 4, 4, 'F');
-  g[28][71] = '.';
-  g[28][72] = '.';
-  g[30][71] = 'p';
-
-  // =========================================================================
-  // 5. PLAYER HOMESTEAD (South-West: x=0..34, y=49..79)
-  // =========================================================================
-  fillRect(g, 4, 52, 2, 22, 'w');
-  fillRect(g, 6, 61, 1, 2, 'd');
-  fillRect(g, 22, 60, 8, 4, 'f');
-  fillRect(g, 11, 59, 5, 2, 'c');
-
-  // =========================================================================
-  // 6. WHISPERING PINEWOOD (South-Center: x=35..77, y=49..79)
-  // =========================================================================
-  fillRect(g, 50, 58, 11, 8, '.');
-  fillRect(g, 52, 60, 7, 4, 'c');
-  fillRect(g, 60, 62, 6, 4, '.');
-
-  // =========================================================================
-  // 7. CROWNPORT ROYAL CITY (East: x=78..119, y=0..54)
-  // =========================================================================
-  // Expansive cream-marble city district pavement
-  fillRect(g, 82, 10, 31, 41, 'u');
-  // Royal Castle Garden greens framing Keep north
-  fillRect(g, 82, 4, 31, 8, '.');
-  fillRect(g, 85, 6, 4, 4, 'w'); // West reflecting pool
-  fillRect(g, 104, 6, 4, 4, 'w'); // East reflecting pool
-  fillRect(g, 94, 11, 6, 6, 'c'); // Castle Forecourt cobble
-  // Market Plaza wide boulevards
-  fillRect(g, 80, 33, 35, 4, 'u');
-  fillRect(g, 93, 25, 8, 22, 'u');
-  // Decorative flowerbeds flanking the Royal Fountain
-  fillRect(g, 88, 27, 3, 2, ',');
-  fillRect(g, 103, 27, 3, 2, ',');
-  fillRect(g, 88, 41, 3, 2, ',');
-  fillRect(g, 103, 41, 3, 2, ',');
-  // Decorative hedges bordering city gardens
-  fillRect(g, 83, 12, 8, 1, 'H');
-  fillRect(g, 103, 12, 8, 1, 'H');
-  // Keep east road into city market open
-  fillRect(g, 77, 34, 6, 2, 'u');
-  fillRect(g, 96, 52, 2, 6, 'u');
-
-  // =========================================================================
-  // 8. DEEP FOREST EXPANSION (South-East: x=78..119, y=55..79)
-  // =========================================================================
-  // Ranger Camp & Traveling Merchant Clearing
-  fillRect(g, 90, 61, 12, 8, '.');
-  fillRect(g, 92, 63, 7, 5, 'p');
-  // Ancient Forest Pond
-  fillRect(g, 105, 63, 5, 4, 'w');
-  // Secret northern grove glade
-  fillRect(g, 99, 57, 4, 3, ',');
-
-  // Final guarantee that primary highways & gates stay unobstructed
-  fillRect(g, 44, 21, 2, 3, 'p');
-  fillRect(g, 67, 34, 2, 2, 'b');
-  fillRect(g, 27, 34, 2, 2, 'p');
-  fillRect(g, 60, 34, 2, 2, 'p');
-  fillRect(g, 77, 34, 4, 2, 'u');
-  fillRect(g, 96, 53, 2, 3, 'u');
-
-  // =========================================================================
-  // 9. HIGHLAND PEAKS & CRYSTAL MINE (NE: x=120..159, y=0..42)
-  // =========================================================================
-  fillRect(g, 120, 0, 40, 43, 'q');
-  // Rocky outer cliff rim framing the plateau
-  fillRect(g, 120, 0, 40, 3, 'K');
-  fillRect(g, 156, 0, 4, 43, 'K');
-  fillRect(g, 120, 3, 2, 13, 'K');
-  fillRect(g, 120, 23, 2, 20, 'K');
-  // Dramatic cliff rock outcrops around mine mouth
-  const mineRocks: Array<[number, number]> = [
-    [130, 8], [131, 8], [132, 7], [148, 7], [149, 8], [150, 8],
-    [125, 29], [126, 29], [150, 28], [151, 28], [145, 36], [132, 35],
-    [135, 10], [145, 10],
-  ];
-  for (const [rx, ry] of mineRocks) {
-    if (g[ry]?.[rx]) g[ry][rx] = 'K';
-  }
-  // Mine quarry road + stairs from Crownport City (east wall opening at y=18..20)
-  fillRect(g, 114, 18, 6, 3, 'u');
-  fillRect(g, 119, 18, 3, 3, '=');
-  fillRect(g, 122, 18, 22, 3, 'c');
-  fillRect(g, 139, 13, 3, 29, 'c');
-  // Clear north entrance plaza for Mine Arch
-  fillRect(g, 137, 11, 7, 4, 'q');
-
-  // =========================================================================
-  // 10. SAKURA GROVE & HOT SPRINGS (SE East: x=120..159, y=43..79)
-  // =========================================================================
-  fillRect(g, 120, 43, 40, 37, '.');
-  for (let y = 44; y < 79; y++) {
-    for (let x = 121; x < 158; x++) {
-      if (((x * 13 + y * 29) % 5) === 0) g[y][x] = ',';
-    }
-  }
-  // Stepped stone stair linking Crystal Mine down to Sakura Springs
-  fillRect(g, 139, 41, 3, 4, '=');
-  // Wide terrace paving paths
-  fillRect(g, 120, 56, 26, 3, 't');
-  fillRect(g, 139, 45, 3, 35, 't');
-  // Connect from Deep Forest east edge cleanly (y=63..65)
-  fillRect(g, 116, 63, 24, 3, 't');
-  // Outer right & corner forest framing
-  fillRect(g, 157, 43, 3, 37, 'A');
-  // Lush Sakura Cherry-Blossom groves
-  const sakuraCoords: Array<[number, number]> = [
-    [122, 46], [125, 45], [129, 47], [133, 46], [146, 46], [151, 47], [154, 49],
-    [123, 52], [131, 52], [148, 53], [153, 55], [123, 69], [127, 72], [132, 70],
-    [147, 71], [152, 68], [155, 74], [135, 74], [126, 61], [153, 62],
-    [134, 53], [145, 67], [128, 76], [151, 75],
-  ];
-  for (const [ax, ay] of sakuraCoords) {
-    if (g[ay]?.[ax]) g[ay][ax] = 'A';
-  }
-  // Steaming turquoise Hot Spring mineral pool (surrounded by stone rim)
-  fillRect(g, 143, 56, 8, 6, 'h');
-  fillRect(g, 142, 57, 1, 4, 't');
-  fillRect(g, 143, 55, 8, 1, 't');
-  fillRect(g, 143, 62, 8, 1, 't');
-  fillRect(g, 151, 57, 1, 4, 't');
-  // Ensure open shore for Torii & Waystone
-  fillRect(g, 124, 55, 6, 5, 't');
-
-  // =========================================================================
-  // 11. SUNLIT HARBOR & LIGHTHOUSE (South Coast: x=0..159, y=80..99)
-  // =========================================================================
-  // Golden sandy shoreline transition along y=79..85
-  fillRect(g, 0, 79, WORLD_W, 7, 's');
-  // Deep turquoise ocean across the southern bay
-  fillRect(g, 0, 86, WORLD_W, 14, 'o');
-  // Rocky coastal headlands framing west edge
-  fillRect(g, 0, 79, 28, 6, 'K');
-  fillRect(g, 0, 84, 24, 3, 's');
-  // Small coastal pines overlooking west bay
-  fillRect(g, 32, 79, 3, 2, 'P');
-  fillRect(g, 37, 80, 2, 1, 'P');
-  // Scenic coastal boardwalk road connecting south coast east-to-west
-  fillRect(g, 42, 81, 108, 3, 'd');
-  // Wide north-south roads opening down through the old south forest wall (y=78..82)
-  fillRect(g, 69, 65, 3, 18, 'p');
-  fillRect(g, 95, 65, 3, 18, 'p');
-  fillRect(g, 139, 75, 3, 8, 't');
-  // Three wooden harbor piers jutting out into the sunlit ocean!
-  fillRect(g, 68, 84, 5, 11, 'd'); // West Fishing Pier
-  fillRect(g, 94, 84, 6, 12, 'd'); // Grand Central Harbor Pier
-  fillRect(g, 130, 84, 8, 9, 'd'); // Lighthouse Causeway & Island Pier
-  // Lighthouse rocky islet foundation
-  fillRect(g, 128, 86, 12, 8, 's');
-  fillRect(g, 131, 86, 6, 5, 'c');
-  // Keep piers and lighthouse walkway clear of ocean
-  fillRect(g, 130, 83, 6, 4, 'd');
-
-  // =========================================================================
-  // BUILDINGS
-  // =========================================================================
-  const buildings: BuildingDef[] = [
+  const buildings: BuildingDef[] = ([
     // Village Square
     { id: 'apothecary', regionId: 'village_square', x: 35, y: 27, w: 4, h: 3, kind: 'apothecary' },
     { id: 'bakery', regionId: 'village_square', x: 49, y: 27, w: 4, h: 3, kind: 'bakery' },
@@ -404,32 +348,32 @@ function buildOverworld(): WorldMapDef {
     { id: 'stall_r2', regionId: 'royal_city', x: 104, y: 42, w: 3, h: 2, kind: 'market_stall_red' },
     // Deep Forest Ranger Cabin
     { id: 'ranger_cabin', regionId: 'deep_forest', x: 91, y: 59, w: 4, h: 3, kind: 'ranger_cabin' },
-  ];
+  ] as BuildingDef[]).map((b) => ({ ...b, ...shiftCoord(b.regionId, b.x, b.y) }));
 
   // =========================================================================
   // CRATES & PLATES
   // =========================================================================
-  const crates: CrateDef[] = [
+  const crates: CrateDef[] = ([
     { id: 'sq_oven_crate', regionId: 'village_square', x: 50, y: 37, style: 'crate' },
     { id: 'meadow_crate', regionId: 'herb_meadow', x: 13, y: 35, style: 'crate' },
     { id: 'mill_barrel', regionId: 'old_mill_creek', x: 63, y: 37, style: 'barrel' },
-  ];
+  ] as CrateDef[]).map((c) => ({ ...c, ...shiftCoord(c.regionId, c.x, c.y) }));
 
-  const plates: PlateDef[] = [
+  const plates: PlateDef[] = ([
     { id: 'sq_oven_plate', regionId: 'village_square', x: 52, y: 37, linkedFlag: 'sq_oven_solved', label: 'Bakery Vent Switch' },
     { id: 'meadow_plate', regionId: 'herb_meadow', x: 16, y: 35, linkedFlag: 'meadow_gate_open', label: 'Garden Gate Switch' },
     { id: 'mill_plate', regionId: 'old_mill_creek', x: 65, y: 37, linkedFlag: 'mill_bridge_open', label: 'Bridge Winch Plate' },
-  ];
+  ] as PlateDef[]).map((p) => ({ ...p, ...shiftCoord(p.regionId, p.x, p.y) }));
 
   // =========================================================================
   // GATES
   // =========================================================================
-  const gates: GateDef[] = [
+  const gates: GateDef[] = ([
     {
       id: 'shrine_gate',
-      regionId: 'village_square',
+      regionId: 'sunbeam_shrine',
       x: 44,
-      y: 22,
+      y: 17,
       w: 2,
       h: 1,
       openWhenFlag: 'recipe_sunglow_key',
@@ -480,12 +424,12 @@ function buildOverworld(): WorldMapDef {
       style: 'wood',
       lockedHint: 'Bram keeps a lucky Whisk Charm inside. Brew the Sun-Glow Alchemy Key first!',
     },
-  ];
+  ] as GateDef[]).map((gt) => ({ ...gt, ...shiftCoord(gt.regionId, gt.x, gt.y) }));
 
   // =========================================================================
   // LANTERNS (Warm golden glow at dusk/night across Village, Forest & City!)
   // =========================================================================
-  const lanterns: LanternDef[] = [
+  const lanterns: LanternDef[] = ([
     // Village Square
     { id: 'sq_l1', regionId: 'village_square', x: 40, y: 30, litWhenFlag: 'recipe_hearthfire_salve' },
     { id: 'sq_l2', regionId: 'village_square', x: 48, y: 30, litWhenFlag: 'recipe_hearthfire_salve' },
@@ -543,12 +487,20 @@ function buildOverworld(): WorldMapDef {
     { id: 'shb_l7', regionId: 'sunlit_harbor', x: 99, y: 93 },
     { id: 'shb_l8', regionId: 'sunlit_harbor', x: 128, y: 85 },
     { id: 'shb_l9', regionId: 'sunlit_harbor', x: 139, y: 85 },
-  ];
+  ] as LanternDef[]).map((l) => ({ ...l, ...shiftCoord(l.regionId, l.x, l.y) })).concat([
+    // New Continent Sector Lanterns (already in 240×240 coordinates)
+    { id: 'am_l1', regionId: 'amethyst_ridge', x: 62, y: 46 },
+    { id: 'sp_l1', regionId: 'snow_peaks', x: 82, y: 100 },
+    { id: 'sr_l1', regionId: 'sky_rift_river', x: 125, y: 138 },
+    { id: 'cl_l1', regionId: 'caldera_lake', x: 117, y: 175 },
+    { id: 'fg_l1', regionId: 'frostbloom_glade', x: 27, y: 106 },
+    { id: 'si_l1', regionId: 'secret_isles', x: 187, y: 30 },
+  ]);
 
   // =========================================================================
   // PICKUPS
   // =========================================================================
-  const pickups: PickupDef[] = [
+  const pickups: PickupDef[] = ([
     // Village Square
     { id: 'sq_sunberry_1', regionId: 'village_square', x: 37, y: 37, kind: 'herb', ingredient: 'sunberry' },
     { id: 'sq_honey_1', regionId: 'village_square', x: 49, y: 38, kind: 'herb', ingredient: 'wild_honey' },
@@ -608,12 +560,24 @@ function buildOverworld(): WorldMapDef {
     { id: 'shb_crystal_1', regionId: 'sunlit_harbor', x: 96, y: 91, kind: 'herb', ingredient: 'river_crystal' },
     { id: 'shb_coin_2', regionId: 'sunlit_harbor', x: 136, y: 91, kind: 'coin', amount: 90 },
     { id: 'shb_spice_1', regionId: 'sunlit_harbor', x: 84, y: 82, kind: 'herb', ingredient: 'ember_spice' },
-  ];
+  ] as PickupDef[]).map((pk) => ({ ...pk, ...shiftCoord(pk.regionId, pk.x, pk.y) })).concat([
+    // New Biome Continent Pickups
+    { id: 'am_star_1', regionId: 'amethyst_ridge', x: 66, y: 49, kind: 'herb', ingredient: 'star_blossom' },
+    { id: 'am_coin_1', regionId: 'amethyst_ridge', x: 61, y: 50, kind: 'coin', amount: 75 },
+    { id: 'sp_crystal_1', regionId: 'snow_peaks', x: 86, y: 103, kind: 'herb', ingredient: 'river_crystal' },
+    { id: 'sp_iron_1', regionId: 'snow_peaks', x: 83, y: 104, kind: 'material', material: 'iron_hinge', amount: 3 },
+    { id: 'sr_crystal_1', regionId: 'sky_rift_river', x: 124, y: 141, kind: 'herb', ingredient: 'river_crystal' },
+    { id: 'cl_glass_1', regionId: 'caldera_lake', x: 116, y: 179, kind: 'material', material: 'glass_shard', amount: 3 },
+    { id: 'fg_moon_1', regionId: 'frostbloom_glade', x: 30, y: 109, kind: 'herb', ingredient: 'moonleaf' },
+    { id: 'fg_glass_1', regionId: 'frostbloom_glade', x: 26, y: 109, kind: 'material', material: 'glass_shard', amount: 2 },
+    { id: 'si_coin_1', regionId: 'secret_isles', x: 190, y: 31, kind: 'coin', amount: 120 },
+    { id: 'si_star_1', regionId: 'secret_isles', x: 186, y: 32, kind: 'herb', ingredient: 'star_blossom' },
+  ]);
 
   // =========================================================================
   // FAST-TRAVEL WAYSTONES (Papan Penunjuk Jalan Pindah Cepat!)
   // =========================================================================
-  const waystones: WaystoneDef[] = [
+  const waystones: WaystoneDef[] = ([
     { id: 'ws_village', regionId: 'village_square', x: 42, y: 33, spawnX: 43, spawnY: 34 },
     { id: 'ws_homestead', regionId: 'player_homestead', x: 17, y: 61, spawnX: 17, spawnY: 60 },
     { id: 'ws_meadow', regionId: 'herb_meadow', x: 12, y: 34, spawnX: 12, spawnY: 35 },
@@ -625,21 +589,24 @@ function buildOverworld(): WorldMapDef {
     { id: 'ws_crystal_mine', regionId: 'crystal_mine', x: 126, y: 17, spawnX: 126, spawnY: 19 },
     { id: 'ws_sakura_springs', regionId: 'sakura_springs', x: 125, y: 58, spawnX: 127, spawnY: 57 },
     { id: 'ws_sunlit_harbor', regionId: 'sunlit_harbor', x: 92, y: 81, spawnX: 96, spawnY: 82 },
-  ];
+  ] as WaystoneDef[]).map((ws) => {
+    const pos = shiftCoord(ws.regionId, ws.x, ws.y);
+    const sp = shiftCoord(ws.regionId, ws.spawnX, ws.spawnY);
+    return { ...ws, x: pos.x, y: pos.y, spawnX: sp.x, spawnY: sp.y };
+  }).concat([
+    // New Continent Sector Waystones (minimal 1 per sector!)
+    { id: 'ws_amethyst_ridge', regionId: 'amethyst_ridge', x: 62, y: 47, spawnX: 64, spawnY: 48 },
+    { id: 'ws_snow_peaks', regionId: 'snow_peaks', x: 82, y: 101, spawnX: 84, spawnY: 102 },
+    { id: 'ws_sky_rift_river', regionId: 'sky_rift_river', x: 124, y: 138, spawnX: 126, spawnY: 139 },
+    { id: 'ws_caldera_lake', regionId: 'caldera_lake', x: 116, y: 176, spawnX: 118, spawnY: 177 },
+    { id: 'ws_frostbloom_glade', regionId: 'frostbloom_glade', x: 26, y: 107, spawnX: 28, spawnY: 108 },
+    { id: 'ws_secret_isles', regionId: 'secret_isles', x: 186, y: 30, spawnX: 188, spawnY: 31 },
+  ]);
 
   // =========================================================================
   // STATIONS & INTERACTABLES
   // =========================================================================
-  const stations: StationDef[] = [
-    // Fast-travel signposts at every region
-    ...waystones.map((ws) => ({
-      id: ws.id,
-      regionId: ws.regionId,
-      x: ws.x,
-      y: ws.y,
-      kind: 'waystone' as const,
-      label: 'Fast Travel',
-    })),
+  const shiftedStations: StationDef[] = ([
     // Village Square
     { id: 'village_cauldron', regionId: 'village_square', x: 38, y: 31, kind: 'cauldron', label: 'Brew Potion', recipeId: 'hearthfire_salve' },
     { id: 'sq_signpost', regionId: 'village_square', x: 47, y: 31, kind: 'signpost', label: 'Read Sign' },
@@ -675,7 +642,7 @@ function buildOverworld(): WorldMapDef {
     { id: 'shop_bakery', regionId: 'royal_city', x: 105, y: 44, kind: 'city_shop', label: 'Bakery Stall', shopId: 'city_bakery' },
     // Deep Forest
     { id: 'df_campfire', regionId: 'deep_forest', x: 95, y: 67, kind: 'campfire', label: 'Campfire' },
-    { id: 'df_signpost', regionId: 'deep_forest', x: 93, y: 62, kind: 'signpost', label: 'Read Sign' },
+    { id: 'df_signpost', regionId: 'deep_forest', x: 95, y: 62, kind: 'signpost', label: 'Read Sign' },
     // Crystal Mine
     { id: 'cm_mine_arch', regionId: 'crystal_mine', x: 140, y: 12, kind: 'mine_arch', label: 'Crystal Mine' },
     // Sakura Springs
@@ -685,18 +652,66 @@ function buildOverworld(): WorldMapDef {
     { id: 'shb_lighthouse', regionId: 'sunlit_harbor', x: 133, y: 88, kind: 'lighthouse', label: 'Lighthouse' },
     { id: 'shb_sailboat_1', regionId: 'sunlit_harbor', x: 66, y: 92, kind: 'sailboat', label: 'Sailboat' },
     { id: 'shb_sailboat_2', regionId: 'sunlit_harbor', x: 102, y: 92, kind: 'sailboat', label: 'Sailboat' },
+  ] as StationDef[]).map((st) => ({ ...st, ...shiftCoord(st.regionId, st.x, st.y) }));
+
+  const stations: StationDef[] = [
+    ...waystones.map((ws) => ({
+      id: ws.id,
+      regionId: ws.regionId,
+      x: ws.x,
+      y: ws.y,
+      kind: 'waystone' as const,
+      label: 'Fast Travel',
+    })),
+    ...CONTINENT_FERRY_DOCKS.map((fd) => ({
+      id: fd.id,
+      regionId: fd.regionId,
+      x: fd.x,
+      y: fd.y,
+      kind: 'ferry_dock' as const,
+      label: 'Ferry Dock',
+    })),
+    ...shiftedStations,
+    // Sector Signposts for new Continent biomes
+    {
+      id: 'am_signpost',
+      regionId: 'amethyst_ridge',
+      x: 65,
+      y: 46,
+      kind: 'signpost',
+      label: 'Read Sign',
+      signText: ['Amethyst North — Mystic violet ridge leading east to Sunbeam Shrine & south to Ironcrag Peaks.'],
+    },
+    {
+      id: 'fg_signpost',
+      regionId: 'frostbloom_glade',
+      x: 29,
+      y: 106,
+      kind: 'signpost',
+      label: 'Read Sign',
+      signText: ['Frostbloom Glade — Cyan ice springs & alpine route connecting Amberwood (S) and Amethyst North (N).'],
+    },
+    {
+      id: 'sr_signpost',
+      regionId: 'sky_rift_river',
+      x: 127,
+      y: 137,
+      kind: 'signpost',
+      label: 'Read Sign',
+      signText: ['Sky Rift River — Azure gorge bridge linking Ironcrag West & Crystal Mine East.'],
+    },
   ];
 
   // =========================================================================
   // ENVIRONMENTAL PUZZLES
   // =========================================================================
-  const puzzles: PuzzleEntity[] = [
+  const puzzles: PuzzleEntity[] = ([
     // Sunbeam Shrine 4-Torch Sequence
     { id: 'sh_torch_1', type: 'torch_sequence', regionId: 'sunbeam_shrine', x: 39, y: 9, state: 0, order: 1, linkedFlag: 'shrine_torches_solved' },
     { id: 'sh_torch_2', type: 'torch_sequence', regionId: 'sunbeam_shrine', x: 49, y: 9, state: 0, order: 2, linkedFlag: 'shrine_torches_solved' },
     { id: 'sh_torch_3', type: 'torch_sequence', regionId: 'sunbeam_shrine', x: 49, y: 13, state: 0, order: 3, linkedFlag: 'shrine_torches_solved' },
     { id: 'sh_torch_4', type: 'torch_sequence', regionId: 'sunbeam_shrine', x: 39, y: 13, state: 0, order: 4, linkedFlag: 'shrine_torches_solved' },
-    // Herb Meadow Sun Mirror puzzle (beam hits mirror 1 at 17,39 -> South to mirror 2 at 17,41 -> East to receptor at 21,41)
+    // Herb Meadow Sun Mirror puzzle (beam hits mirror 1 -> South to mirror 2 -> East to receptor)
     { id: 'hm_mirror_1', type: 'sun_mirror', regionId: 'herb_meadow', x: 17, y: 39, state: 1, linkedFlag: 'meadow_mirror_solved' },
     { id: 'hm_mirror_2', type: 'sun_mirror', regionId: 'herb_meadow', x: 17, y: 41, state: 0, linkedFlag: 'meadow_mirror_solved' },
     // Old Mill Creek Sluice Gate Lever
@@ -705,12 +720,12 @@ function buildOverworld(): WorldMapDef {
     { id: 'pw_chime_1', type: 'chime_stone', regionId: 'whispering_pinewood', x: 52, y: 62, state: 0, order: 1, linkedFlag: 'pinewood_chimes_solved' },
     { id: 'pw_chime_2', type: 'chime_stone', regionId: 'whispering_pinewood', x: 55, y: 59, state: 0, order: 2, linkedFlag: 'pinewood_chimes_solved' },
     { id: 'pw_chime_3', type: 'chime_stone', regionId: 'whispering_pinewood', x: 58, y: 62, state: 0, order: 3, linkedFlag: 'pinewood_chimes_solved' },
-  ];
+  ] as PuzzleEntity[]).map((pz) => ({ ...pz, ...shiftCoord(pz.regionId, pz.x, pz.y) }));
 
   // =========================================================================
   // HARVESTABLE RESOURCE NODES (respawn every morning!)
   // =========================================================================
-  const resources: ResourceNodeDef[] = [
+  const resources: ResourceNodeDef[] = ([
     // Player Homestead
     { id: 'rn_hs_wood_1', regionId: 'player_homestead', kind: 'tree_stump', x: 9, y: 56, requiredTool: 'axe', maxHp: 2, drops: [{ material: 'wood', amount: 4 }] },
     { id: 'rn_hs_wood_2', regionId: 'player_homestead', kind: 'tree_stump', x: 19, y: 56, requiredTool: 'axe', maxHp: 2, drops: [{ material: 'wood', amount: 4 }] },
@@ -739,7 +754,13 @@ function buildOverworld(): WorldMapDef {
     { id: 'rn_df_wood_2', regionId: 'deep_forest', kind: 'pine_log', x: 102, y: 68, requiredTool: 'axe', maxHp: 2, drops: [{ material: 'wood', amount: 7 }] },
     { id: 'rn_df_crystal_1', regionId: 'deep_forest', kind: 'crystal_rock', x: 104, y: 66, requiredTool: 'pickaxe', maxHp: 2, drops: [{ material: 'glass_shard', amount: 2 }, { material: 'stone', amount: 4 }] },
     { id: 'rn_df_iron_1', regionId: 'deep_forest', kind: 'stone_rock', x: 87, y: 69, requiredTool: 'pickaxe', maxHp: 2, drops: [{ material: 'iron_hinge', amount: 2 }, { material: 'stone', amount: 5 }] },
-  ];
+  ] as ResourceNodeDef[]).map((rn) => ({ ...rn, ...shiftCoord(rn.regionId, rn.x, rn.y) })).concat([
+    // New Biome Continent Resource Nodes
+    { id: 'rn_am_crystal_1', regionId: 'amethyst_ridge', kind: 'crystal_rock', x: 68, y: 46, requiredTool: 'pickaxe', maxHp: 2, drops: [{ material: 'glass_shard', amount: 3 }, { material: 'stone', amount: 4 }] },
+    { id: 'rn_sp_iron_1', regionId: 'snow_peaks', kind: 'stone_rock', x: 86, y: 100, requiredTool: 'pickaxe', maxHp: 2, drops: [{ material: 'iron_hinge', amount: 2 }, { material: 'stone', amount: 5 }] },
+    { id: 'rn_fg_crystal_1', regionId: 'frostbloom_glade', kind: 'crystal_rock', x: 31, y: 107, requiredTool: 'pickaxe', maxHp: 2, drops: [{ material: 'glass_shard', amount: 3 }, { material: 'clay', amount: 2 }] },
+    { id: 'rn_fg_wood_1', regionId: 'frostbloom_glade', kind: 'pine_log', x: 25, y: 111, requiredTool: 'axe', maxHp: 2, drops: [{ material: 'wood', amount: 6 }] },
+  ]);
 
   // =========================================================================
   // 10 LIVING NPCS (5 Core + 5 Royal City & Deep Forest Citizens!)
@@ -942,6 +963,22 @@ function buildOverworld(): WorldMapDef {
     },
   ];
 
+  const shiftedNpcs: NpcDef[] = npcs.map((npc) => {
+    const baseReg = npc.schedule[0]?.regionId ?? 'village_square';
+    const basePos = shiftCoord(baseReg, npc.x, npc.y);
+    return {
+      ...npc,
+      x: basePos.x,
+      y: basePos.y,
+      schedule: npc.schedule.map((s) => ({
+        ...s,
+        ...shiftCoord(s.regionId, s.x, s.y),
+      })),
+    };
+  });
+
+  const buildOrigin = shiftCoord('player_homestead', 6, 54);
+
   return {
     width: WORLD_W,
     height: WORLD_H,
@@ -956,9 +993,9 @@ function buildOverworld(): WorldMapDef {
     stations,
     resources,
     puzzles,
-    npcs,
+    npcs: shiftedNpcs,
     waystones,
-    buildZone: { x: 6, y: 54, w: 26, h: 18 },
+    buildZone: { x: buildOrigin.x, y: buildOrigin.y, w: 26, h: 18 },
   };
 }
 
@@ -980,62 +1017,15 @@ export const INTERIOR_GRID: string[] = [
 export const INTERIOR_EXIT = { x: 5, y: 8, w: 2, h: 1 };
 export const INTERIOR_BUILD_ZONE = { x: 1, y: 1, w: 10, h: 6 };
 
-export const REGION_SPAWNS: Record<RegionId, { x: number; y: number }> = {
-  village_square: { x: 44, y: 36 },
-  player_homestead: { x: 13, y: 60 },
-  herb_meadow: { x: 12, y: 35 },
-  old_mill_creek: { x: 64, y: 35 },
-  sunbeam_shrine: { x: 44, y: 16 },
-  whispering_pinewood: { x: 50, y: 64 },
-  royal_city: { x: 93, y: 35 },
-  deep_forest: { x: 91, y: 65 },
-  crystal_mine: { x: 126, y: 19 },
-  sakura_springs: { x: 127, y: 57 },
-  sunlit_harbor: { x: 96, y: 82 },
-  homestead_int: { x: 5.5, y: 6 },
-};
+export const REGION_SPAWNS: Record<RegionId, { x: number; y: number }> = CONTINENT_SPAWNS;
 
 // Deterministic 3D stepped elevation helper for HD-2D terrain, buildings, props, and actors
 export function getTileHeight(
   tx: number,
   ty: number,
-  scope: 'overworld' | 'homestead_int' = 'overworld'
+  scope: 'overworld' | 'homestead_int' | 'building_int' = 'overworld'
 ): number {
-  if (scope === 'homestead_int') return 0;
-  const rx = Math.max(0, Math.min(WORLD_W - 1, Math.round(tx)));
-  const ry = Math.max(0, Math.min(WORLD_H - 1, Math.round(ty)));
-  const ch = WORLD_MAP.grid[ry]?.[rx] ?? '.';
-
-  if (ch === 'o') return -0.35;
-  if (ch === 'w' || ch === 'k') return -0.22;
-  if (ch === 'h') return 0.34;
-  if (ch === 'd') return 0.32;
-  if (ch === 'b') return 0.3;
-  if (ch === 's') return 0.08;
-  if (ch === 'K') return 1.45;
-
-  // Crystal Mine high plateau (NE)
-  if (rx >= 120 && ry <= 42) {
-    if (ch === '=') return rx <= 120 ? 0.72 : 0.88;
-    return 1.05;
-  }
-  // Sakura Springs tranquil terrace (SE East)
-  if (rx >= 120 && ry >= 43 && ry <= 79) {
-    if (ry <= 44 && ch === '=') return 0.82;
-    return 0.62;
-  }
-  // Crownport Royal City raised marble terrace
-  if (rx >= 78 && rx <= 119 && ry <= 54) {
-    return 0.52;
-  }
-  // Sunbeam Shrine raised stone terrace
-  if (rx >= 28 && rx <= 60 && ry <= 21) {
-    return 0.5;
-  }
-  // Coastal headland cliffs on far SW
-  if (rx < 28 && ry >= 79 && ry <= 84) {
-    return 0.4;
-  }
-  return 0.2;
+  if (scope !== 'overworld') return 0;
+  return getContinentTileHeight(tx, ty, WORLD_MAP.grid);
 }
 

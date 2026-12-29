@@ -21,6 +21,7 @@ import type {
   SaveState,
   ToolId,
 } from './types';
+import { shiftCoord } from './worldChunks';
 import { WORLD_MAP } from './worldMap';
 
 export const INGREDIENT_LIST: IngredientId[] = [
@@ -135,8 +136,7 @@ export const MATERIAL_SELL_PRICES: Record<MaterialId, number> = {
 export const CITY_SHOPS: Record<CityShopId, CityShopDef> = {
   city_herbs: {
     id: 'city_herbs',
-    x: 87,
-    y: 32,
+    ...shiftCoord('royal_city', 87, 32),
     stallBuildingId: 'stall_r1',
     keeperRole: 'florist',
     accentColor: '#a63838',
@@ -152,8 +152,7 @@ export const CITY_SHOPS: Record<CityShopId, CityShopDef> = {
   },
   city_materials: {
     id: 'city_materials',
-    x: 105,
-    y: 32,
+    ...shiftCoord('royal_city', 105, 32),
     stallBuildingId: 'stall_b1',
     keeperRole: 'smith',
     accentColor: '#36658f',
@@ -169,8 +168,7 @@ export const CITY_SHOPS: Record<CityShopId, CityShopDef> = {
   },
   city_seeds: {
     id: 'city_seeds',
-    x: 87,
-    y: 44,
+    ...shiftCoord('royal_city', 87, 44),
     stallBuildingId: 'stall_g1',
     keeperRole: 'gardener',
     accentColor: '#b8861e',
@@ -184,8 +182,7 @@ export const CITY_SHOPS: Record<CityShopId, CityShopDef> = {
   },
   city_bakery: {
     id: 'city_bakery',
-    x: 105,
-    y: 44,
+    ...shiftCoord('royal_city', 105, 44),
     stallBuildingId: 'stall_r2',
     keeperRole: 'baker',
     accentColor: '#9c4327',
@@ -477,9 +474,9 @@ export const RECIPES: Record<RecipeId, RecipeDef> = {
 
 // Traveling Merchant deterministic rotation (Village Square -> Crownport City -> Deep Forest)
 export const MERCHANT_STOPS: Array<{ regionId: RegionId; x: number; y: number }> = [
-  { regionId: 'village_square', x: 42, y: 38 },
-  { regionId: 'royal_city', x: 98, y: 37 },
-  { regionId: 'deep_forest', x: 96, y: 65 },
+  { regionId: 'village_square', ...shiftCoord('village_square', 42, 38) },
+  { regionId: 'royal_city', ...shiftCoord('royal_city', 98, 37) },
+  { regionId: 'deep_forest', ...shiftCoord('deep_forest', 96, 65) },
 ];
 
 export function generateMerchantEvent(day: number, hour: number): MerchantEventState {
@@ -570,16 +567,21 @@ export function createDefaultRelations(): Record<string, NpcRelationState> {
 }
 
 export function createInitialSave(): SaveState {
+  const startVillage = shiftCoord('village_square', 44, 36);
+  const homeReturn = shiftCoord('player_homestead', 13, 60);
+  const homeLantern = shiftCoord('player_homestead', 14, 59);
+  const crop1 = shiftCoord('player_homestead', 23, 61);
+  const crop2 = shiftCoord('player_homestead', 24, 61);
   return {
-    version: 3,
+    version: 4,
     language: 'id',
     mapScope: 'overworld',
     zone: 'village_square',
-    playerX: 44,
-    playerY: 36,
+    playerX: startVillage.x,
+    playerY: startVillage.y,
     playerDir: 'up',
-    overworldReturnX: 13,
-    overworldReturnY: 60,
+    overworldReturnX: homeReturn.x,
+    overworldReturnY: homeReturn.y,
     herbs: {
       sunberry: 0,
       moonleaf: 0,
@@ -636,8 +638,8 @@ export function createInitialSave(): SaveState {
         {
           instanceId: 'init_lantern',
           furnitureId: 'garden_lantern',
-          x: 14,
-          y: 59,
+          x: homeLantern.x,
+          y: homeLantern.y,
           rotation: 0,
           mapScope: 'homestead_ext',
         },
@@ -661,8 +663,8 @@ export function createInitialSave(): SaveState {
         },
       ],
       crops: [
-        { x: 23, y: 61, seedId: 'sunberry', growthStage: 1, watered: false },
-        { x: 24, y: 61, seedId: 'moonleaf', growthStage: 0, watered: false },
+        { x: crop1.x, y: crop1.y, seedId: 'sunberry', growthStage: 1, watered: false },
+        { x: crop2.x, y: crop2.y, seedId: 'moonleaf', growthStage: 0, watered: false },
       ],
       activeBuffs: {
         bonusBrewSeconds: 0,

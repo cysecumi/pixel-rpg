@@ -16,6 +16,7 @@ import {
   VictoryModal,
 } from './components/HudOverlays';
 import { Match3Overlay } from './components/Match3Overlay';
+import { FerryModal, WorldMapModal } from './components/WorldMapModal';
 import { sound } from './game/audio';
 import {
   canAffordFurniture,
@@ -56,6 +57,7 @@ import {
   V4_UI,
   ZONE_SUBTITLES,
 } from './game/i18n';
+import { getBuildingInterior } from './game/buildingInteriors';
 import { OverworldEngine3D, type InteractPrompt } from './game/overworld3d';
 import { clearSave, hasSavedGame, loadSave, writeSave } from './game/storage';
 import type {
@@ -77,6 +79,7 @@ import type {
   SaveState,
   ToastItem,
 } from './game/types';
+import type { FerryDockDef } from './game/worldChunks';
 import { WORLD_MAP } from './game/worldMap';
 
 export default function App() {
@@ -88,6 +91,7 @@ export default function App() {
   const [dialog, setDialog] = useState<DialogPayload | null>(null);
   const [activeRecipeId, setActiveRecipeId] = useState<RecipeId | null>(null);
   const [activeShopId, setActiveShopId] = useState<CityShopId | null>(null);
+  const [activeFerryId, setActiveFerryId] = useState<string | null>(null);
   const [returnToMatch3OnResume, setReturnToMatch3OnResume] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [zoneBanner, setZoneBanner] = useState<{ name: string; subtitle: string } | null>(null);
@@ -305,7 +309,8 @@ export default function App() {
 
   // Auto-turn off build mode if player leaves Homestead/Interior
   const canBuildHere =
-    save.mapScope === 'homestead_int' || save.zone === 'player_homestead';
+    save.mapScope === 'homestead_int' ||
+    (save.mapScope === 'overworld' && save.zone === 'player_homestead');
   useEffect(() => {
     if (!canBuildHere && buildMode) {
       setBuildMode(false);
@@ -332,7 +337,9 @@ export default function App() {
   const handleToggleBuild = useCallback(() => {
     sound.unlock();
     const cur = saveRef.current;
-    const allowed = cur.mapScope === 'homestead_int' || cur.zone === 'player_homestead';
+    const allowed =
+      cur.mapScope === 'homestead_int' ||
+      (cur.mapScope === 'overworld' && cur.zone === 'player_homestead');
     if (!allowed) {
       sound.invalidSwap();
       addToast(
@@ -435,6 +442,7 @@ export default function App() {
       persistSave({
         ...curr,
         mapScope: 'overworld',
+        activeBuildingId: undefined,
         zone: regionId,
         playerX: ws.spawnX,
         playerY: ws.spawnY,
@@ -443,6 +451,34 @@ export default function App() {
       setBuildMode(false);
       setScreen('PLAYING');
       showZoneBanner(REGION_NAMES[curr.language][regionId], ZONE_SUBTITLES[curr.language][regionId]);
+    },
+    [persistSave, showZoneBanner]
+  );
+
+  const handleSailFerry = useCallback(
+    (dock: FerryDockDef) => {
+      const curr = saveRef.current;
+      sound.water();
+      sound.warp();
+      engineRef.current?.teleportTo(dock.spawnX, dock.spawnY, 'down', 'overworld');
+      const unlockedWaystones = curr.unlockedWaystones.includes(dock.regionId)
+        ? curr.unlockedWaystones
+        : [...curr.unlockedWaystones, dock.regionId];
+      persistSave({
+        ...curr,
+        mapScope: 'overworld',
+        activeBuildingId: undefined,
+        zone: dock.regionId,
+        playerX: dock.spawnX,
+        playerY: dock.spawnY,
+        playerDir: 'down',
+        unlockedWaystones,
+      });
+      engineRef.current?.spawnCelebrationBurst(dock.spawnX, dock.spawnY, '#8cd8ff', 16);
+      setBuildMode(false);
+      setActiveFerryId(null);
+      setScreen('PLAYING');
+      showZoneBanner(REGION_NAMES[curr.language][dock.regionId], ZONE_SUBTITLES[curr.language][dock.regionId]);
     },
     [persistSave, showZoneBanner]
   );
@@ -906,7 +942,7 @@ export default function App() {
         if (solved && !nextFlags.meadow_mirror_solved) {
           nextFlags.meadow_mirror_solved = true;
           sound.gateOpen();
-          engineRef.current?.spawnCelebrationBurst(21, 41, '#ffe582', 24);
+          engineRef.current?.spawnCelebrationBurst(puz.x, puz.y, '#ffe582', 24);
           addToast(
             curLang === 'id'
               ? 'Cahaya mentari mengenai kristal! Pecahan kaca & koin muncul.'
@@ -924,7 +960,7 @@ export default function App() {
         const isOpen = Boolean(curSave.flags.mill_sluice_open);
         const nextOpen = !isOpen;
         sound.gateOpen();
-        engineRef.current?.spawnCelebrationBurst(70, 39, '#8cd8ff', 20);
+        engineRef.current?.spawnCelebrationBurst(puz.x, puz.y, '#8cd8ff', 20);
         addToast(
           nextOpen
             ? curLang === 'id'
@@ -1143,6 +1179,106 @@ export default function App() {
       }
     }
 
+    // Enterable Building Doors, Exits & Interior Props (Castle Throne, Bakery Oven, Cauldron, etc.)
+    if (current.kind === 'building_door' && current.buildingId) {
+      engineRef.current?.enterBuilding(current.buildingId);
+      return;
+    }
+    if (current.kind === 'building_exit') {
+      engineRef.current?.exitBuilding();
+      return;
+    }
+    if (current.kind === 'building_prop' && current.buildingInteract) {
+      const it = current.buildingInteract;
+      if (it.action === 'dialog') {
+        openDialog({
+          speaker: it.speaker?.[curLang] ?? 'Briarbrook',
+          lines: it.lines?.[curLang] ?? [],
+        });
+        return;
+      }
+      if (it.action === 'rest') {
+        persistSave({ ...curSave, stamina: Math.min(curSave.maxStamina, curSave.stamina + 35) });
+        sound.gift();
+        addToast('+35 Stamina', 'success');
+        if (it.lines?.[curLang]?.length) {
+          openDialog({
+            speaker: it.speaker?.[curLang] ?? it.label[curLang],
+            lines: it.lines[curLang],
+          });
+        }
+        return;
+      }
+      if (it.action === 'sleep_prompt') {
+        openDialog({
+          speaker: it.label[curLang],
+          lines: [
+            curLang === 'id'
+              ? 'Istirahat sampai pukul 06:00 besok? Stamina pulih 100%, tanaman tumbuh, dan kayu/batu tumbuh kembali.'
+              : curLang === 'ja-ro'
+              ? 'Ashita no asa 06:00 made nemurimasu ka? Tairyoku zenkai & sakumotsu ga sodachimasu.'
+              : 'Rest until 06:00 tomorrow? Stamina fully restores, crops grow, and resource nodes respawn.',
+          ],
+          choices: [
+            {
+              label: curLang === 'id' ? 'Tidur Sekarang' : curLang === 'ja-ro' ? 'Neru' : 'Sleep Now',
+              tone: 'green',
+              onSelect: handleSleepNextDay,
+            },
+            {
+              label: curV2.choiceClose,
+              onSelect: () => {
+                setDialog(null);
+                setScreen('PLAYING');
+              },
+            },
+          ],
+        });
+        return;
+      }
+      if (it.action === 'bake_bread') {
+        if (curSave.herbs.sunberry >= 1 && curSave.herbs.wild_honey >= 1) {
+          persistSave({
+            ...curSave,
+            herbs: {
+              ...curSave.herbs,
+              sunberry: curSave.herbs.sunberry - 1,
+              wild_honey: curSave.herbs.wild_honey - 1,
+            },
+            bread: curSave.bread + 1,
+          });
+          sound.pickupHerb();
+          addToast(`+1 ${curV2.breadLabel}`, 'success');
+        } else {
+          addToast(
+            curLang === 'id'
+              ? 'Butuh 1 Beri Surya & 1 Madu Hutan untuk memanggang roti.'
+              : 'Need 1 Sunberry & 1 Wild Honey to bake Warm Bread.',
+            'warn'
+          );
+        }
+        return;
+      }
+      if (it.action === 'brew_salve') {
+        if (!curSave.craftedRecipes.includes('hearthfire_salve')) {
+          if (hasIngredientsForRecipe(curSave, 'hearthfire_salve')) {
+            launchRecipe('hearthfire_salve');
+          } else {
+            const need = getMissingNames(curSave, 'hearthfire_salve', curLang);
+            openDialog({
+              speaker: curT.speakerCauldron,
+              lines: [curT.cauldronNeed(need), curT.cauldronHintSq],
+            });
+          }
+          return;
+        }
+        sound.click();
+        setJournalTab('recipes');
+        setScreen('SATCHEL');
+        return;
+      }
+    }
+
     // Stations
     if (current.kind === 'station' && current.station) {
       const st = current.station;
@@ -1155,6 +1291,12 @@ export default function App() {
       if (st.kind === 'waystone') {
         sound.click();
         setScreen('FAST_TRAVEL');
+        return;
+      }
+      if (st.kind === 'ferry_dock') {
+        sound.water();
+        setActiveFerryId(st.id);
+        setScreen('FERRY');
         return;
       }
       if (st.kind === 'royal_banner') {
@@ -1308,7 +1450,14 @@ export default function App() {
       sound.unlock();
 
       if (e.code === 'KeyM') {
-        persistSave({ ...saveRef.current, muted: !saveRef.current.muted });
+        if (screenRef.current === 'PLAYING') {
+          setBuildMode(false);
+          setScreen('WORLD_MAP');
+          sound.click();
+        } else if (screenRef.current === 'WORLD_MAP') {
+          setScreen('PLAYING');
+          sound.click();
+        }
         return;
       }
 
@@ -1329,10 +1478,13 @@ export default function App() {
         } else if (
           screenRef.current === 'SATCHEL' ||
           screenRef.current === 'FAST_TRAVEL' ||
+          screenRef.current === 'WORLD_MAP' ||
+          screenRef.current === 'FERRY' ||
           screenRef.current === 'MERCHANT' ||
           screenRef.current === 'CITY_SHOP'
         ) {
           setActiveShopId(null);
+          setActiveFerryId(null);
           setScreen('PLAYING');
           sound.click();
         } else if (screenRef.current === 'PAUSED') {
@@ -1346,7 +1498,7 @@ export default function App() {
         if (e.code === 'KeyB') {
           const canBuild =
             saveRef.current.mapScope === 'homestead_int' ||
-            saveRef.current.zone === 'player_homestead';
+            (saveRef.current.mapScope === 'overworld' && saveRef.current.zone === 'player_homestead');
           if (canBuild) {
             setBuildMode((b) => !b);
             sound.click();
@@ -1513,7 +1665,12 @@ export default function App() {
     saveRef.current = loaded;
     setBuildMode(false);
     setScreen('PLAYING');
-    showZoneBanner(REGION_NAMES[loaded.language][loaded.zone], ZONE_SUBTITLES[loaded.language][loaded.zone]);
+    const bDef =
+      loaded.mapScope === 'building_int' ? getBuildingInterior(loaded.activeBuildingId) : null;
+    showZoneBanner(
+      bDef ? bDef.title[loaded.language] : REGION_NAMES[loaded.language][loaded.zone],
+      bDef ? bDef.subtitle[loaded.language] : ZONE_SUBTITLES[loaded.language][loaded.zone]
+    );
   };
 
   const objective = getLocalizedObjective(save, lang);
@@ -1628,6 +1785,11 @@ export default function App() {
             setJournalTab('recipes');
             setScreen('SATCHEL');
           }}
+          onOpenWorldMap={() => {
+            sound.click();
+            setBuildMode(false);
+            setScreen('WORLD_MAP');
+          }}
           onCycleLanguage={handleCycleLanguage}
           onResetCrates={() => engineRef.current?.resetCratesInRegion()}
           onToggleMute={() => persistSave({ ...saveRef.current, muted: !saveRef.current.muted })}
@@ -1647,6 +1809,10 @@ export default function App() {
           zone={save.zone}
           cameraYawIndex={cameraYawIndex}
           onRotateCamera={(step) => engineRef.current?.rotateCamera(step)}
+          onOpenWorldMap={() => {
+            sound.click();
+            setScreen('WORLD_MAP');
+          }}
         />
       )}
 
@@ -1783,6 +1949,32 @@ export default function App() {
           onTravel={handleFastTravel}
           onClose={() => {
             sound.click();
+            setScreen('PLAYING');
+          }}
+        />
+      )}
+
+      {/* Interactive 240x240 Continent World Map Modal (M) */}
+      {screen === 'WORLD_MAP' && (
+        <WorldMapModal
+          save={save}
+          onFastTravel={handleFastTravel}
+          onClose={() => {
+            sound.click();
+            setScreen('PLAYING');
+          }}
+        />
+      )}
+
+      {/* Harbor Ferry Dock Sailing Modal */}
+      {screen === 'FERRY' && (
+        <FerryModal
+          save={save}
+          currentDockId={activeFerryId}
+          onSail={handleSailFerry}
+          onClose={() => {
+            sound.click();
+            setActiveFerryId(null);
             setScreen('PLAYING');
           }}
         />

@@ -8,6 +8,7 @@ import type {
   RegionId,
   RelicId,
   SaveState,
+  SectorId,
   ToolId,
 } from './types';
 
@@ -658,6 +659,12 @@ export const ZONE_SUBTITLES: Record<Language, Record<RegionId, string>> = {
     sunlit_harbor: 'Pelabuhan Laut Selatan & Mercusuar',
     crystal_mine: 'Pegunungan Tinggi & Tambang Kristal',
     sakura_springs: 'Hutan Sakura & Pemandian Air Panas',
+    amethyst_ridge: 'Dataran Ungu Mistis & Kuil Rune',
+    snow_peaks: 'Puncak Salju & Tebing Dataran Tinggi',
+    sky_rift_river: 'Sungai Celah Biru & Jembatan Kayu',
+    caldera_lake: 'Danau Kawah Selatan & Perlintasan',
+    frostbloom_glade: 'Tundra Kristal Cyan & Mata Air Es',
+    secret_isles: 'Kepulauan Rahasia Timur Laut',
     homestead_int: 'Interior Pondok Hangat',
   },
   en: {
@@ -672,6 +679,12 @@ export const ZONE_SUBTITLES: Record<Language, Record<RegionId, string>> = {
     sunlit_harbor: 'South Pier & Lighthouse Beacon',
     crystal_mine: 'Highland Peaks & Ore Terrace',
     sakura_springs: 'Cherry Blossoms & Hot Springs',
+    amethyst_ridge: 'Violet Moors & Rune Terrace',
+    snow_peaks: 'Frozen Ridges & Alpine Pass',
+    sky_rift_river: 'Azure Gorge & Wooden Crossing',
+    caldera_lake: 'Highland Basin & Crater Crossing',
+    frostbloom_glade: 'Cyan Tundra & Crystal Springs',
+    secret_isles: 'Northeast Isles & Ancient Relics',
     homestead_int: 'Cozy Home Interior',
   },
   'ja-ro': {
@@ -686,6 +699,12 @@ export const ZONE_SUBTITLES: Record<Language, Record<RegionId, string>> = {
     sunlit_harbor: 'Minami no Minato to Toudai',
     crystal_mine: 'Takane no Suishou Kouzan',
     sakura_springs: 'Sakura no Mori to Onsen',
+    amethyst_ridge: 'Murasaki no Kogen to Iseki',
+    snow_peaks: 'Yuki no Mine to Kooru Michi',
+    sky_rift_river: 'Aoi Tanigawa to Ki no Hashi',
+    caldera_lake: 'Kazan-ko to Minami no Hashi',
+    frostbloom_glade: 'Koori no Mori to Suishou Izumi',
+    secret_isles: 'Higashi-kita no Himitsu-tou',
     homestead_int: 'Attakai Goya no Naka',
   },
 };
@@ -703,6 +722,12 @@ export const REGION_NAMES: Record<Language, Record<RegionId, string>> = {
     sunlit_harbor: 'Pelabuhan Cahaya',
     crystal_mine: 'Tambang Kristal',
     sakura_springs: 'Pemandian Sakura',
+    amethyst_ridge: 'Dataran Amethyst',
+    snow_peaks: 'Puncak Salju',
+    sky_rift_river: 'Sungai Celah Langit',
+    caldera_lake: 'Danau Kawah',
+    frostbloom_glade: 'Lembah Frostbloom',
+    secret_isles: 'Kepulauan Rahasia',
     homestead_int: 'Dalam Pondok',
   },
   en: {
@@ -717,6 +742,12 @@ export const REGION_NAMES: Record<Language, Record<RegionId, string>> = {
     sunlit_harbor: 'Sunlit Harbor',
     crystal_mine: 'Crystal Mine',
     sakura_springs: 'Sakura Springs',
+    amethyst_ridge: 'Amethyst Ridge',
+    snow_peaks: 'Snow Peaks',
+    sky_rift_river: 'Sky Rift River',
+    caldera_lake: 'Caldera Lake',
+    frostbloom_glade: 'Frostbloom Glade',
+    secret_isles: 'Secret Isles',
     homestead_int: 'Apothecary Cottage',
   },
   'ja-ro': {
@@ -731,7 +762,43 @@ export const REGION_NAMES: Record<Language, Record<RegionId, string>> = {
     sunlit_harbor: 'Hinoka no Minato',
     crystal_mine: 'Suishou Kouzan',
     sakura_springs: 'Sakura Onsen',
+    amethyst_ridge: 'Murasaki Kogen',
+    snow_peaks: 'Yuki no Mine',
+    sky_rift_river: 'Tenkawa no Kawa',
+    caldera_lake: 'Kazan no Mizuumi',
+    frostbloom_glade: 'Frostbloom no Mori',
+    secret_isles: 'Himitsu no Shima',
     homestead_int: 'Goya no Naka',
+  },
+};
+
+export const SECTOR_TEXT: Record<
+  Language,
+  Record<SectorId, { name: string; biome: string }>
+> = {
+  id: {
+    sector_heartland: { name: 'Briarbrook Heartland', biome: 'Dataran Hijau & Pelabuhan' },
+    sector_amethyst: { name: 'Amethyst North', biome: 'Padang Ungu & Kuil Rune' },
+    sector_highlands: { name: 'Ironcrag Highlands', biome: 'Batu Tinggi & Puncak Salju' },
+    sector_amberwood: { name: 'Amberwood Frontier', biome: 'Hutan Musim Gugur' },
+    sector_frostbloom: { name: 'Frostbloom Glade', biome: 'Tundra Kristal Sian' },
+    sector_archipelago: { name: 'Eastern Archipelago', biome: 'Kota Kerajaan & Pulau Rahasia' },
+  },
+  en: {
+    sector_heartland: { name: 'Briarbrook Heartland', biome: 'Lush Plains & Harbor' },
+    sector_amethyst: { name: 'Amethyst North', biome: 'Violet Moors & Rune Terrace' },
+    sector_highlands: { name: 'Ironcrag Highlands', biome: 'Highland Rock & Snow Peaks' },
+    sector_amberwood: { name: 'Amberwood Frontier', biome: 'Autumn Crimson Woods' },
+    sector_frostbloom: { name: 'Frostbloom Glade', biome: 'Cyan Crystal Tundra' },
+    sector_archipelago: { name: 'Eastern Archipelago', biome: 'Royal City & Secret Isles' },
+  },
+  'ja-ro': {
+    sector_heartland: { name: 'Briarbrook Chuuou', biome: 'Midori no Heigen & Minato' },
+    sector_amethyst: { name: 'Murasaki no Kita', biome: 'Murasaki no Oka & Shrine' },
+    sector_highlands: { name: 'Ironcrag Kouchi', biome: 'Ganseki & Yuki no Mine' },
+    sector_amberwood: { name: 'Kouyou no Mori', biome: 'Aki no Akai Mori' },
+    sector_frostbloom: { name: 'Koori no Mori', biome: 'Aoi Suishou no Sekkai' },
+    sector_archipelago: { name: 'Higashi no Shima', biome: 'Outo & Himitsu no Shima' },
   },
 };
 
@@ -795,9 +862,9 @@ export const GATE_HINTS: Record<Language, Record<string, string>> = {
 export const SIGN_TEXTS: Record<Language, Record<string, string[]>> = {
   id: {
     sq_signpost: [
-      'Barat: Herb Meadow — Beri Surya, Daun Bulan & Rumah Kaca Tessa.',
-      'Timur: Old Mill Creek — Jembatan tepung, Kristal Sungai & Alembic.',
-      'Utara: Sunbeam Shrine — Lentera Festival (butuh Kunci Alkimia Surya).',
+      'Barat: Herb Meadow & Player Homestead · Timur: Old Mill Creek.',
+      'Utara: Danau Kawah menuju Ironcrag Highlands & Amethyst North.',
+      'Selatan: Sunlit Harbor & Dermaga Feri ke Kota Crownport!',
     ],
     hm_signpost: [
       'Tips Kebun: Dorong peti ke Timur di atas sakelar batu untuk membuka gerbang beri.',
@@ -813,16 +880,28 @@ export const SIGN_TEXTS: Record<Language, Record<string, string[]>> = {
       'Celah Pinus Timur: Secret Glade menyimpan Sprint Master Apoteker untuk bintang ekstra!',
     ],
     pw_signpost: [
-      'Hutan Pinus Berbisik: Tempat terbaik menebang kayu & menambang bijih besi.',
+      'Amberwood Frontier: Hutan musim gugur kaya kayu & bijih besi.',
       'Teka-Teki Lonceng Gema: Sentuh batu rune di sekitar sumur sesuai urutan titik (1 → 2 → 3)!',
+    ],
+    df_signpost: [
+      'Pos Penjaga Amberwood: Api unggun selalu menyala untuk memulihkan stamina penjelajah.',
+      'Utara melintasi lereng membawa ke Tundra Kristal Sian (Frostbloom Glade).',
+    ],
+    am_signpost: [
+      'Amethyst North: Punggung bukit ungu mistis menghubungkan Kuil Mentari (Timur) & Puncak Salju (Selatan).',
+    ],
+    fg_signpost: [
+      'Frostbloom Glade: Tundra kristal sian yang menghubungkan Amberwood (Selatan) dan Amethyst North (Utara).',
+    ],
+    sr_signpost: [
+      'Sungai Celah Langit: Jembatan kayu melintasi jurang biru antara Puncak Salju & Tambang Kristal.',
     ],
   },
   en: {
     sq_signpost: [
-      'West: Herb Meadow — Sunberries, Moonleaf & Sun Mirror puzzle.',
-      'East: Old Mill Creek — Flour bridge, Sluice Gate & Alembic.',
-      'North: Sunbeam Shrine — Festival Lantern & 4-Torch puzzle.',
-      'South-West: Player Homestead · South-East: Whispering Pinewood.',
+      'West: Herb Meadow & Player Homestead · East: Old Mill Creek.',
+      'North: Caldera Lake crossing toward Ironcrag Highlands & Amethyst North.',
+      'South: Sunlit Harbor & Ferry Dock bound for Crownport City!',
     ],
     hm_signpost: [
       'Garden Tip: Push the crate East onto the stone switch to open the berry gate.',
@@ -838,16 +917,28 @@ export const SIGN_TEXTS: Record<Language, Record<string, string[]>> = {
       'East Pine Gap: A Secret Glade holds Master Apothecary Rush for extra stars!',
     ],
     pw_signpost: [
-      'Whispering Pinewood: Rich timber, stone & iron hinge nodes respawn each morning.',
+      'Amberwood Frontier: Autumn timber, stone & iron hinge nodes respawn each morning.',
       'Echo Chimes: Strike the 3 rune stones around the well in dot order (1 → 2 → 3)!',
+    ],
+    df_signpost: [
+      'Amberwood Ranger Post: Warm campfires restore your stamina along the western trail.',
+      'Follow the northern pass into the cyan tundra of Frostbloom Glade.',
+    ],
+    am_signpost: [
+      'Amethyst North: Mystic violet ridge leading east to Sunbeam Shrine & south to Ironcrag Peaks.',
+    ],
+    fg_signpost: [
+      'Frostbloom Glade: Cyan ice springs & alpine route connecting Amberwood (S) and Amethyst North (N).',
+    ],
+    sr_signpost: [
+      'Sky Rift River: Azure gorge bridge linking Ironcrag West & Crystal Mine East.',
     ],
   },
   'ja-ro': {
     sq_signpost: [
-      'Nishi: Herb Meadow — Taiyou Berry, Tsuki no Ha to Taiyou no Kagami.',
-      'Higashi: Old Mill Creek — Hashi, Suimon Lever to Joryuuki.',
-      'Kita: Sunbeam Shrine — Matsuri Lantern to 4tsu no Taimatsu.',
-      'Nansei: Jibun no Niwa · Nantou: Matsu no Mori.',
+      'Nishi: Herb Meadow to Jibun no Niwa · Higashi: Old Mill Creek.',
+      'Kita: Kazan-ko no hashi kara Ironcrag Kouchi to Murasaki Kogen e.',
+      'Minami: Hinoka no Minato · Ferry de Outo Crownport e shukkou dekiru yo!',
     ],
     hm_signpost: [
       'Niwa no Hint: Hako wo higashi no ishi switch ni oshite berry no mon wo akeyou.',
@@ -863,8 +954,21 @@ export const SIGN_TEXTS: Record<Language, Record<string, string[]>> = {
       'Higashi no matsu no sukima: Secret Glade de Master Kusuri Rush ni chousen!',
     ],
     pw_signpost: [
-      'Matsu no Mori: Ki to ishi ga maiasa fukkatsu suru yo.',
+      'Kouyou no Mori: Ki to kouseki ga maiasa fukkatsu suru yo.',
       'Yamabiko no Ishi: Ido no mawari no ishi wo 1 → 2 → 3 no jun de narasou!',
+    ],
+    df_signpost: [
+      'Kouyou no Camp: Takibi de yasumeba tairyoku ga kaifuku suru yo.',
+      'Kita no michi wo susumu to aoi suishou no Frostbloom no Mori da.',
+    ],
+    am_signpost: [
+      'Murasaki no Kita: Higashi wa Sunbeam Shrine, minami wa Ironcrag no yuki no mine e tsuzuku.',
+    ],
+    fg_signpost: [
+      'Frostbloom no Mori: Minami no Kouyou no Mori to kita no Murasaki Kogen wo musubu koori no michi.',
+    ],
+    sr_signpost: [
+      'Tenkawa no Kawa: Nishi no yuki-yama to higashi no Suishou Kouzan wo musubu ki no hashi.',
     ],
   },
 };
@@ -943,11 +1047,14 @@ export function getStationPromptLabel(
     | 'lighthouse'
     | 'mine_arch'
     | 'torii_gate'
-    | 'sailboat',
+    | 'sailboat'
+    | 'ferry_dock',
   lang: Language
 ): string {
   const t = UI_TEXT[lang];
   switch (kind) {
+    case 'ferry_dock':
+      return lang === 'id' ? 'Dermaga Feri' : lang === 'ja-ro' ? 'Ferry Noriba' : 'Ferry Dock';
     case 'hot_spring':
       return lang === 'id' ? 'Berendam Air Panas' : lang === 'ja-ro' ? 'Onsen ni Hairu' : 'Soak in Hot Spring';
     case 'lighthouse':
@@ -2228,6 +2335,7 @@ export const V4_UI: Record<
     touchToggleOff: string;
     touchSatchel: string;
     touchBuild: string;
+    worldMapBtnTitle: string;
   }
 > = {
   id: {
@@ -2262,6 +2370,7 @@ export const V4_UI: Record<
     touchToggleOff: 'Nyalakan Kontrol Sentuh (HP/Tablet)',
     touchSatchel: 'Tas',
     touchBuild: 'Bangun',
+    worldMapBtnTitle: 'Peta Benua (M)',
   },
   en: {
     camLeftTitle: 'Rotate Camera Left (Q)',
@@ -2295,6 +2404,7 @@ export const V4_UI: Record<
     touchToggleOff: 'Show Touch Controls (Phone/Tablet)',
     touchSatchel: 'Bag',
     touchBuild: 'Build',
+    worldMapBtnTitle: 'World Map (M)',
   },
   'ja-ro': {
     camLeftTitle: 'Camera Hidari Kaiten (Q)',
@@ -2328,6 +2438,7 @@ export const V4_UI: Record<
     touchToggleOff: 'Touch Sousa wo Dasu (Sumaho/Tablet)',
     touchSatchel: 'Kaban',
     touchBuild: 'Kenchiku',
+    worldMapBtnTitle: 'Tairiku Chizu (M)',
   },
 };
 

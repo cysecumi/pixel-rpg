@@ -7,6 +7,8 @@ export type GameScreen =
   | 'MATCH3'
   | 'SATCHEL'
   | 'FAST_TRAVEL'
+  | 'WORLD_MAP'
+  | 'FERRY'
   | 'MERCHANT'
   | 'CITY_SHOP'
   | 'PAUSED'
@@ -24,7 +26,36 @@ export type RegionId =
   | 'sunlit_harbor'
   | 'crystal_mine'
   | 'sakura_springs'
+  | 'amethyst_ridge'
+  | 'snow_peaks'
+  | 'sky_rift_river'
+  | 'caldera_lake'
+  | 'frostbloom_glade'
+  | 'secret_isles'
   | 'homestead_int';
+
+export type SectorId =
+  | 'sector_heartland'
+  | 'sector_amethyst'
+  | 'sector_highlands'
+  | 'sector_amberwood'
+  | 'sector_frostbloom'
+  | 'sector_archipelago';
+
+export interface ChunkCoord {
+  cx: number;
+  cy: number;
+}
+
+export interface SectorDef {
+  id: SectorId;
+  code: 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
+  regions: RegionId[];
+  ambientHex: string;
+  fogHex: string;
+  ferryHub?: { x: number; y: number };
+  waystoneRegion: RegionId;
+}
 
 // Legacy alias kept for v1 save migration compatibility
 export type ZoneId =
@@ -33,7 +64,7 @@ export type ZoneId =
   | 'old_mill_creek'
   | 'sunbeam_shrine';
 
-export type MapScope = 'overworld' | 'homestead_int';
+export type MapScope = 'overworld' | 'homestead_int' | 'building_int';
 
 export type Direction = 'down' | 'up' | 'left' | 'right';
 
@@ -102,7 +133,12 @@ export type TileChar =
   | 'h' // hot spring mineral water (solid)
   | 'A' // sakura cherry-blossom tree (solid)
   | 'q' // crystal mine quartz stone floor
-  | 't'; // sakura terrace wood/stone paving
+  | 't' // sakura terrace wood/stone paving
+  | 'v' // amethyst north violet turf
+  | 'g' // ironcrag highland grey rock floor
+  | 'n' // mountain peak snow
+  | 'i' // frostbloom cyan ice turf
+  | 'r'; // amberwood autumn red-orange turf
 
 export type NpcSpriteRole =
   | 'elder'
@@ -401,7 +437,8 @@ export interface StationDef {
     | 'lighthouse'
     | 'mine_arch'
     | 'torii_gate'
-    | 'sailboat';
+    | 'sailboat'
+    | 'ferry_dock';
   label: string;
   recipeId?: RecipeId;
   shopId?: CityShopId;
@@ -565,11 +602,13 @@ export interface SaveStateV2 {
   festivalComplete: boolean;
 }
 
-export interface SaveState {
+export interface SaveStateV3 {
   version: 3;
   language: Language;
   mapScope: MapScope;
   zone: RegionId;
+  activeBuildingId?: string;
+  overworldReturnZone?: RegionId;
   playerX: number;
   playerY: number;
   playerDir: Direction;
@@ -602,6 +641,10 @@ export interface SaveState {
   cityShopStocks: Record<CityShopId, Record<string, number>>;
   muted: boolean;
   festivalComplete: boolean;
+}
+
+export interface SaveState extends Omit<SaveStateV3, 'version'> {
+  version: 4;
 }
 
 // Match-3 types

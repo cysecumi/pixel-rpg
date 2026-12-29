@@ -209,6 +209,7 @@ export function buildBuilding3D(b: BuildingDef, houseLevel: 1 | 2 | 3 = 1): THRE
         addBox(g, 0.12, 2.2, d - 0.15, sx * ((w - 0.3) / 2), 0.65, 0, sharedMats.std('#d9e2e0'));
       }
       addGableRoof(g, w - 0.1, 0.95, d - 0.1, 2.35, '#89c9db', '#507c8a');
+      addBox(g, 0.85, 1.35, 0.16, 0, 0.65, d / 2 - 0.08, wood);
       tagGlow(addBox(g, 0.24, 0.24, 0.24, 0, 1.75, 0, winMat), 0.3, 2.2);
       break;
     }
@@ -381,6 +382,7 @@ export function buildBuilding3D(b: BuildingDef, houseLevel: 1 | 2 | 3 = 1): THRE
 
     case 'clock_tower': {
       addBox(g, w - 0.15, 6.2, d - 0.15, 0, 0, 0, stone);
+      addBox(g, 1.05, 1.55, 0.22, 0, 0, d / 2 - 0.04, darkWood);
       addBox(g, w + 0.05, 0.45, d + 0.05, 0, 4.1, 0, darkStone);
       const clockMat = sharedMats.glow('clock_face', '#fff9e6', '#ffd97a', 0.45);
       const faceF = addBox(g, 1.2, 1.2, 0.16, 0, 4.5, d / 2 - 0.02, clockMat);
@@ -645,6 +647,7 @@ export function buildStation3D(st: StationDef): THREE.Group {
 
     case 'lighthouse': {
       addBox(g, 3.3, 0.9, 3.3, 0, 0, 0, darkStone);
+      addBox(g, 0.9, 1.3, 0.22, 0, 0, 1.62, darkWood);
       const white = sharedMats.std('#f7f2e8');
       const red = sharedMats.std('#c93b32');
       addBox(g, 2.55, 1.9, 2.55, 0, 0.9, 0, white);
@@ -726,6 +729,21 @@ export function buildStation3D(st: StationDef): THREE.Group {
       addBox(g, 0.2, 1.15, 0.2, -0.55, 0, -0.35, sharedMats.std('#709950'));
       addBox(g, 0.95, 0.14, 0.14, -0.15, 0.92, -0.35, sharedMats.std('#8ab060')).rotation.z = -0.12;
       addBox(g, 0.44, 0.32, 0.44, 0.55, 0, 0.35, sharedMats.std('#d9a96c'));
+      break;
+    }
+
+    case 'ferry_dock': {
+      addBox(g, 0.36, 1.35, 0.36, -0.55, 0, 0, darkWood);
+      addBox(g, 0.36, 1.15, 0.36, 0.55, 0, 0, darkWood);
+      addBox(g, 1.4, 0.18, 0.18, 0, 1.05, 0, wood);
+      addBox(g, 0.12, 1.9, 0.12, -0.55, 1.1, 0, iron);
+      const pennant = addBox(g, 0.65, 0.36, 0.06, -0.18, 2.5, 0, sharedMats.std('#2d7ec4'));
+      g.userData.banner = pennant;
+      tagGlow(
+        addBox(g, 0.24, 0.3, 0.24, 0.55, 1.16, 0, sharedMats.glow('ferry_lantern', '#ffe38a', '#ff9d2b', 0.65)),
+        0.5,
+        2.6
+      );
       break;
     }
   }

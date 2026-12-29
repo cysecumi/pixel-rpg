@@ -19,6 +19,13 @@ import {
   TILE,
 } from './sprites';
 import type { Direction, EmoteType, IngredientId, MaterialId, NpcSpriteRole } from './types';
+import {
+  drawAmberTurfTile,
+  drawAmethystTurfTile,
+  drawFrostTurfTile,
+  drawHighlandRockTile,
+  drawSnowTile,
+} from './worldTexturesBiome';
 
 function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
@@ -196,7 +203,12 @@ export type TerrainTexKey =
   | 'cliff'
   | 'quartz'
   | 'sakuraPaving'
-  | 'hotSpring';
+  | 'hotSpring'
+  | 'amethyst'
+  | 'highlandRock'
+  | 'snow'
+  | 'frostTurf'
+  | 'amberTurf';
 
 export class TextureLibrary3D {
   private disposables: THREE.Texture[] = [];
@@ -233,6 +245,11 @@ export class TextureLibrary3D {
       quartz: this.makeTile((ctx) => drawQuartzTile(ctx, 3)),
       sakuraPaving: this.makeTile((ctx) => drawSakuraPavingTile(ctx, 2)),
       hotSpring: this.makeTile((ctx) => drawHotSpringTile(ctx), true),
+      amethyst: this.makeTile((ctx) => drawAmethystTurfTile(ctx, 2)),
+      highlandRock: this.makeTile((ctx) => drawHighlandRockTile(ctx, 3)),
+      snow: this.makeTile((ctx) => drawSnowTile(ctx, 3)),
+      frostTurf: this.makeTile((ctx) => drawFrostTurfTile(ctx, 2)),
+      amberTurf: this.makeTile((ctx) => drawAmberTurfTile(ctx, 2)),
     };
 
     this.shadowTex = this.createContactShadow();

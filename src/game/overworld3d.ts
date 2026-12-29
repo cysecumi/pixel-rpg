@@ -40,10 +40,18 @@ import {
   sharedMats,
 } from './models3d';
 import { type TerrainTexKey, TextureLibrary3D } from './textures3d';
+import {
+  buildBuildingInteriorProps3D,
+  ENTERABLE_BUILDINGS_LIST,
+  getBuildingInterior,
+  type BuildingInteriorDef,
+  type InteriorInteractDef,
+} from './buildingInteriors';
 import type {
   Direction,
   EmoteType,
   FurnitureId,
+  MapScope,
   NpcDef,
   PickupDef,
   PlacedItem,
@@ -51,7 +59,17 @@ import type {
   ResourceNodeDef,
   SaveState,
   StationDef,
+  TileChar,
 } from './types';
+import {
+  chunkKey,
+  getActiveChunkCoords,
+  getChunkBounds,
+  getSectorAt,
+  parseChunkKey,
+  shiftCoord,
+  tileToChunk,
+} from './worldChunks';
 import {
   getRegionAt,
   getTileHeight,
@@ -64,12 +82,24 @@ import {
   WORLD_MAP,
   WORLD_W,
 } from './worldMap';
+import { BIOME_MINIMAP_COLORS } from './worldTexturesBiome';
 
 export interface InteractPrompt {
   label: string;
   targetX: number;
   targetY: number;
-  kind: 'npc' | 'station' | 'gate' | 'resource' | 'puzzle' | 'crop' | 'furniture' | 'merchant';
+  kind:
+    | 'npc'
+    | 'station'
+    | 'gate'
+    | 'resource'
+    | 'puzzle'
+    | 'crop'
+    | 'furniture'
+    | 'merchant'
+    | 'building_door'
+    | 'building_exit'
+    | 'building_prop';
   npc?: NpcDef;
   station?: StationDef;
   gateId?: string;
@@ -78,6 +108,8 @@ export interface InteractPrompt {
   puzzle?: PuzzleEntity;
   cropPos?: { x: number; y: number };
   furnitureItem?: PlacedItem;
+  buildingId?: string;
+  buildingInteract?: InteriorInteractDef;
 }
 
 export interface OverworldCallbacks {
@@ -208,6 +240,16 @@ function tileCharToTex(ch: string): TerrainTexKey | null {
       return 'sakuraPaving';
     case 'h':
       return 'hotSpring';
+    case 'v':
+      return 'amethyst';
+    case 'g':
+      return 'highlandRock';
+    case 'n':
+      return 'snow';
+    case 'i':
+      return 'frostTurf';
+    case 'r':
+      return 'amberTurf';
     case 'I':
       return 'intFloor';
     case 'R':
@@ -237,7 +279,15 @@ export class OverworldEngine3D {
 
   // Groups
   private overworldGroup = new THREE.Group();
+  private chunkContainer = new THREE.Group();
+  private loadedChunks = new Map<string, THREE.Group>();
+  private lastChunkKey = '';
+  private terrainMats = new Map<TerrainTexKey, THREE.MeshLambertMaterial>();
   private interiorGroup = new THREE.Group();
+  private buildingInteriorGroup = new THREE.Group();
+  private builtBuildingId: string | null = null;
+  private buildingAnimSpins: THREE.Object3D[] = [];
+  private buildingAnimFloats: THREE.Object3D[] = [];
   private dynamicOverworld = new THREE.Group();
   private dynamicInterior = new THREE.Group();
 
@@ -347,7 +397,7 @@ export class OverworldEngine3D {
 
     this.initRenderer();
     this.initScene();
-    this.buildTerrain();
+    this.updateChunkStreaming(true);
     this.buildInterior();
     this.buildWorldProps();
     this.initPlayer();
@@ -426,6 +476,7 @@ export class OverworldEngine3D {
     }
 
     this.scene.add(this.overworldGroup);
+    this.overworldGroup.add(this.chunkContainer);
     this.overworldGroup.add(this.dynamicOverworld);
     this.overworldGroup.add(this.furnitureGroupExt);
     this.overworldGroup.add(this.sluiceBridgeGroup);
@@ -435,11 +486,15 @@ export class OverworldEngine3D {
     this.interiorGroup.add(this.dynamicInterior);
     this.interiorGroup.add(this.furnitureGroupInt);
 
+    this.buildingInteriorGroup.visible = false;
+    this.scene.add(this.buildingInteriorGroup);
+
     // Build sluice gate stepping bridge (shown when mill_sluice_open is true)
     const bridgeMat = sharedMats.std('#b8b0a0', { roughness: 0.9 });
     for (const [bx, by] of [[69, 39], [70, 39], [71, 39]]) {
+      const sp = shiftCoord('old_mill_creek', bx, by);
       const step = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.34, 0.96), bridgeMat);
-      step.position.set(bx, 0.14, by);
+      step.position.set(sp.x, 0.14, sp.y);
       step.receiveShadow = true;
       this.sluiceBridgeGroup.add(step);
     }
@@ -452,15 +507,66 @@ export class OverworldEngine3D {
       opacity: 0.45,
       depthWrite: false,
     });
+    const rayPos1 = shiftCoord('herb_meadow', 17, 40);
+    const rayPos2 = shiftCoord('herb_meadow', 19, 41);
     const ray1 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 2.2), rayMat);
-    ray1.position.set(17, getTileHeight(17, 40) + 0.85, 40);
+    ray1.position.set(rayPos1.x, getTileHeight(rayPos1.x, rayPos1.y) + 0.85, rayPos1.y);
     const ray2 = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.14, 0.28), rayMat);
-    ray2.position.set(19, getTileHeight(19, 41) + 0.85, 41);
+    ray2.position.set(rayPos2.x, getTileHeight(rayPos2.x, rayPos2.y) + 0.85, rayPos2.y);
     this.sunBeamGroup.add(ray1, ray2);
     this.sunBeamGroup.visible = false;
   }
 
-  private buildTerrain() {
+  private getTerrainMat(key: TerrainTexKey): THREE.MeshLambertMaterial {
+    let mat = this.terrainMats.get(key);
+    if (!mat) {
+      mat = new THREE.MeshLambertMaterial({ map: this.tex.terrain[key] });
+      this.terrainMats.set(key, mat);
+    }
+    return mat;
+  }
+
+  private disposeChunkGroup(grp: THREE.Group) {
+    grp.traverse((child) => {
+      if ((child as THREE.InstancedMesh).isInstancedMesh) {
+        (child as THREE.InstancedMesh).dispose();
+      }
+    });
+  }
+
+  private updateChunkStreaming(force = false) {
+    if (this.save.mapScope !== 'overworld' && !force) return;
+    const radius = this.isSoftwareGl ? 1 : 2; // 3x3 on software GL, 5x5 on hardware GPU
+    const center = tileToChunk(this.px, this.py);
+    const ck = chunkKey(center.cx, center.cy);
+    if (!force && ck === this.lastChunkKey) return;
+    this.lastChunkKey = ck;
+
+    // Unload & dispose GPU instance buffers for chunks outside active radius
+    this.loadedChunks.forEach((grp, key) => {
+      const c = parseChunkKey(key);
+      if (Math.max(Math.abs(c.cx - center.cx), Math.abs(c.cy - center.cy)) > radius) {
+        this.chunkContainer.remove(grp);
+        this.disposeChunkGroup(grp);
+        this.loadedChunks.delete(key);
+      }
+    });
+
+    // Build any newly visible 20x20 chunks around player
+    const active = getActiveChunkCoords(this.px, this.py, radius);
+    for (const c of active) {
+      const key = chunkKey(c.cx, c.cy);
+      if (!this.loadedChunks.has(key)) {
+        const grp = this.buildChunkGroup(c.cx, c.cy);
+        this.chunkContainer.add(grp);
+        this.loadedChunks.set(key, grp);
+      }
+    }
+  }
+
+  private buildChunkGroup(cx: number, cy: number): THREE.Group {
+    const grp = new THREE.Group();
+    const { x0, y0, x1, y1 } = getChunkBounds(cx, cy);
     const buckets = new Map<TerrainTexKey, Array<{ x: number; z: number; h: number }>>();
     const oakCoords: Array<{ x: number; z: number; h: number }> = [];
     const pineCoords: Array<{ x: number; z: number; h: number }> = [];
@@ -469,9 +575,10 @@ export class OverworldEngine3D {
     const fenceCoords: Array<{ x: number; z: number; h: number }> = [];
     const stoneWallCoords: Array<{ x: number; z: number; h: number }> = [];
 
-    for (let y = 0; y < WORLD_H; y++) {
+    for (let y = y0; y < y1; y++) {
       const row = WORLD_MAP.grid[y];
-      for (let x = 0; x < WORLD_W; x++) {
+      if (!row) continue;
+      for (let x = x0; x < x1; x++) {
         const ch = row[x];
         const key = tileCharToTex(ch);
         const h = getTileHeight(x, y, 'overworld');
@@ -496,9 +603,7 @@ export class OverworldEngine3D {
     const unitBox = sharedGeos.box(1, 1, 1);
 
     buckets.forEach((items, key) => {
-      const mat = new THREE.MeshLambertMaterial({
-        map: this.tex.terrain[key],
-      });
+      const mat = this.getTerrainMat(key);
       const im = new THREE.InstancedMesh(unitBox, mat, items.length);
       items.forEach((it, i) => {
         const tall = Math.max(0.2, it.h - baseFloor);
@@ -506,7 +611,15 @@ export class OverworldEngine3D {
         _scale.set(1.005, tall, 1.005);
         _mat4.compose(_vec3A, _quat.identity(), _scale);
         im.setMatrixAt(i, _mat4);
-        if (key === 'grass' || key === 'moss' || key === 'wildflower') {
+        if (
+          key === 'grass' ||
+          key === 'moss' ||
+          key === 'wildflower' ||
+          key === 'amethyst' ||
+          key === 'frostTurf' ||
+          key === 'amberTurf' ||
+          key === 'highlandRock'
+        ) {
           const shade = ((it.x * 7 + it.z * 13) % 5) * 0.02;
           _color.setRGB(1 - shade, 1 - shade * 0.5, 1 - shade);
           im.setColorAt(i, _color);
@@ -515,15 +628,13 @@ export class OverworldEngine3D {
       im.instanceMatrix.needsUpdate = true;
       if (im.instanceColor) im.instanceColor.needsUpdate = true;
       im.computeBoundingSphere();
-      this.overworldGroup.add(im);
+      grp.add(im);
     });
 
-    // Instanced Voxel-Pixel Trees
-    this.addInstancedTrees(oakCoords, 'oak');
-    this.addInstancedTrees(pineCoords, 'pine');
-    this.addInstancedTrees(sakuraCoords, 'sakura');
+    this.addInstancedTrees(oakCoords, 'oak', grp);
+    this.addInstancedTrees(pineCoords, 'pine', grp);
+    this.addInstancedTrees(sakuraCoords, 'sakura', grp);
 
-    // Instanced Hedges, Fences, Stone Walls
     if (hedgeCoords.length > 0) {
       const hMat = sharedMats.std('#356b3a');
       const im = new THREE.InstancedMesh(sharedGeos.box(0.96, 1.15, 0.96), hMat, hedgeCoords.length);
@@ -534,7 +645,7 @@ export class OverworldEngine3D {
       });
       im.instanceMatrix.needsUpdate = true;
       im.computeBoundingSphere();
-      this.overworldGroup.add(im);
+      grp.add(im);
     }
 
     if (fenceCoords.length > 0) {
@@ -547,7 +658,7 @@ export class OverworldEngine3D {
       });
       im.instanceMatrix.needsUpdate = true;
       im.computeBoundingSphere();
-      this.overworldGroup.add(im);
+      grp.add(im);
     }
 
     if (stoneWallCoords.length > 0) {
@@ -560,13 +671,18 @@ export class OverworldEngine3D {
       });
       im.instanceMatrix.needsUpdate = true;
       im.computeBoundingSphere();
-      this.overworldGroup.add(im);
+      grp.add(im);
     }
+
+    return grp;
   }
 
-  private addInstancedTrees(coords: Array<{ x: number; z: number; h: number }>, kind: 'oak' | 'pine' | 'sakura') {
+  private addInstancedTrees(
+    coords: Array<{ x: number; z: number; h: number }>,
+    kind: 'oak' | 'pine' | 'sakura',
+    targetGroup: THREE.Group
+  ) {
     if (coords.length === 0) return;
-    // Blocky voxel trunks & stacked foliage cubes (12 triangles per block!)
     const trunkGeo = sharedGeos.box(0.32, kind === 'pine' ? 1.1 : 1.0, 0.32);
     const trunkMat = sharedMats.std(kind === 'pine' ? '#4a3220' : kind === 'sakura' ? '#5c3c36' : '#6e472c');
     const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, coords.length);
@@ -591,6 +707,7 @@ export class OverworldEngine3D {
 
     coords.forEach((it, i) => {
       const varScale = 0.88 + ((it.x * 11 + it.z * 7) % 5) * 0.07;
+      const sectorId = getSectorAt(it.x, it.z).id;
       _vec3A.set(it.x, it.h + 0.5 * varScale, it.z);
       _scale.set(varScale, varScale, varScale);
       _mat4.compose(_vec3A, _quat.identity(), _scale);
@@ -600,12 +717,27 @@ export class OverworldEngine3D {
       _scale.set(varScale, varScale * (kind === 'sakura' ? 0.84 : 1.0), varScale);
       _mat4.compose(_vec3A, _quat.identity(), _scale);
       crowns.setMatrixAt(i, _mat4);
-      if (kind === 'sakura' && i % 3 === 0) {
-        _color.set('#ffb8cf');
+
+      if (kind === 'sakura') {
+        if (sectorId === 'sector_amethyst') _color.set('#b47de0');
+        else if (i % 3 === 0) _color.set('#ffb8cf');
+        else _color.set('#ffffff');
         crowns.setColorAt(i, _color);
+      } else if (sectorId === 'sector_amberwood') {
+        _color.set(i % 2 === 0 ? '#d96b27' : '#b83b28');
+        crowns.setColorAt(i, _color);
+        tops.setColorAt(i, _color);
+      } else if (sectorId === 'sector_frostbloom') {
+        _color.set('#7be0e3');
+        crowns.setColorAt(i, _color);
+        tops.setColorAt(i, _color);
       } else if (kind === 'oak' && i % 5 === 0) {
         _color.set('#559e4c');
         crowns.setColorAt(i, _color);
+      } else if (kind === 'oak' || kind === 'pine') {
+        _color.set('#ffffff');
+        crowns.setColorAt(i, _color);
+        tops.setColorAt(i, _color);
       }
 
       _vec3A.set(
@@ -621,10 +753,11 @@ export class OverworldEngine3D {
     crowns.instanceMatrix.needsUpdate = true;
     tops.instanceMatrix.needsUpdate = true;
     if (crowns.instanceColor) crowns.instanceColor.needsUpdate = true;
+    if (tops.instanceColor) tops.instanceColor.needsUpdate = true;
     trunks.computeBoundingSphere();
     crowns.computeBoundingSphere();
     tops.computeBoundingSphere();
-    this.overworldGroup.add(trunks, crowns, tops);
+    targetGroup.add(trunks, crowns, tops);
   }
 
   private buildInterior() {
@@ -662,7 +795,7 @@ export class OverworldEngine3D {
     this.interiorGroup.visible = false;
   }
 
-  private collectGlows(obj: THREE.Object3D) {
+  private collectGlows(obj: THREE.Object3D, collectAnimated = true) {
     obj.traverse((child) => {
       if (child.userData?.glow) {
         const mesh = child as THREE.Mesh;
@@ -676,6 +809,7 @@ export class OverworldEngine3D {
           });
         }
       }
+      if (!collectAnimated) return;
       if (child.userData?.windmillSails) this.animWindmills.push(child.userData.windmillSails);
       if (child.userData?.floatCrystal) this.animFloatCrystals.push(child.userData.floatCrystal);
       if (child.userData?.flame) this.animFlames.push(child.userData.flame);
@@ -688,6 +822,57 @@ export class OverworldEngine3D {
         });
       }
     });
+  }
+
+  private rebuildBuildingInterior(def: BuildingInteriorDef) {
+    while (this.buildingInteriorGroup.children.length > 0) {
+      const c = this.buildingInteriorGroup.children[0];
+      this.buildingInteriorGroup.remove(c);
+      disposeObject3D(c);
+    }
+    this.buildingAnimSpins = [];
+    this.buildingAnimFloats = [];
+    this.builtBuildingId = def.id;
+
+    const unit = sharedGeos.box(1, 1, 1);
+    const bMats = new Map<TerrainTexKey, THREE.MeshLambertMaterial>();
+    const rows = def.grid.length;
+    for (let y = 0; y < rows; y++) {
+      const row = def.grid[y];
+      for (let x = 0; x < row.length; x++) {
+        const ch = row[x];
+        const key = tileCharToTex(ch) ?? 'intFloor';
+        const isWall = ch === 'W';
+        const wallH = def.id === 'castle_keep' ? 3.2 : 2.6;
+        const h = isWall ? wallH : 0.35;
+        let tileMat = bMats.get(key);
+        if (!tileMat) {
+          tileMat = new THREE.MeshLambertMaterial({ map: this.tex.terrain[key] });
+          bMats.set(key, tileMat);
+        }
+        const m = new THREE.Mesh(unit, tileMat);
+        m.scale.set(1.01, h, 1.01);
+        m.position.set(x, isWall ? h / 2 : -0.175, y);
+        this.buildingInteriorGroup.add(m);
+      }
+    }
+
+    // Exit doormat marker
+    const exitMat = new THREE.Mesh(
+      sharedGeos.box(Math.max(1.6, def.exitW - 0.1), 0.06, 0.8),
+      sharedMats.std('#e59a24')
+    );
+    exitMat.position.set(def.exitX + (def.exitW - 1) / 2, 0.04, def.exitY - 0.3);
+    this.buildingInteriorGroup.add(exitMat);
+
+    // Interior furniture, props & landmarks
+    const propsGrp = buildBuildingInteriorProps3D(def);
+    this.collectGlows(propsGrp, false);
+    propsGrp.traverse((child) => {
+      if (child.userData?.windmillSails) this.buildingAnimSpins.push(child.userData.windmillSails);
+      if (child.userData?.floatCrystal) this.buildingAnimFloats.push(child.userData.floatCrystal);
+    });
+    this.buildingInteriorGroup.add(propsGrp);
   }
 
   private buildWorldProps() {
@@ -932,6 +1117,10 @@ export class OverworldEngine3D {
     this.renderer.domElement.removeEventListener('webglcontextlost', this.boundLost);
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.boundRestored);
 
+    this.loadedChunks.forEach((grp) => this.disposeChunkGroup(grp));
+    this.loadedChunks.clear();
+    this.terrainMats.forEach((mat) => mat.dispose());
+    this.terrainMats.clear();
     disposeObject3D(this.scene);
     this.ghostValidMat.dispose();
     this.ghostBadMat.dispose();
@@ -949,7 +1138,7 @@ export class OverworldEngine3D {
     x: number,
     y: number,
     dir: Direction = 'down',
-    scope: 'overworld' | 'homestead_int' = this.save.mapScope
+    scope: MapScope = this.save.mapScope
   ) {
     this.px = x;
     this.py = y;
@@ -957,10 +1146,13 @@ export class OverworldEngine3D {
     const h = getTileHeight(x, y, scope);
     this.camFocus.set(x, h + 0.5, y);
     this.playerGroup.position.set(x, h, y);
+    this.updateChunkStreaming(false);
   }
 
   public setSave(next: SaveState) {
-    const scopeChanged = next.mapScope !== this.save.mapScope;
+    const scopeChanged =
+      next.mapScope !== this.save.mapScope ||
+      (next.mapScope === 'building_int' && next.activeBuildingId !== this.save.activeBuildingId);
     const langChanged = next.language !== this.save.language;
     this.save = next;
 
@@ -971,6 +1163,7 @@ export class OverworldEngine3D {
       const h = getTileHeight(this.px, this.py, next.mapScope);
       this.camFocus.set(this.px, h + 0.5, this.py);
       this.playerGroup.position.set(this.px, h, this.py);
+      this.updateChunkStreaming(false);
     }
 
     if (langChanged) {
@@ -1048,7 +1241,9 @@ export class OverworldEngine3D {
     _ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     _ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     _raycaster.setFromCamera(_ndc, this.camera);
-    const groundY = this.save.mapScope === 'homestead_int' ? 0 : getTileHeight(15, 62);
+    const homesteadSample = shiftCoord('player_homestead', 15, 62);
+    const groundY =
+      this.save.mapScope !== 'overworld' ? 0 : getTileHeight(homesteadSample.x, homesteadSample.y);
     _groundPlane.set(new THREE.Vector3(0, 1, 0), -groundY);
     if (_raycaster.ray.intersectPlane(_groundPlane, _vec3A)) {
       this.hoverTile = { x: Math.round(_vec3A.x), y: Math.round(_vec3A.z) };
@@ -1074,12 +1269,13 @@ export class OverworldEngine3D {
 
   public enterHouse() {
     sound.click();
+    const ret = shiftCoord('player_homestead', 13, 60);
     const next: SaveState = {
       ...this.save,
       mapScope: 'homestead_int',
       zone: 'homestead_int',
-      overworldReturnX: 13,
-      overworldReturnY: 60,
+      overworldReturnX: ret.x,
+      overworldReturnY: ret.y,
       playerX: 5.5,
       playerY: 6.2,
       playerDir: 'up',
@@ -1096,13 +1292,69 @@ export class OverworldEngine3D {
     );
   }
 
-  public exitHouse() {
+  public enterBuilding(buildingId: string) {
+    const def = getBuildingInterior(buildingId);
+    if (!def) return;
     sound.click();
-    const rx = this.save.overworldReturnX || 13;
-    const ry = this.save.overworldReturnY || 60;
+    const next: SaveState = {
+      ...this.save,
+      mapScope: 'building_int',
+      activeBuildingId: def.id,
+      zone: def.regionId,
+      overworldReturnZone: def.regionId,
+      overworldReturnX: def.overworldDoor.returnX,
+      overworldReturnY: def.overworldDoor.returnY,
+      playerX: def.spawnX,
+      playerY: def.spawnY,
+      playerDir: 'up',
+    };
+    this.px = next.playerX;
+    this.py = next.playerY;
+    this.dir = 'up';
+    this.save = next;
+    this.cb.onStateChange(next);
+    this.syncWorldEntities(true);
+    this.cb.onZoneBanner(def.title[next.language], def.subtitle[next.language]);
+  }
+
+  public exitBuilding() {
+    sound.click();
+    const def = getBuildingInterior(this.save.activeBuildingId);
+    const fallbackVillage = shiftCoord('village_square', 44, 34);
+    const rx = this.save.overworldReturnX || def?.overworldDoor.returnX || fallbackVillage.x;
+    const ry = this.save.overworldReturnY || def?.overworldDoor.returnY || fallbackVillage.y;
+    const returnZone = this.save.overworldReturnZone ?? def?.regionId ?? this.save.zone;
     const next: SaveState = {
       ...this.save,
       mapScope: 'overworld',
+      activeBuildingId: undefined,
+      zone: returnZone,
+      playerX: rx,
+      playerY: ry,
+      playerDir: 'down',
+    };
+    this.px = rx;
+    this.py = ry;
+    this.dir = 'down';
+    this.save = next;
+    this.updateChunkStreaming(false);
+    this.cb.onStateChange(next);
+    this.syncWorldEntities(true);
+    this.cb.onZoneBanner(
+      REGION_NAMES[next.language][returnZone],
+      ZONE_SUBTITLES[next.language][returnZone]
+    );
+  }
+
+  public exitHouse() {
+    sound.click();
+    const fallbackHome = shiftCoord('player_homestead', 13, 60);
+    const rx = this.save.overworldReturnX || fallbackHome.x;
+    const ry = this.save.overworldReturnY || fallbackHome.y;
+    const next: SaveState = {
+      ...this.save,
+      mapScope: 'overworld',
+      activeBuildingId: undefined,
       zone: 'player_homestead',
       playerX: rx,
       playerY: ry,
@@ -1112,6 +1364,7 @@ export class OverworldEngine3D {
     this.py = ry;
     this.dir = 'down';
     this.save = next;
+    this.updateChunkStreaming(false);
     this.cb.onStateChange(next);
     this.syncWorldEntities(true);
     this.cb.onZoneBanner(
@@ -1171,21 +1424,8 @@ export class OverworldEngine3D {
     for (let y = 0; y < WORLD_H; y++) {
       const row = WORLD_MAP.grid[y];
       for (let x = 0; x < WORLD_W; x++) {
-        const ch = row[x];
-        if (ch === 'o') ctx.fillStyle = '#1d5d8c';
-        else if (ch === 'w') ctx.fillStyle = '#3b88bd';
-        else if (ch === 'h') ctx.fillStyle = '#62d1d4';
-        else if (ch === 's') ctx.fillStyle = '#e6cf99';
-        else if (ch === 'K') ctx.fillStyle = '#5c564f';
-        else if (ch === 'q') ctx.fillStyle = '#7b8a9e';
-        else if (ch === 't') ctx.fillStyle = '#e8d8d5';
-        else if (ch === 'A') ctx.fillStyle = '#f59cb4';
-        else if (ch === 'u') ctx.fillStyle = '#e0d6be';
-        else if (ch === 'm') ctx.fillStyle = '#385c38';
-        else if (ch === 'T' || ch === 'P') ctx.fillStyle = '#295732';
-        else if (ch === 'p' || ch === 'c') ctx.fillStyle = '#cfb486';
-        else if (ch === 'd' || ch === 'b') ctx.fillStyle = '#9e6b3f';
-        else ctx.fillStyle = '#689e4f';
+        const ch = row[x] as TileChar;
+        ctx.fillStyle = BIOME_MINIMAP_COLORS[ch] ?? '#689e4f';
         ctx.fillRect(x, y, 1, 1);
       }
     }
@@ -1209,6 +1449,27 @@ export class OverworldEngine3D {
       const py = (this.py / INT_H) * ch;
       ctx.fillStyle = '#ffe566';
       ctx.fillRect(px - 3, py - 3, 6, 6);
+      return;
+    }
+
+    if (this.save.mapScope === 'building_int') {
+      const def = getBuildingInterior(this.save.activeBuildingId);
+      if (def) {
+        const rows = def.grid.length;
+        const cols = def.grid[0]?.length ?? 11;
+        const sx = cw / cols;
+        const sy = ch / rows;
+        for (let y = 0; y < rows; y++) {
+          for (let x = 0; x < cols; x++) {
+            const c = def.grid[y][x];
+            ctx.fillStyle =
+              c === 'W' ? '#3d2c22' : c === 'R' ? '#b33939' : c === 'u' ? '#dfd5bd' : '#a87b4e';
+            ctx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy));
+          }
+        }
+        ctx.fillStyle = '#ffe566';
+        ctx.fillRect(this.px * sx - 3, this.py * sy - 3, 6, 6);
+      }
       return;
     }
 
@@ -1241,9 +1502,17 @@ export class OverworldEngine3D {
   // =========================================================================
 
   private syncWorldEntities(forceRebuild: boolean) {
-    const isInt = this.save.mapScope === 'homestead_int';
-    this.overworldGroup.visible = !isInt;
-    this.interiorGroup.visible = isInt;
+    const scope = this.save.mapScope;
+    this.overworldGroup.visible = scope === 'overworld';
+    this.interiorGroup.visible = scope === 'homestead_int';
+    this.buildingInteriorGroup.visible = scope === 'building_int';
+
+    if (scope === 'building_int') {
+      const def = getBuildingInterior(this.save.activeBuildingId);
+      if (def && (this.builtBuildingId !== def.id || forceRebuild)) {
+        this.rebuildBuildingInterior(def);
+      }
+    }
 
     // House upgrade visual swap!
     if (this.save.house.level !== this.houseLevelBuilt) {
@@ -1457,6 +1726,16 @@ export class OverworldEngine3D {
         const def = FURNITURE[p.furnitureId];
         return !def.walkable && p.x === tx && p.y === ty;
       });
+    }
+
+    if (scope === 'building_int') {
+      const def = getBuildingInterior(this.save.activeBuildingId);
+      if (!def) return true;
+      const ch = def.grid[ty]?.[tx];
+      if (!ch || SOLID_TILES.has(ch)) return true;
+      return def.props.some(
+        (p) => p.solid && Math.abs(p.x - tx) < 0.7 && Math.abs(p.y - ty) < 0.7
+      );
     }
 
     if (tx < 0 || ty < 0 || tx >= WORLD_W || ty >= WORLD_H) return true;
@@ -1680,11 +1959,18 @@ export class OverworldEngine3D {
         this.tryPushCrate(0, Math.sign(moveZ));
       }
 
-      // Trigger cottage door entry / exit automatically when stepping onto threshold
+      // Trigger door entry / exit automatically when stepping onto threshold
       if (this.save.mapScope === 'overworld') {
-        if (Math.hypot(this.px - 13, this.py - 59.35) < 0.72 && moveZ < -0.1) {
+        const houseDoor = shiftCoord('player_homestead', 13, 59.35);
+        if (Math.hypot(this.px - houseDoor.x, this.py - houseDoor.y) < 0.72 && moveZ < -0.1) {
           this.enterHouse();
           return;
+        }
+        for (const b of ENTERABLE_BUILDINGS_LIST) {
+          if (Math.hypot(this.px - b.overworldDoor.x, this.py - b.overworldDoor.y) < 0.78 && moveZ < -0.1) {
+            this.enterBuilding(b.id);
+            return;
+          }
         }
         // Detect region change for banner + waystone unlock
         const reg = getRegionAt(Math.round(this.px), Math.round(this.py));
@@ -1699,9 +1985,20 @@ export class OverworldEngine3D {
             ZONE_SUBTITLES[this.save.language][reg]
           );
         }
-      } else {
+      } else if (this.save.mapScope === 'homestead_int') {
         if (this.py >= INTERIOR_EXIT.y - 0.15 && this.px >= INTERIOR_EXIT.x - 0.2 && this.px <= INTERIOR_EXIT.x + 1.2) {
           this.exitHouse();
+          return;
+        }
+      } else if (this.save.mapScope === 'building_int') {
+        const def = getBuildingInterior(this.save.activeBuildingId);
+        if (
+          def &&
+          this.py >= def.exitY - 0.18 &&
+          this.px >= def.exitX - 0.35 &&
+          this.px <= def.exitX + def.exitW - 0.65
+        ) {
+          this.exitBuilding();
           return;
         }
       }
@@ -1715,6 +2012,9 @@ export class OverworldEngine3D {
       if (this.elapsed - this.lastSavedPosAt > 1.2) {
         this.lastSavedPosAt = this.elapsed;
         this.save = { ...this.save, playerX: this.px, playerY: this.py, playerDir: this.dir };
+      }
+      if (this.save.mapScope === 'overworld') {
+        this.updateChunkStreaming(false);
       }
     }
 
@@ -1929,21 +2229,37 @@ export class OverworldEngine3D {
     this.animLighthouseBeams.forEach(({ group }) => {
       group.rotation.y += dt * 0.65;
     });
+    if (this.save.mapScope === 'building_int') {
+      this.buildingAnimSpins.forEach((s) => {
+        s.rotation.z -= dt * 0.9;
+      });
+      this.buildingAnimFloats.forEach((c, i) => {
+        c.rotation.y += dt * 1.4;
+        c.position.y = 1.45 + Math.sin(this.elapsed * 2.5 + i) * 0.12;
+      });
+    }
     if (this.merchantGroup.visible) {
       this.merchantSprite.rotation.y = this.camYaw;
     }
   }
 
   private updateDayNightLighting() {
-    if (this.save.mapScope === 'homestead_int') {
-      _color.set('#2c2019');
+    if (this.save.mapScope !== 'overworld') {
+      const def = this.save.mapScope === 'building_int' ? getBuildingInterior(this.save.activeBuildingId) : null;
+      _color.set(def?.bgColor ?? '#2c2019');
       this.scene.background = _color;
       this.fog.color.copy(_color);
       this.fog.density = 0.015;
       this.hemiLight.intensity = 1.1;
+      this.hemiLight.color.set('#ffeacc');
+      this.sunLight.position.set(this.px + 6, 15, this.py + 8);
+      this.sunLight.target.position.set(this.px, 0, this.py);
       this.sunLight.intensity = 1.05;
       this.sunLight.color.set('#ffe4b8');
       this.lanternPool.forEach((p) => (p.visible = false));
+      for (const gt of this.glowTargets) {
+        gt.mat.emissiveIntensity = gt.day + (gt.night - gt.day) * 0.75;
+      }
       return;
     }
 
@@ -1967,6 +2283,10 @@ export class OverworldEngine3D {
     const g = skyDay.y * (1 - nightFactor) + skyNight.y * nightFactor + (skyDusk.y - skyDay.y) * golden * 0.65;
     const b = skyDay.z * (1 - nightFactor) + skyNight.z * nightFactor + (skyDusk.z - skyDay.z) * golden * 0.65;
     _color.setRGB(Math.max(0.04, Math.min(1, r)), Math.max(0.06, Math.min(1, g)), Math.max(0.14, Math.min(1, b)));
+    // Subtle per-sector atmospheric fog tint during daytime/dusk
+    const sector = getSectorAt(this.px, this.py);
+    const secFog = new THREE.Color(sector.fogHex);
+    _color.lerp(secFog, 0.22 * (1 - nightFactor));
     this.scene.background = _color;
     this.fog.color.copy(_color);
     this.fog.density = 0.0085 + nightFactor * 0.008;
@@ -2085,8 +2405,9 @@ export class OverworldEngine3D {
     this.camFocus.y = THREE.MathUtils.damp(this.camFocus.y, tgtY, 8, dt);
     this.camFocus.z = THREE.MathUtils.damp(this.camFocus.z, tgtZ, 8, dt);
 
-    const dist = this.save.mapScope === 'homestead_int' ? 12.5 : 17.5;
-    const height = this.save.mapScope === 'homestead_int' ? 11.0 : 13.8;
+    const isCastle = this.save.mapScope === 'building_int' && this.save.activeBuildingId === 'castle_keep';
+    const dist = this.save.mapScope !== 'overworld' ? (isCastle ? 15.5 : 12.5) : 17.5;
+    const height = this.save.mapScope !== 'overworld' ? (isCastle ? 13.0 : 11.0) : 13.8;
     this.camera.position.set(
       this.camFocus.x + Math.sin(this.camYaw) * dist,
       this.camFocus.y + height,
@@ -2119,6 +2440,34 @@ export class OverworldEngine3D {
           });
         }
       }
+    } else if (this.save.mapScope === 'building_int') {
+      const def = getBuildingInterior(this.save.activeBuildingId);
+      if (def) {
+        for (const it of def.interactables) {
+          consider(it.x, it.y, {
+            label: it.label[lang],
+            targetX: it.x,
+            targetY: it.y,
+            kind: 'building_prop',
+            buildingId: def.id,
+            buildingInteract: it,
+          });
+        }
+        const ex = def.exitX + (def.exitW - 1) / 2;
+        const ey = def.exitY - 0.5;
+        consider(
+          ex,
+          ey,
+          {
+            label: lang === 'id' ? 'Keluar Bangunan' : lang === 'ja-ro' ? 'Soto e Deru' : 'Exit Building',
+            targetX: ex,
+            targetY: ey,
+            kind: 'building_exit',
+            buildingId: def.id,
+          },
+          1.6
+        );
+      }
     } else {
       // Merchant caravan
       if (this.save.merchant?.active) {
@@ -2149,8 +2498,30 @@ export class OverworldEngine3D {
         }
       }
 
-      // Stations (Market stalls, cauldrons, waystones, Lighthouse, Sailboats, Torii, Hot Spring, Mine!)
+      // Enterable building & castle front doors
+      for (const b of ENTERABLE_BUILDINGS_LIST) {
+        consider(
+          b.overworldDoor.x,
+          b.overworldDoor.y,
+          {
+            label:
+              lang === 'id'
+                ? `Masuk: ${b.title.id}`
+                : lang === 'ja-ro'
+                ? `Hairu: ${b.title['ja-ro']}`
+                : `Enter: ${b.title.en}`,
+            targetX: b.overworldDoor.x,
+            targetY: b.overworldDoor.y,
+            kind: 'building_door',
+            buildingId: b.id,
+          },
+          1.8
+        );
+      }
+
+      // Stations (Market stalls, cauldrons, waystones, Sailboats, Torii, Hot Spring, Mine!)
       for (const st of WORLD_MAP.stations) {
+        if (st.kind === 'lighthouse') continue;
         const lbl =
           st.kind === 'city_shop' && st.shopId
             ? CITY_SHOP_UI[lang].shops[st.shopId].name
@@ -2165,7 +2536,7 @@ export class OverworldEngine3D {
             kind: 'station',
             station: st,
           },
-          st.kind === 'lighthouse' || st.kind === 'sailboat' ? 3.2 : 2.3
+          st.kind === 'sailboat' ? 3.2 : 2.3
         );
       }
 
