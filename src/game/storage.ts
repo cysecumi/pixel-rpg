@@ -175,6 +175,7 @@ function migrateV3ToV4(v3: Partial<SaveStateV3>): SaveState {
       : defaults,
     muted: Boolean(v3.muted),
     festivalComplete: Boolean(v3.festivalComplete),
+    mapMarkers: Array.isArray(v3.mapMarkers) ? v3.mapMarkers : [],
   };
   migrated.house.activeBuffs = computeHouseBuffs(migrated);
   return migrated;
@@ -374,6 +375,7 @@ export function loadSave(): SaveState | null {
           relics: Array.isArray(parsed.relics) ? parsed.relics : [],
           craftedRecipes: Array.isArray(parsed.craftedRecipes) ? parsed.craftedRecipes : [],
           collectedPickups: Array.isArray(parsed.collectedPickups) ? parsed.collectedPickups : [],
+          mapMarkers: Array.isArray(parsed.mapMarkers) ? parsed.mapMarkers : [],
         };
         merged.house.activeBuffs = computeHouseBuffs(merged);
         return merged;

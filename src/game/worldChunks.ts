@@ -131,7 +131,7 @@ export const CONTINENT_REGIONS: RegionBounds[] = [
 
   // Sector F — Eastern Archipelago
   { id: 'secret_isles', x: 172, y: 8, w: 34, h: 48, name: 'Secret Isles', subtitle: 'Coral Atolls & Ancient Relics' },
-  { id: 'royal_city', x: 206, y: 2, w: 34, h: 64, name: 'Crownport City', subtitle: 'Royal Keep & Grand Harbor' },
+  { id: 'royal_city', x: 198, y: 2, w: 42, h: 64, name: 'Crownport City', subtitle: 'Royal Keep & Grand Harbor' },
 
   // Sector E — Frostbloom Glade
   { id: 'frostbloom_glade', x: 0, y: 78, w: 56, h: 60, name: 'Frostbloom Glade', subtitle: 'Cyan Tundra & Crystal Springs' },
@@ -388,9 +388,9 @@ export function generateContinentGrid(): string[] {
       const dAmberSouth = ellipseVal(x, y, 40, 206, 34, 30);
 
       // Northeast Archipelago (Secret Isles + Crownport Royal City)
-      const dSecretIsle = ellipseVal(x, y, 190, 28, 16, 14);
+      const dSecretIsle = ellipseVal(x, y, 188, 28, 14, 14);
       const dSecretSub = ellipseVal(x, y, 176, 36, 8, 7);
-      const dRoyalMain = ellipseVal(x, y, 224, 24, 22, 24);
+      const dRoyalMain = ellipseVal(x, y, 220, 24, 25, 25);
       const dRoyalSouth = ellipseVal(x, y, 218, 48, 12, 12);
 
       const landField =
@@ -528,8 +528,8 @@ export function generateContinentGrid(): string[] {
     for (let x = 175; x <= 182; x++) g[y][x] = 'd';
   }
   // Crownport Royal City marble terrace & Harbor Dock (aligned with +126,+4 offset)
-  for (let y = 7; y <= 54; y++) {
-    for (let x = 204; x <= 237; x++) {
+  for (let y = 6; y <= 54; y++) {
+    for (let x = 198; x <= 238; x++) {
       g[y][x] = y <= 13 && (x < 216 || x > 228) ? '.' : 'u';
     }
   }
@@ -590,7 +590,11 @@ export function generateContinentGrid(): string[] {
   // Sector B East <-> Sector F (Grand Bridges to Secret Isles & Crownport City)
   paintRoad(g, 198, 86, 216, 48, 1.3);
   paintRoad(g, 216, 44, 220, 28, 1.4);
-  paintRoad(g, 214, 28, 188, 31, 1.2);
+  // Crownport 4 Connected Gates: West Gate to Secret Isles, South to Harbor, North & East gates
+  paintRoad(g, 199, 37, 188, 31, 1.3);
+  paintRoad(g, 215, 46, 215, 52, 1.3);
+  paintRoad(g, 222, 8, 222, 4, 1.3);
+  paintRoad(g, 237, 37, 239, 37, 1.2);
 
   return g.map((row) => row.join(''));
 }
@@ -624,5 +628,6 @@ export function getContinentTileHeight(tx: number, ty: number, grid = getContine
   if (ch === 'r') return 0.28;
   if (ch === 'u') return 0.48;
   if (ch === 't') return 0.44;
+  if (ch === '=') return 0.65;
   return 0.2;
 }

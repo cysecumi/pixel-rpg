@@ -18,7 +18,8 @@ export type EnterableBuildingId =
   | 'clock_tower'
   | 'guild_hall'
   | 'ranger_cabin'
-  | 'lighthouse';
+  | 'lighthouse'
+  | 'cathedral_interior';
 
 export interface InteriorPropDef {
   kind:
@@ -701,6 +702,61 @@ export const BUILDING_INTERIORS: Record<EnterableBuildingId, BuildingInteriorDef
           'ja-ro': [
             'Kono ougon no renzu ga yoru no umi wo terashi, fune wo anzen ni minato e michibiite iru.',
           ],
+        },
+      },
+    ],
+  },
+
+  cathedral_interior: {
+    id: 'cathedral_interior',
+    regionId: 'royal_city',
+    grid: [
+      'WWWWWWWWWWWWW',
+      'WIIIIIIIIIIIW',
+      'WIIIRRRRRIIIW',
+      'WIIIRRRRRIIIW',
+      'WIIIIIIIIIIIW',
+      'WIIIIIIIIIIIW',
+      'WIIIIIppIIIIW',
+      'WWWWWWppWWWWW',
+    ],
+    spawnX: 6.5,
+    spawnY: 6.4,
+    exitX: 6,
+    exitY: 7,
+    exitW: 2,
+    overworldDoor: doorCoords('royal_city', 98.5, 16.9, 98.5, 18.0),
+    bgColor: '#1c1b2e',
+    title: {
+      id: 'Kapel Gotik & Menara Lonceng',
+      en: 'Gothic Chapel & Belfry',
+      'ja-ro': 'Gotik no Shisandou',
+    },
+    subtitle: {
+      id: 'Aula Pendoa & Jendela Kaca Berwarna',
+      en: 'Stained Glass Sanctuary',
+      'ja-ro': 'Sutendo Glass no Seidan',
+    },
+    props: [
+      { kind: 'royal_banner', x: 6.5, y: 1.4, solid: true },
+      { kind: 'bookshelf', x: 3, y: 1.8, solid: true },
+      { kind: 'bookshelf', x: 10, y: 1.8, solid: true },
+      { kind: 'cozy_rug', x: 6.5, y: 3.5, solid: false },
+      { kind: 'lamp', x: 1.6, y: 5.5, solid: true },
+      { kind: 'lamp', x: 11.4, y: 5.5, solid: true },
+    ],
+    interactables: [
+      {
+        id: 'cathedral_altar',
+        x: 6.5,
+        y: 2.2,
+        label: { id: 'Doa di Altar Suci', en: 'Pray at Sacred Altar', 'ja-ro': 'Seinaru Altar de Inoru' },
+        action: 'rest',
+        speaker: { id: 'Paduan Suara Kapel', en: 'Chapel Sanctuary', 'ja-ro': 'Seidou no Hibiki' },
+        lines: {
+          id: ['Cahaya damai menembus jendela kaca patri kapel. Stamina dan ketenangan jiwamu pulih sepenuhnya!'],
+          en: ['Peaceful light filters through the stained glass sanctuary. Your stamina and spirit are fully restored!'],
+          'ja-ro': ['Seidou no hikari ga kokoro wo iyashi, tairyoku ga zenkai shita!'],
         },
       },
     ],

@@ -136,7 +136,7 @@ export const MATERIAL_SELL_PRICES: Record<MaterialId, number> = {
 export const CITY_SHOPS: Record<CityShopId, CityShopDef> = {
   city_herbs: {
     id: 'city_herbs',
-    ...shiftCoord('royal_city', 87, 32),
+    ...shiftCoord('royal_city', 88, 27),
     stallBuildingId: 'stall_r1',
     keeperRole: 'florist',
     accentColor: '#a63838',
@@ -152,7 +152,7 @@ export const CITY_SHOPS: Record<CityShopId, CityShopDef> = {
   },
   city_materials: {
     id: 'city_materials',
-    ...shiftCoord('royal_city', 105, 32),
+    ...shiftCoord('royal_city', 104, 27),
     stallBuildingId: 'stall_b1',
     keeperRole: 'smith',
     accentColor: '#36658f',
@@ -168,7 +168,7 @@ export const CITY_SHOPS: Record<CityShopId, CityShopDef> = {
   },
   city_seeds: {
     id: 'city_seeds',
-    ...shiftCoord('royal_city', 87, 44),
+    ...shiftCoord('royal_city', 88, 34),
     stallBuildingId: 'stall_g1',
     keeperRole: 'gardener',
     accentColor: '#b8861e',
@@ -182,7 +182,7 @@ export const CITY_SHOPS: Record<CityShopId, CityShopDef> = {
   },
   city_bakery: {
     id: 'city_bakery',
-    ...shiftCoord('royal_city', 105, 44),
+    ...shiftCoord('royal_city', 104, 34),
     stallBuildingId: 'stall_r2',
     keeperRole: 'baker',
     accentColor: '#9c4327',
@@ -678,6 +678,7 @@ export function createInitialSave(): SaveState {
     cityShopStocks: createDefaultCityShopStocks(),
     muted: false,
     festivalComplete: false,
+    mapMarkers: [],
   };
 }
 

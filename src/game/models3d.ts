@@ -406,38 +406,11 @@ export function buildBuilding3D(b: BuildingDef, houseLevel: 1 | 2 | 3 = 1): THRE
     }
 
     case 'market_stall_red':
+      return buildMarketStall3D('#c9433a', b.w ?? 2.4, b.h ?? 2.0);
     case 'market_stall_blue':
-    case 'market_stall_gold': {
-      const awningCol =
-        b.kind === 'market_stall_red'
-          ? '#c9433a'
-          : b.kind === 'market_stall_blue'
-          ? '#3b73a8'
-          : '#d99e26';
-      addBox(g, w - 0.2, 0.82, d - 0.3, 0, 0, 0.1, wood);
-      addBox(g, w - 0.1, 0.14, d - 0.15, 0, 0.82, 0.1, sharedMats.std('#c99562'));
-      for (const sx of [-1, 1]) {
-        for (const sz of [-1, 1]) {
-          addBox(g, 0.14, 2.1, 0.14, sx * (w / 2 - 0.2), 0, sz * (d / 2 - 0.2), darkWood);
-        }
-      }
-      const stripes = 5;
-      for (let i = 0; i < stripes; i++) {
-        const sw = w / stripes;
-        const m = sharedMats.std(i % 2 === 0 ? awningCol : '#fff5df');
-        const panel = addBox(g, sw + 0.02, 0.14, d + 0.28, -w / 2 + sw * (i + 0.5), 2.02, 0.04, m);
-        panel.rotation.x = 0.2;
-      }
-      addBox(g, 0.38, 0.25, 0.35, -0.55, 0.96, 0.1, sharedMats.std('#d96846'));
-      addBox(g, 0.38, 0.22, 0.35, 0.0, 0.96, 0.1, sharedMats.std('#63ab58'));
-      addBox(g, 0.38, 0.28, 0.35, 0.55, 0.96, 0.1, sharedMats.std('#f0c050'));
-      tagGlow(
-        addBox(g, 0.22, 0.28, 0.22, w / 2 - 0.22, 1.55, d / 2 - 0.1, sharedMats.glow('stall_lantern', '#ffdf7a', '#ffaa28', 0.7)),
-        0.55,
-        2.6
-      );
-      break;
-    }
+      return buildMarketStall3D('#3b73a8', b.w ?? 2.4, b.h ?? 2.0);
+    case 'market_stall_gold':
+      return buildMarketStall3D('#d99e26', b.w ?? 2.4, b.h ?? 2.0);
 
     case 'ranger_cabin': {
       addBox(g, w - 0.15, 0.3, d - 0.15, 0, 0, 0, darkStone);
@@ -494,16 +467,57 @@ export function buildHalfTimberHouse3D(roofColor = '#b85037', hasFlowerBox = tru
   return g;
 }
 
+export function buildMarketStall3D(awningCol = '#c9433a', w = 2.4, d = 2.0): THREE.Group {
+  const g = new THREE.Group();
+  const wood = sharedMats.std('#8a5832');
+  const darkWood = sharedMats.std('#4d2e18');
+  addBox(g, w - 0.2, 0.82, d - 0.3, 0, 0, 0.1, wood);
+  addBox(g, w - 0.1, 0.14, d - 0.15, 0, 0.82, 0.1, sharedMats.std('#c99562'));
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      addBox(g, 0.14, 2.1, 0.14, sx * (w / 2 - 0.2), 0, sz * (d / 2 - 0.2), darkWood);
+    }
+  }
+  const stripes = 5;
+  for (let i = 0; i < stripes; i++) {
+    const sw = w / stripes;
+    const m = sharedMats.std(i % 2 === 0 ? awningCol : '#fff5df');
+    const panel = addBox(g, sw + 0.02, 0.14, d + 0.28, -w / 2 + sw * (i + 0.5), 2.02, 0.04, m);
+    panel.rotation.x = 0.2;
+  }
+  addBox(g, 0.38, 0.25, 0.35, -0.55, 0.96, 0.1, sharedMats.std('#d96846'));
+  addBox(g, 0.38, 0.22, 0.35, 0.0, 0.96, 0.1, sharedMats.std('#63ab58'));
+  addBox(g, 0.38, 0.28, 0.35, 0.55, 0.96, 0.1, sharedMats.std('#f0c050'));
+  tagGlow(
+    addBox(g, 0.22, 0.28, 0.22, w / 2 - 0.22, 1.55, d / 2 - 0.1, sharedMats.glow('stall_lantern', '#ffdf7a', '#ffaa28', 0.7)),
+    0.55,
+    2.6
+  );
+  return g;
+}
+
 export function buildStoneArchBridge3D(): THREE.Group {
   const g = new THREE.Group();
   const stone = sharedMats.std('#968f82');
   const darkStone = sharedMats.std('#6e685f');
-  addBox(g, 3.8, 0.55, 3.8, 0, 0, 0, darkStone);
-  addBox(g, 3.6, 1.15, 3.2, 0, 0.55, 0, stone);
-  addBox(g, 2.2, 0.85, 3.4, 0, 0.55, 0, sharedMats.std('#1f1c18'));
-  addBox(g, 3.4, 0.15, 3.0, 0, 1.7, 0, sharedMats.std('#b8b0a0'));
-  addBox(g, 3.6, 0.45, 0.32, 0, 1.85, -1.35, stone);
-  addBox(g, 3.6, 0.45, 0.32, 0, 1.85, 1.35, stone);
+  const parapet = sharedMats.std('#b8b0a0');
+  // Stone arch abutments dipping into canal water
+  addBox(g, 0.7, 0.85, 3.2, -1.4, -0.45, 0, darkStone);
+  addBox(g, 0.7, 0.85, 3.2, 1.4, -0.45, 0, darkStone);
+  // Bridge walkway deck
+  addBox(g, 3.4, 0.12, 2.6, 0, 0.02, 0, stone);
+  // North and South stone parapets / balustrades with capstones
+  addBox(g, 3.6, 0.55, 0.35, 0, 0.12, -1.35, stone);
+  addBox(g, 3.7, 0.12, 0.42, 0, 0.67, -1.35, parapet);
+  addBox(g, 3.6, 0.55, 0.35, 0, 0.12, 1.35, stone);
+  addBox(g, 3.7, 0.12, 0.42, 0, 0.67, 1.35, parapet);
+  // Corner stone pillar posts
+  for (const sx of [-1.75, 1.75]) {
+    for (const sz of [-1.35, 1.35]) {
+      addBox(g, 0.45, 0.85, 0.45, sx, 0.12, sz, darkStone);
+      addBox(g, 0.52, 0.12, 0.52, sx, 0.97, sz, parapet);
+    }
+  }
   return g;
 }
 

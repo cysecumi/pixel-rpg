@@ -9,11 +9,21 @@ import {
   Store,
   UserRound,
   X,
+  Plus,
+  Trash2,
+  ZoomIn,
+  ZoomOut,
+  Star,
+  Home,
+  HelpCircle,
+  AlertTriangle,
+  Leaf,
+  Fish,
 } from 'lucide-react';
 import { sound } from '../game/audio';
 import { getNpcScheduleTarget } from '../game/data';
 import { NPC_ROLES, RECIPE_TEXT, REGION_NAMES, SECTOR_TEXT, V3_UI } from '../game/i18n';
-import type { Language, RegionId, SaveState, SectorId } from '../game/types';
+import type { Language, MapMarker, MapMarkerIcon, RegionId, SaveState, SectorId } from '../game/types';
 import {
   CONTINENT_FERRY_DOCKS,
   CONTINENT_H,
@@ -43,6 +53,7 @@ const MAP_COPY: Record<
     tabWaystones: string;
     tabSectors: string;
     tabFerries: string;
+    tabPins: string;
     playerHere: string;
     sectorLabel: (code: string) => string;
     travelBtn: string;
@@ -59,15 +70,23 @@ const MAP_COPY: Record<
     dockCurrent: string;
     dockLocked: string;
     routeOpen: string;
+    pinModeActive: string;
+    pinModeToggle: string;
+    addPinTitle: string;
+    pinLabelPlaceholder: string;
+    savePin: string;
+    deletePin: string;
+    maxPinsReached: string;
     legendItems: Array<{ label: string; color: string }>;
   }
 > = {
   id: {
     title: 'Peta Benua Briarbrook',
-    subtitle: '240×240 Benua Kepulauan · Klik Waystone terbuka untuk pindah cepat (M)',
+    subtitle: '240×240 Peta Layar Penuh · Klik Waystone atau Tambah Pin Kustom (M)',
     tabWaystones: 'Waystone',
     tabSectors: '6 Sektor',
     tabFerries: 'Feri & NPC',
+    tabPins: 'Pin Mark',
     playerHere: 'Posisimu',
     sectorLabel: (code) => `Sektor ${code}`,
     travelBtn: 'Pindah Cepat',
@@ -84,6 +103,13 @@ const MAP_COPY: Record<
     dockCurrent: 'Dermaga Ini',
     dockLocked: 'Terkunci',
     routeOpen: 'Jalur Terbuka',
+    pinModeActive: 'Mode Pin Aktif: Klik titik di peta untuk menaruh penanda',
+    pinModeToggle: 'Tambah Mark',
+    addPinTitle: 'Tambah Penanda Peta',
+    pinLabelPlaceholder: 'Nama penanda (maks 24 char)...',
+    savePin: 'Simpan Pin',
+    deletePin: 'Hapus Pin',
+    maxPinsReached: 'Batas maksimum 25 pin tercapai!',
     legendItems: [
       { label: 'Laut', color: '#1c5c8c' },
       { label: 'Pantai', color: '#e6cf99' },
@@ -96,10 +122,11 @@ const MAP_COPY: Record<
   },
   en: {
     title: 'Briarbrook Continent Map',
-    subtitle: '240×240 Archipelago · Click any unlocked Waystone to fast travel (M)',
+    subtitle: '240×240 Full-Screen Map · Click Waystones or Add Custom Pins (M)',
     tabWaystones: 'Waystones',
     tabSectors: '6 Sectors',
     tabFerries: 'Ferries & NPCs',
+    tabPins: 'Pins',
     playerHere: 'You',
     sectorLabel: (code) => `Sector ${code}`,
     travelBtn: 'Fast Travel',
@@ -116,6 +143,13 @@ const MAP_COPY: Record<
     dockCurrent: 'Docked Here',
     dockLocked: 'Locked',
     routeOpen: 'Open Route',
+    pinModeActive: 'Pin Mode Active: Click anywhere on the map to place a pin',
+    pinModeToggle: 'Add Mark',
+    addPinTitle: 'Add Map Marker',
+    pinLabelPlaceholder: 'Marker name (max 24 chars)...',
+    savePin: 'Save Pin',
+    deletePin: 'Delete Pin',
+    maxPinsReached: 'Maximum limit of 25 pins reached!',
     legendItems: [
       { label: 'Ocean', color: '#1c5c8c' },
       { label: 'Sand', color: '#e6cf99' },
@@ -128,10 +162,11 @@ const MAP_COPY: Record<
   },
   'ja-ro': {
     title: 'Briarbrook Tairiku Chizu',
-    subtitle: '240×240 Shima-zoku · Kaihou-zumi Waystone de sokkou idou (M)',
+    subtitle: '240×240 Zen-gamen Chizu · Waystone mataha Pin wo tsuika (M)',
     tabWaystones: 'Waystone',
     tabSectors: '6 Eria',
     tabFerries: 'Ferry & NPC',
+    tabPins: 'Pin',
     playerHere: 'Genzaichi',
     sectorLabel: (code) => `Eria ${code}`,
     travelBtn: 'Idou',
@@ -148,6 +183,13 @@ const MAP_COPY: Record<
     dockCurrent: 'Koko',
     dockLocked: 'Fuuin',
     routeOpen: 'Kouro Kaihou',
+    pinModeActive: 'Pin Mode Yuukou: Chizu wo klick shite pin wo okou',
+    pinModeToggle: 'Pin Tsuika',
+    addPinTitle: 'Pin wo Tsuika',
+    pinLabelPlaceholder: 'Pin no namae (max 24)...',
+    savePin: 'Hozon',
+    deletePin: 'Sakujo',
+    maxPinsReached: 'Saida 25 pin ni tasshimashita!',
     legendItems: [
       { label: 'Umi', color: '#1c5c8c' },
       { label: 'Suna', color: '#e6cf99' },
@@ -160,22 +202,43 @@ const MAP_COPY: Record<
   },
 };
 
+const MARKER_ICONS: MapMarkerIcon[] = ['star', 'home', 'quest', 'danger', 'herb', 'fish'];
+const MARKER_COLORS = ['#ff4f3d', '#358a5e', '#1c5c8c', '#e59a24', '#b83030', '#8958c9'];
+
 export function WorldMapModal({
   save,
   onFastTravel,
+  onUpdateSave,
   onClose,
 }: {
   save: SaveState;
   onFastTravel: (regionId: RegionId) => void;
+  onUpdateSave: (next: SaveState) => void;
   onClose: () => void;
 }) {
   const lang = save.language;
   const copy = MAP_COPY[lang];
   const v3 = V3_UI[lang];
 
-  const [tab, setTab] = useState<'waystones' | 'sectors' | 'ferries'>('waystones');
+  const [tab, setTab] = useState<'waystones' | 'sectors' | 'ferries' | 'pins'>('waystones');
   const [selectedRegion, setSelectedRegion] = useState<RegionId>(save.zone);
+  const [zoom, setZoom] = useState<number>(1); // 1, 2, 3
+  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 }); // offset in px
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragStart, setDragStart] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+
+  // Pin creation / editing state
+  const [pinMode, setPinMode] = useState(false);
+  const [pendingPinCoords, setPendingPinCoords] = useState<{ x: number; y: number } | null>(null);
+  const [pinLabelInput, setPinLabelInput] = useState('');
+  const [pinIconInput, setPinIconInput] = useState<MapMarkerIcon>('star');
+  const [pinColorInput, setPinColorInput] = useState(MARKER_COLORS[0]);
+  const [editingMarkerId, setEditingMarkerId] = useState<string | null>(null);
+
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  const markers = save.mapMarkers ?? [];
 
   const playerPos = useMemo(() => {
     if (save.mapScope === 'overworld') {
@@ -243,15 +306,93 @@ export function WorldMapModal({
   const selectedSector = getSectorByRegion(selectedRegion);
   const selectedDock = CONTINENT_FERRY_DOCKS.find((d) => d.regionId === selectedRegion);
 
+  const handleCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const clickY = e.clientY - rect.top;
+    const normX = clickX / rect.width;
+    const normY = clickY / rect.height;
+
+    const mapX = Math.round(normX * CONTINENT_W);
+    const mapY = Math.round(normY * CONTINENT_H);
+
+    if (pinMode) {
+      if (markers.length >= 25) {
+        sound.invalidSwap();
+        return;
+      }
+      sound.click();
+      setPendingPinCoords({ x: mapX, y: mapY });
+      setPinLabelInput('');
+      setPinIconInput('star');
+      setPinColorInput(MARKER_COLORS[0]);
+      setEditingMarkerId(null);
+    }
+  };
+
+  const handleSavePin = () => {
+    if (!pendingPinCoords && !editingMarkerId) return;
+    sound.click();
+    const trimmed = (pinLabelInput || 'Pin').trim().slice(0, 24);
+
+    let nextMarkers = [...markers];
+    if (editingMarkerId) {
+      nextMarkers = nextMarkers.map((m) =>
+        m.id === editingMarkerId
+          ? { ...m, label: trimmed, icon: pinIconInput, color: pinColorInput }
+          : m
+      );
+    } else if (pendingPinCoords) {
+      const newMarker: MapMarker = {
+        id: `pin_${Date.now()}`,
+        x: pendingPinCoords.x,
+        y: pendingPinCoords.y,
+        label: trimmed,
+        icon: pinIconInput,
+        color: pinColorInput,
+      };
+      nextMarkers.push(newMarker);
+    }
+
+    onUpdateSave({ ...save, mapMarkers: nextMarkers });
+    setPendingPinCoords(null);
+    setEditingMarkerId(null);
+    setPinMode(false);
+  };
+
+  const handleDeletePin = (id: string) => {
+    sound.click();
+    const nextMarkers = markers.filter((m) => m.id !== id);
+    onUpdateSave({ ...save, mapMarkers: nextMarkers });
+    setEditingMarkerId(null);
+  };
+
+  const renderPinIcon = (icon: MapMarkerIcon, size = 12) => {
+    switch (icon) {
+      case 'home':
+        return <Home size={size} />;
+      case 'quest':
+        return <HelpCircle size={size} />;
+      case 'danger':
+        return <AlertTriangle size={size} />;
+      case 'herb':
+        return <Leaf size={size} />;
+      case 'fish':
+        return <Fish size={size} />;
+      default:
+        return <Star size={size} />;
+    }
+  };
+
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-[#1e140e]/82 p-2.5 sm:p-5"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-[#1e140e]/85 p-2 sm:p-4"
       role="dialog"
       aria-label={copy.title}
     >
-      <div className="pixel-panel w-full max-w-[960px] max-h-[92vh] flex flex-col p-3.5 sm:p-5">
+      <div className="pixel-panel w-full max-w-[1280px] h-[95vh] flex flex-col p-3 sm:p-5 relative">
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 pb-3 border-b-2 border-[#d9c69e]">
+        <div className="flex items-start justify-between gap-3 pb-3 border-b-2 border-[#d9c69e] shrink-0">
           <div className="min-w-0">
             <h2
               className="text-xl sm:text-2xl font-bold text-[#2e2017] flex items-center gap-2 leading-tight"
@@ -260,157 +401,217 @@ export function WorldMapModal({
               <Compass size={22} className="text-[#358a5e] shrink-0" />
               <span className="truncate">{copy.title}</span>
             </h2>
-            <p className="text-xs text-[#654f3d] mt-0.5">{copy.subtitle}</p>
+            <p className="text-xs text-[#654f3d] mt-0.5">
+              {pinMode ? <span className="text-[#b83030] font-bold">{copy.pinModeActive}</span> : copy.subtitle}
+            </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={v3.closeBtn}
-            className="pixel-btn bg-[#e6d7b4] text-[#2e2017] p-2 shrink-0 cursor-pointer"
-          >
-            <X size={18} />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                sound.click();
+                setPinMode((p) => !p);
+                setPendingPinCoords(null);
+                setEditingMarkerId(null);
+              }}
+              className={`pixel-btn px-3 py-1.5 text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+                pinMode ? 'bg-[#b83030] text-[#fffdf5]' : 'bg-[#358a5e] text-[#fffdf5]'
+              }`}
+            >
+              <MapPin size={14} />
+              <span>{copy.pinModeToggle}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={v3.closeBtn}
+              className="pixel-btn bg-[#e6d7b4] text-[#2e2017] p-2 cursor-pointer"
+            >
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
-        {/* Main 2-column Split */}
-        <div className="mt-3 flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-4 overflow-hidden">
-          {/* Left: 240x240 Interactive Biome Map */}
-          <div className="flex flex-col items-center justify-center min-h-0">
-            <div className="relative w-full max-w-[470px] aspect-square border-3 border-[#3d2a1f] bg-[#1c5c8c] shadow-inner overflow-hidden select-none">
-              <canvas
-                ref={canvasRef}
-                width={CONTINENT_W}
-                height={CONTINENT_H}
-                className="w-full h-full block pixelated"
-              />
+        {/* Main Full-Screen Layout */}
+        <div className="mt-3 flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-4 overflow-hidden">
+          {/* Left: Full-Screen Interactive Map with Zoom & Pan */}
+          <div className="flex flex-col items-center justify-center min-h-0 relative bg-[#1c5c8c] border-3 border-[#3d2a1f] shadow-inner overflow-hidden">
+            {/* Zoom / Pan Floating Bar */}
+            <div className="absolute top-3 left-3 z-30 flex items-center gap-1 bg-[#fff9ec]/92 border-2 border-[#876347] p-1 shadow">
+              <button
+                type="button"
+                onClick={() => {
+                  sound.click();
+                  setZoom((z) => Math.min(3, z + 0.5));
+                }}
+                className="p-1 hover:bg-[#e6d7b4] text-[#2e2017]"
+                title="Zoom In"
+              >
+                <ZoomIn size={16} />
+              </button>
+              <span className="text-xs font-bold px-1 font-mono">{zoom.toFixed(1)}x</span>
+              <button
+                type="button"
+                onClick={() => {
+                  sound.click();
+                  setZoom((z) => Math.max(1, z - 0.5));
+                  if (zoom <= 1.5) setPan({ x: 0, y: 0 });
+                }}
+                className="p-1 hover:bg-[#e6d7b4] text-[#2e2017]"
+                title="Zoom Out"
+              >
+                <ZoomOut size={16} />
+              </button>
+            </div>
 
-              {/* Subtle 6 Sector Labels */}
-              {SECTORS_LIST.map((sec) => {
-                const pt = SECTOR_LABEL_ANCHORS[sec.id];
-                return (
-                  <div
-                    key={sec.id}
-                    className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 px-1.5 py-0.5 bg-[#1e130d]/72 text-[#ffe599] text-[10px] font-bold tracking-tight whitespace-nowrap border border-[#876347]/60"
-                    style={{
-                      left: `${(pt.x / CONTINENT_W) * 100}%`,
-                      top: `${(pt.y / CONTINENT_H) * 100}%`,
-                    }}
-                  >
-                    {sec.code} · {SECTOR_TEXT[lang][sec.id].name}
-                  </div>
-                );
-              })}
-
-              {/* Waystone Markers (clickable) */}
-              {WORLD_MAP.waystones.map((ws) => {
-                const unlocked = save.unlockedWaystones.includes(ws.regionId);
-                const isSelected = selectedRegion === ws.regionId;
-                const isHere = save.mapScope === 'overworld' && save.zone === ws.regionId;
-                const regionName = REGION_NAMES[lang][ws.regionId] ?? ws.regionId;
-                return (
-                  <button
-                    key={ws.id}
-                    type="button"
-                    title={`${regionName} · ${unlocked ? copy.travelBtn : copy.lockedBtn}`}
-                    onClick={() => {
-                      sound.click();
-                      setSelectedRegion(ws.regionId);
-                    }}
-                    onDoubleClick={() => {
-                      if (unlocked && !isHere) onFastTravel(ws.regionId);
-                    }}
-                    className={`absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center border cursor-pointer transition-transform ${
-                      isHere
-                        ? 'bg-[#f5c049] border-[#2e1f16] text-[#2e2017] scale-115 z-20'
-                        : isSelected
-                        ? 'bg-[#358a5e] border-[#fffdf5] text-[#fffdf5] scale-115 z-20'
-                        : unlocked
-                        ? 'bg-[#256343] border-[#f5ecd7] text-[#fffdf5] hover:scale-110 z-10'
-                        : 'bg-[#4f3b2c]/85 border-[#c9b796] text-[#e6d7b4] z-10'
-                    }`}
-                    style={{
-                      left: `${(ws.x / CONTINENT_W) * 100}%`,
-                      top: `${(ws.y / CONTINENT_H) * 100}%`,
-                    }}
-                  >
-                    {unlocked ? <MapPin size={12} /> : <Lock size={10} />}
-                  </button>
-                );
-              })}
-
-              {/* Ferry Dock Markers */}
-              {CONTINENT_FERRY_DOCKS.map((fd) => {
-                const locked = Boolean(fd.requiresFlag && !save.flags[fd.requiresFlag]);
-                const regionName = REGION_NAMES[lang][fd.regionId] ?? fd.regionId;
-                return (
-                  <button
-                    key={fd.id}
-                    type="button"
-                    title={`${regionName} · ${copy.ferryModalTitle}`}
-                    onClick={() => {
-                      sound.click();
-                      setSelectedRegion(fd.regionId);
-                      setTab('ferries');
-                    }}
-                    className={`absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center border cursor-pointer z-10 ${
-                      locked
-                        ? 'bg-[#5c4838] border-[#d9c69e] text-[#f5ecd7]'
-                        : 'bg-[#1c5c8c] border-[#ffe599] text-[#fffdf5]'
-                    }`}
-                    style={{
-                      left: `${(fd.x / CONTINENT_W) * 100}%`,
-                      top: `${(fd.y / CONTINENT_H) * 100}%`,
-                    }}
-                  >
-                    <Anchor size={11} />
-                  </button>
-                );
-              })}
-
-              {/* Key Villagers (live schedule positions) */}
-              {keyNpcs.map((npc) => (
-                <div
-                  key={npc.id}
-                  title={`${npc.name} (${npc.role})`}
-                  className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 bg-[#fff9ec] border border-[#2e1f16] text-[#2e2017] flex items-center justify-center z-10"
-                  style={{
-                    left: `${(npc.x / CONTINENT_W) * 100}%`,
-                    top: `${(npc.y / CONTINENT_H) * 100}%`,
-                  }}
-                >
-                  <UserRound size={9} />
-                </div>
-              ))}
-
-              {/* Active Marco Caravan */}
-              {save.merchant?.active && (
-                <div
-                  title={`Marco (${REGION_NAMES[lang][save.merchant.regionId]})`}
-                  className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 bg-[#e59a24] border-2 border-[#2e1f16] text-[#fffdf5] flex items-center justify-center z-20"
-                  style={{
-                    left: `${(save.merchant.x / CONTINENT_W) * 100}%`,
-                    top: `${(save.merchant.y / CONTINENT_H) * 100}%`,
-                  }}
-                >
-                  <Store size={11} />
-                </div>
-              )}
-
-              {/* Live Player Marker */}
+            {/* Map Canvas Viewport */}
+            <div
+              ref={containerRef}
+              onClick={handleCanvasClick}
+              className="relative w-full h-full flex items-center justify-center overflow-hidden cursor-crosshair select-none"
+            >
               <div
-                title={copy.playerHere}
-                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 bg-[#ff4f3d] border-2 border-[#fffdf5] text-[#fffdf5] flex items-center justify-center shadow z-30"
+                className="relative aspect-square transition-transform duration-75"
                 style={{
-                  left: `${(playerPos.x / CONTINENT_W) * 100}%`,
-                  top: `${(playerPos.y / CONTINENT_H) * 100}%`,
+                  width: 'min(100%, 100vh - 160px)',
+                  height: 'min(100%, 100vh - 160px)',
+                  transform: `scale(${zoom}) translate(${pan.x}px, ${pan.y}px)`,
                 }}
               >
-                <Navigation size={11} />
+                <canvas
+                  ref={canvasRef}
+                  width={CONTINENT_W}
+                  height={CONTINENT_H}
+                  className="w-full h-full block pixelated shadow-lg"
+                />
+
+                {/* Sector Labels */}
+                {SECTORS_LIST.map((sec) => {
+                  const pt = SECTOR_LABEL_ANCHORS[sec.id];
+                  return (
+                    <div
+                      key={sec.id}
+                      className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 px-1.5 py-0.5 bg-[#1e130d]/78 text-[#ffe599] text-[9px] font-bold tracking-tight whitespace-nowrap border border-[#876347]/60"
+                      style={{
+                        left: `${(pt.x / CONTINENT_W) * 100}%`,
+                        top: `${(pt.y / CONTINENT_H) * 100}%`,
+                      }}
+                    >
+                      {sec.code} · {SECTOR_TEXT[lang][sec.id].name}
+                    </div>
+                  );
+                })}
+
+                {/* Waystone Markers */}
+                {WORLD_MAP.waystones.map((ws) => {
+                  const unlocked = save.unlockedWaystones.includes(ws.regionId);
+                  const isSelected = selectedRegion === ws.regionId;
+                  const isHere = save.mapScope === 'overworld' && save.zone === ws.regionId;
+                  const regionName = REGION_NAMES[lang][ws.regionId] ?? ws.regionId;
+                  return (
+                    <button
+                      key={ws.id}
+                      type="button"
+                      title={`${regionName} · ${unlocked ? copy.travelBtn : copy.lockedBtn}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        sound.click();
+                        setSelectedRegion(ws.regionId);
+                      }}
+                      onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        if (unlocked && !isHere) onFastTravel(ws.regionId);
+                      }}
+                      className={`absolute -translate-x-1/2 -translate-y-1/2 w-4 h-4 sm:w-5 sm:h-5 flex items-center justify-center border cursor-pointer transition-transform ${
+                        isHere
+                          ? 'bg-[#f5c049] border-[#2e1f16] text-[#2e2017] scale-125 z-30'
+                          : isSelected
+                          ? 'bg-[#358a5e] border-[#fffdf5] text-[#fffdf5] scale-120 z-30'
+                          : unlocked
+                          ? 'bg-[#256343] border-[#f5ecd7] text-[#fffdf5] hover:scale-110 z-20'
+                          : 'bg-[#4f3b2c]/85 border-[#c9b796] text-[#e6d7b4] z-20'
+                      }`}
+                      style={{
+                        left: `${(ws.x / CONTINENT_W) * 100}%`,
+                        top: `${(ws.y / CONTINENT_H) * 100}%`,
+                      }}
+                    >
+                      {unlocked ? <MapPin size={11} /> : <Lock size={9} />}
+                    </button>
+                  );
+                })}
+
+                {/* Ferry Docks */}
+                {CONTINENT_FERRY_DOCKS.map((fd) => {
+                  const locked = Boolean(fd.requiresFlag && !save.flags[fd.requiresFlag]);
+                  const regionName = REGION_NAMES[lang][fd.regionId] ?? fd.regionId;
+                  return (
+                    <button
+                      key={fd.id}
+                      type="button"
+                      title={`${regionName} · ${copy.ferryModalTitle}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        sound.click();
+                        setSelectedRegion(fd.regionId);
+                        setTab('ferries');
+                      }}
+                      className={`absolute -translate-x-1/2 -translate-y-1/2 w-4 h-4 sm:w-5 sm:h-5 flex items-center justify-center border cursor-pointer z-20 ${
+                        locked
+                          ? 'bg-[#5c4838] border-[#d9c69e] text-[#f5ecd7]'
+                          : 'bg-[#1c5c8c] border-[#ffe599] text-[#fffdf5]'
+                      }`}
+                      style={{
+                        left: `${(fd.x / CONTINENT_W) * 100}%`,
+                        top: `${(fd.y / CONTINENT_H) * 100}%`,
+                      }}
+                    >
+                      <Anchor size={10} />
+                    </button>
+                  );
+                })}
+
+                {/* Custom User Map Markers / Pins */}
+                {markers.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    title={`${m.label} (${m.x}, ${m.y})`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      sound.click();
+                      setEditingMarkerId(m.id);
+                      setPinLabelInput(m.label);
+                      setPinIconInput(m.icon);
+                      setPinColorInput(m.color);
+                    }}
+                    className="absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center border-2 border-[#fffdf5] text-[#fffdf5] shadow-md z-30 cursor-pointer hover:scale-125"
+                    style={{
+                      left: `${(m.x / CONTINENT_W) * 100}%`,
+                      top: `${(m.y / CONTINENT_H) * 100}%`,
+                      backgroundColor: m.color || '#ff4f3d',
+                    }}
+                  >
+                    {renderPinIcon(m.icon, 10)}
+                  </button>
+                ))}
+
+                {/* Player Marker */}
+                <div
+                  title={copy.playerHere}
+                  className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 bg-[#ff4f3d] border-2 border-[#fffdf5] text-[#fffdf5] flex items-center justify-center shadow z-40"
+                  style={{
+                    left: `${(playerPos.x / CONTINENT_W) * 100}%`,
+                    top: `${(playerPos.y / CONTINENT_H) * 100}%`,
+                  }}
+                >
+                  <Navigation size={11} />
+                </div>
               </div>
             </div>
 
-            {/* Clean Biome Color Key Strip */}
-            <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-[#4f3b2c]">
+            {/* Biome Legend Strip */}
+            <div className="absolute bottom-2 left-2 right-2 z-20 bg-[#fff9ec]/92 border border-[#876347] py-1 px-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] text-[#4f3b2c]">
               {copy.legendItems.map((item) => (
                 <span key={item.label} className="inline-flex items-center gap-1">
                   <span
@@ -423,7 +624,7 @@ export function WorldMapModal({
             </div>
           </div>
 
-          {/* Right: Selected Region Inspector + Tabs */}
+          {/* Right: Inspector & Tabs */}
           <div className="flex flex-col min-h-0 border-t-2 lg:border-t-0 lg:border-l-2 border-[#d9c69e] pt-3 lg:pt-0 lg:pl-4">
             {/* Selected Region Action Header */}
             <div className="border-2 border-[#876347] bg-[#fff9ec] p-3 mb-2.5 shrink-0">
@@ -477,14 +678,14 @@ export function WorldMapModal({
             </div>
 
             {/* Segmented Filter Tabs */}
-            <div className="grid grid-cols-3 gap-1.5 mb-2.5 shrink-0">
+            <div className="grid grid-cols-4 gap-1 mb-2.5 shrink-0">
               <button
                 type="button"
                 onClick={() => {
                   sound.click();
                   setTab('waystones');
                 }}
-                className={`pixel-btn px-2 py-1.5 text-xs font-bold whitespace-nowrap cursor-pointer ${
+                className={`pixel-btn px-1.5 py-1.5 text-[11px] font-bold truncate cursor-pointer ${
                   tab === 'waystones' ? 'bg-[#358a5e] text-[#fffdf5]' : 'bg-[#e6d7b4] text-[#2e2017]'
                 }`}
               >
@@ -496,7 +697,7 @@ export function WorldMapModal({
                   sound.click();
                   setTab('sectors');
                 }}
-                className={`pixel-btn px-2 py-1.5 text-xs font-bold whitespace-nowrap cursor-pointer ${
+                className={`pixel-btn px-1.5 py-1.5 text-[11px] font-bold truncate cursor-pointer ${
                   tab === 'sectors' ? 'bg-[#358a5e] text-[#fffdf5]' : 'bg-[#e6d7b4] text-[#2e2017]'
                 }`}
               >
@@ -508,11 +709,23 @@ export function WorldMapModal({
                   sound.click();
                   setTab('ferries');
                 }}
-                className={`pixel-btn px-2 py-1.5 text-xs font-bold whitespace-nowrap cursor-pointer ${
+                className={`pixel-btn px-1.5 py-1.5 text-[11px] font-bold truncate cursor-pointer ${
                   tab === 'ferries' ? 'bg-[#358a5e] text-[#fffdf5]' : 'bg-[#e6d7b4] text-[#2e2017]'
                 }`}
               >
                 {copy.tabFerries}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  sound.click();
+                  setTab('pins');
+                }}
+                className={`pixel-btn px-1.5 py-1.5 text-[11px] font-bold truncate cursor-pointer ${
+                  tab === 'pins' ? 'bg-[#358a5e] text-[#fffdf5]' : 'bg-[#e6d7b4] text-[#2e2017]'
+                }`}
+              >
+                {copy.tabPins} ({markers.length})
               </button>
             </div>
 
@@ -698,9 +911,162 @@ export function WorldMapModal({
                   </div>
                 </div>
               )}
+
+              {tab === 'pins' && (
+                <div className="space-y-2">
+                  <div className="text-xs font-bold text-[#4f3b2c] flex items-center justify-between">
+                    <span>Penanda Kustom ({markers.length}/25)</span>
+                    <button
+                      type="button"
+                      onClick={() => setPinMode((p) => !p)}
+                      className="text-xs text-[#358a5e] underline font-bold cursor-pointer"
+                    >
+                      {pinMode ? 'Selesai' : copy.pinModeToggle}
+                    </button>
+                  </div>
+                  {markers.length === 0 ? (
+                    <p className="text-xs text-[#654f3d] italic py-4 text-center">
+                      Belum ada pin. Aktifkan &quot;Tambah Mark&quot; lalu klik di peta untuk menaruh penanda.
+                    </p>
+                  ) : (
+                    markers.map((m) => (
+                      <div
+                        key={m.id}
+                        className="border-2 border-[#876347] bg-[#fff9ec] p-2.5 flex items-center justify-between gap-2"
+                      >
+                        <div
+                          className="flex items-center gap-2 min-w-0 cursor-pointer"
+                          onClick={() => {
+                            setEditingMarkerId(m.id);
+                            setPinLabelInput(m.label);
+                            setPinIconInput(m.icon);
+                            setPinColorInput(m.color);
+                          }}
+                        >
+                          <div
+                            className="w-6 h-6 flex items-center justify-center text-white shrink-0 border border-[#2e1f16]"
+                            style={{ backgroundColor: m.color || '#ff4f3d' }}
+                          >
+                            {renderPinIcon(m.icon, 12)}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-[#2e2017] truncate">{m.label}</div>
+                            <div className="text-[10px] text-[#654f3d] font-mono">
+                              X:{m.x}, Y:{m.y}
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDeletePin(m.id)}
+                          className="pixel-btn bg-[#b83030] text-[#fffdf5] p-1.5 shrink-0 cursor-pointer"
+                          title={copy.deletePin}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>
+
+        {/* Pin Creator / Editor Popover Modal */}
+        {(pendingPinCoords || editingMarkerId) && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1e140e]/60 p-4">
+            <div className="pixel-panel w-full max-w-[380px] bg-[#fff9ec] border-3 border-[#2e1f16] p-4 shadow-xl">
+              <h3
+                className="text-lg font-bold text-[#2e2017] mb-2 flex items-center gap-2"
+                style={{ fontFamily: 'var(--font-display)' }}
+              >
+                <MapPin size={18} className="text-[#b83030]" />
+                <span>{copy.addPinTitle}</span>
+              </h3>
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#654f3d] mb-1">Nama / Label:</label>
+                  <input
+                    type="text"
+                    maxLength={24}
+                    value={pinLabelInput}
+                    onChange={(e) => setPinLabelInput(e.target.value)}
+                    placeholder={copy.pinLabelPlaceholder}
+                    className="w-full border-2 border-[#876347] bg-[#fffdf5] px-2.5 py-1.5 text-xs text-[#2e1f16] focus:outline-none"
+                    autoFocus
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#654f3d] mb-1">Ikon:</label>
+                  <div className="flex items-center gap-2">
+                    {MARKER_ICONS.map((ic) => (
+                      <button
+                        key={ic}
+                        type="button"
+                        onClick={() => setPinIconInput(ic)}
+                        className={`w-8 h-8 flex items-center justify-center border-2 cursor-pointer ${
+                          pinIconInput === ic
+                            ? 'border-[#2e1f16] bg-[#f5c049] text-[#2e2017]'
+                            : 'border-[#876347] bg-[#fff9ec] text-[#654f3d]'
+                        }`}
+                      >
+                        {renderPinIcon(ic, 14)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#654f3d] mb-1">Warna Penanda:</label>
+                  <div className="flex items-center gap-2">
+                    {MARKER_COLORS.map((col) => (
+                      <button
+                        key={col}
+                        type="button"
+                        onClick={() => setPinColorInput(col)}
+                        className={`w-7 h-7 border-2 cursor-pointer ${
+                          pinColorInput === col ? 'border-[#2e1f16] scale-110 shadow' : 'border-[#876347]'
+                        }`}
+                        style={{ backgroundColor: col }}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#d9c69e]">
+                  {editingMarkerId && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeletePin(editingMarkerId)}
+                      className="pixel-btn bg-[#b83030] text-[#fffdf5] px-3 py-1.5 text-xs font-bold cursor-pointer mr-auto"
+                    >
+                      {copy.deletePin}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPendingPinCoords(null);
+                      setEditingMarkerId(null);
+                    }}
+                    className="pixel-btn bg-[#e6d7b4] text-[#2e2017] px-3 py-1.5 text-xs font-bold cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSavePin}
+                    className="pixel-btn bg-[#358a5e] text-[#fffdf5] px-4 py-1.5 text-xs font-bold cursor-pointer"
+                  >
+                    {copy.savePin}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

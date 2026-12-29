@@ -1959,6 +1959,7 @@ export default function App() {
         <WorldMapModal
           save={save}
           onFastTravel={handleFastTravel}
+          onUpdateSave={persistSave}
           onClose={() => {
             sound.click();
             setScreen('PLAYING');

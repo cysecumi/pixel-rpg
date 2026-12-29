@@ -570,6 +570,17 @@ export interface SaveStateV1 {
   festivalComplete: boolean;
 }
 
+export type MapMarkerIcon = 'star' | 'home' | 'quest' | 'danger' | 'herb' | 'fish';
+
+export interface MapMarker {
+  id: string;
+  x: number;
+  y: number;
+  label: string;
+  icon: MapMarkerIcon;
+  color: string;
+}
+
 export interface SaveStateV2 {
   version: 2;
   language: Language;
@@ -645,10 +656,12 @@ export interface SaveStateV3 {
   cityShopStocks: Record<CityShopId, Record<string, number>>;
   muted: boolean;
   festivalComplete: boolean;
+  mapMarkers?: MapMarker[];
 }
 
 export interface SaveState extends Omit<SaveStateV3, 'version'> {
   version: 4;
+  mapMarkers: MapMarker[];
 }
 
 // Match-3 types

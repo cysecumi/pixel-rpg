@@ -1497,6 +1497,13 @@ export class OverworldEngine3D {
       ctx.fillStyle = '#ffd859';
       ctx.fillRect(this.save.merchant.x * sx - 2, this.save.merchant.y * sy - 2, 4, 4);
     }
+    // Custom map markers / pins
+    if (Array.isArray(this.save.mapMarkers)) {
+      for (const m of this.save.mapMarkers) {
+        ctx.fillStyle = m.color || '#ff4f3d';
+        ctx.fillRect(m.x * sx - 2, m.y * sy - 2, 4, 4);
+      }
+    }
     // Player bright white/gold chevron dot
     const ppx = this.px * sx;
     const ppy = this.py * sy;
@@ -1756,7 +1763,7 @@ export class OverworldEngine3D {
 
     // Buildings
     for (const b of WORLD_MAP.buildings) {
-      if (b.kind === 'shrine_arch') continue; // walk under shrine arch!
+      if (b.kind === 'shrine_arch' || b.kind === 'stone_arch_bridge') continue; // walk under arch & across bridge!
       if (tx >= b.x && tx < b.x + b.w && ty >= b.y && ty < b.y + b.h) return true;
     }
     // Closed gates

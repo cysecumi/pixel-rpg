@@ -247,32 +247,63 @@ function buildOverworld(): WorldMapDef {
 
   // =========================================================================
   // 7. CROWNPORT ROYAL CITY (Sector F Archipelago: +126, +4)
+  // Multi-layered Medieval European Walled City: 5 Micro-Zones & 4 Connected Gates
   // =========================================================================
-  fillShiftRect(g, 'royal_city', 82, 10, 31, 41, 'u');
-  fillShiftRect(g, 'royal_city', 82, 4, 31, 8, '.');
-  fillShiftRect(g, 'royal_city', 85, 6, 4, 4, 'w');
-  fillShiftRect(g, 'royal_city', 104, 6, 4, 4, 'w');
-  fillShiftRect(g, 'royal_city', 94, 11, 6, 6, 'c');
-  fillShiftRect(g, 'royal_city', 80, 33, 33, 4, 'u');
-  fillShiftRect(g, 'royal_city', 93, 25, 8, 22, 'u');
-  fillShiftRect(g, 'royal_city', 96, 11, 2, 44, 'u');
-  fillShiftRect(g, 'royal_city', 88, 27, 3, 2, ',');
-  fillShiftRect(g, 'royal_city', 103, 27, 3, 2, ',');
-  fillShiftRect(g, 'royal_city', 88, 41, 3, 2, ',');
-  fillShiftRect(g, 'royal_city', 103, 41, 3, 2, ',');
-  fillShiftRect(g, 'royal_city', 83, 12, 8, 1, 'H');
-  fillShiftRect(g, 'royal_city', 103, 12, 8, 1, 'H');
-  // Canal water channel crossing west-center with stone steps & bridge path
-  fillShiftRect(g, 'royal_city', 80, 16, 2, 17, 'w');
-  fillShiftRect(g, 'royal_city', 82, 22, 2, 4, 'b');
-  fillShiftRect(g, 'royal_city', 93, 10, 6, 2, '=');
-  // City stone perimeter walls with open west gate & south ferry harbor pier
-  fillShiftRect(g, 'royal_city', 78, 4, 1, 30, 'S');
-  fillShiftRect(g, 'royal_city', 78, 36, 1, 19, 'S');
-  fillShiftRect(g, 'royal_city', 78, 33, 1, 4, 'u');
-  fillShiftRect(g, 'royal_city', 78, 54, 9, 1, 'S');
-  fillShiftRect(g, 'royal_city', 99, 54, 14, 1, 'S');
-  fillShiftRect(g, 'royal_city', 87, 45, 6, 10, 'd'); // Crownport Harbor Ferry Pier (x=213..218)
+  // Base marble & royal paving across widened district (x: 72..112, y: 4..46)
+  fillShiftRect(g, 'royal_city', 72, 4, 40, 43, 'u');
+
+  // Northwest Castle gardens & decorative pools
+  fillShiftRect(g, 'royal_city', 82, 4, 10, 6, '.');
+  fillShiftRect(g, 'royal_city', 102, 4, 10, 6, '.');
+  fillShiftRect(g, 'royal_city', 84, 5, 3, 3, 'w');
+  fillShiftRect(g, 'royal_city', 105, 5, 3, 3, 'w');
+
+  // 1. Northwest: Elevated Castle Keep Terrace & Wide Stone Steps
+  fillShiftRect(g, 'royal_city', 91, 4, 12, 6, 'u');
+  fillShiftRect(g, 'royal_city', 94, 10, 6, 2, '='); // Stepped stone stairs down to avenue
+
+  // 2. West: Canal water flowing south + 3 curved stone arch bridges + canal walkways
+  fillShiftRect(g, 'royal_city', 77, 8, 2, 38, 'w');
+  fillShiftRect(g, 'royal_city', 75, 8, 2, 38, 'c'); // West canal bank walkway
+  fillShiftRect(g, 'royal_city', 79, 8, 2, 38, 'c'); // East canal bank walkway
+  fillShiftRect(g, 'royal_city', 76, 16, 4, 3, 'b'); // North Bridge 1
+  fillShiftRect(g, 'royal_city', 76, 32, 4, 3, 'b'); // Center West Gate Bridge 2
+  fillShiftRect(g, 'royal_city', 76, 42, 4, 3, 'b'); // South Harbor Bridge 3
+
+  // 3. Center: Wide cobblestone plaza with fountain & market stalls
+  fillShiftRect(g, 'royal_city', 86, 22, 20, 16, 'c');
+  fillShiftRect(g, 'royal_city', 93, 27, 7, 7, 'u'); // Royal fountain decorative marble ring
+
+  // 4. Northeast: Cathedral courtyard & Clock Tower terrace
+  fillShiftRect(g, 'royal_city', 84, 12, 24, 10, 'c');
+  fillShiftRect(g, 'royal_city', 84, 11, 8, 1, 'H');
+  fillShiftRect(g, 'royal_city', 102, 11, 8, 1, 'H');
+
+  // 5. Southeast & South: Herb garden patch, old well, warehouse, and wooden harbor pier
+  fillShiftRect(g, 'royal_city', 104, 35, 5, 4, ','); // Herb garden patch
+  fillShiftRect(g, 'royal_city', 86, 39, 3, 2, ','); // Quaint wildflower patch
+  fillShiftRect(g, 'royal_city', 87, 43, 6, 4, 'c'); // Harbor gate entrance
+  fillShiftRect(g, 'royal_city', 87, 46, 6, 10, 'd'); // Wooden harbor pier (x=213..218) with ferry dock
+
+  // 4 Connected City Gates & Main Arterial Highways:
+  // North-South Avenue connecting North Gate (y=4) -> Central Plaza -> South Harbor Gate (y=46)
+  fillShiftRect(g, 'royal_city', 95, 4, 4, 43, 'c');
+  // East-West Grand Street connecting West Gate (x=73) -> Bridge 2 -> Fountain Plaza -> East Gate (x=111)
+  fillShiftRect(g, 'royal_city', 73, 32, 39, 3, 'c');
+
+  // Fortified Medieval Stone Battlements ('S') with 4 Open Gateways:
+  // North Wall with North Gate opening at x: 95..98
+  fillShiftRect(g, 'royal_city', 73, 4, 22, 1, 'S');
+  fillShiftRect(g, 'royal_city', 99, 4, 13, 1, 'S');
+  // South Wall with South Harbor Gate opening at x: 87..92
+  fillShiftRect(g, 'royal_city', 73, 46, 14, 1, 'S');
+  fillShiftRect(g, 'royal_city', 93, 46, 19, 1, 'S');
+  // West Wall with West Gate opening at y: 32..34
+  fillShiftRect(g, 'royal_city', 73, 4, 1, 28, 'S');
+  fillShiftRect(g, 'royal_city', 73, 35, 1, 12, 'S');
+  // East Wall with East Gate opening at y: 32..34
+  fillShiftRect(g, 'royal_city', 111, 4, 1, 28, 'S');
+  fillShiftRect(g, 'royal_city', 111, 35, 1, 12, 'S');
 
   // =========================================================================
   // 8. CRYSTAL MINE (Sector C East: +32, +124)
@@ -343,20 +374,26 @@ function buildOverworld(): WorldMapDef {
     // Crownport Royal City Landmarks & Multi-Layered District!
     { id: 'castle_keep', regionId: 'royal_city', x: 93, y: 5, w: 8, h: 5, kind: 'castle_keep' },
     { id: 'clock_tower', regionId: 'royal_city', x: 84, y: 16, w: 4, h: 5, kind: 'clock_tower' },
-    { id: 'guild_hall', regionId: 'royal_city', x: 105, y: 16, w: 5, h: 4, kind: 'guild_hall' },
-    { id: 'cathedral_facade', regionId: 'royal_city', x: 96, y: 14, w: 5, h: 4, kind: 'cathedral_facade' },
-    { id: 'royal_fountain', regionId: 'royal_city', x: 95, y: 26, w: 3, h: 3, kind: 'royal_fountain' },
-    // Half-timbered Tudor houses & stone arch bridge over canal
-    { id: 'tudor_tc_1', regionId: 'royal_city', x: 83, y: 22, w: 4, h: 3, kind: 'half_timber_house_terracotta' },
-    { id: 'tudor_sl_1', regionId: 'royal_city', x: 104, y: 22, w: 4, h: 3, kind: 'half_timber_house_slate' },
-    { id: 'tudor_tc_2', regionId: 'royal_city', x: 83, y: 43, w: 4, h: 3, kind: 'half_timber_house_terracotta' },
-    { id: 'tudor_sl_2', regionId: 'royal_city', x: 104, y: 43, w: 4, h: 3, kind: 'half_timber_house_slate' },
-    { id: 'stone_bridge_1', regionId: 'royal_city', x: 80, y: 32, w: 3, h: 3, kind: 'stone_arch_bridge' },
-    // Colorful Grand Market Stalls
-    { id: 'stall_r1', regionId: 'royal_city', x: 88, y: 30, w: 3, h: 2, kind: 'market_stall_red' },
-    { id: 'stall_b1', regionId: 'royal_city', x: 101, y: 30, w: 3, h: 2, kind: 'market_stall_blue' },
-    { id: 'stall_g1', regionId: 'royal_city', x: 88, y: 41, w: 3, h: 2, kind: 'market_stall_gold' },
-    { id: 'stall_r2', regionId: 'royal_city', x: 101, y: 41, w: 3, h: 2, kind: 'market_stall_red' },
+    { id: 'guild_hall', regionId: 'royal_city', x: 104, y: 16, w: 5, h: 4, kind: 'guild_hall' },
+    { id: 'cathedral_facade', regionId: 'royal_city', x: 96, y: 13, w: 5, h: 4, kind: 'cathedral_facade' },
+    { id: 'royal_fountain', regionId: 'royal_city', x: 95, y: 29, w: 3, h: 3, kind: 'royal_fountain' },
+    // 3 Stone Arch Bridges across the West Canal
+    { id: 'stone_bridge_north', regionId: 'royal_city', x: 76, y: 16, w: 4, h: 3, kind: 'stone_arch_bridge' },
+    { id: 'stone_bridge_center', regionId: 'royal_city', x: 76, y: 32, w: 4, h: 3, kind: 'stone_arch_bridge' },
+    { id: 'stone_bridge_south', regionId: 'royal_city', x: 76, y: 42, w: 4, h: 3, kind: 'stone_arch_bridge' },
+    // Half-timbered Tudor houses (terracotta & slate roofs)
+    { id: 'tudor_west_1', regionId: 'royal_city', x: 72, y: 11, w: 4, h: 3, kind: 'half_timber_house_terracotta' },
+    { id: 'tudor_west_2', regionId: 'royal_city', x: 72, y: 22, w: 4, h: 3, kind: 'half_timber_house_slate' },
+    { id: 'tudor_west_3', regionId: 'royal_city', x: 72, y: 37, w: 4, h: 3, kind: 'half_timber_house_terracotta' },
+    { id: 'tudor_canal_1', regionId: 'royal_city', x: 80, y: 22, w: 4, h: 3, kind: 'half_timber_house_terracotta' },
+    { id: 'tudor_canal_2', regionId: 'royal_city', x: 80, y: 37, w: 4, h: 3, kind: 'half_timber_house_slate' },
+    { id: 'tudor_se_1', regionId: 'royal_city', x: 104, y: 41, w: 4, h: 3, kind: 'half_timber_house_slate' },
+    { id: 'tudor_se_2', regionId: 'royal_city', x: 98, y: 41, w: 4, h: 3, kind: 'half_timber_house_terracotta' },
+    // Colorful Grand Market Stalls around Fountain Plaza
+    { id: 'stall_r1', regionId: 'royal_city', x: 89, y: 27, w: 3, h: 2, kind: 'market_stall_red' },
+    { id: 'stall_b1', regionId: 'royal_city', x: 101, y: 27, w: 3, h: 2, kind: 'market_stall_blue' },
+    { id: 'stall_g1', regionId: 'royal_city', x: 89, y: 34, w: 3, h: 2, kind: 'market_stall_gold' },
+    { id: 'stall_r2', regionId: 'royal_city', x: 101, y: 34, w: 3, h: 2, kind: 'market_stall_red' },
     // Deep Forest Ranger Cabin
     { id: 'ranger_cabin', regionId: 'deep_forest', x: 91, y: 59, w: 4, h: 3, kind: 'ranger_cabin' },
   ] as BuildingDef[]).map((b) => ({ ...b, ...shiftCoord(b.regionId, b.x, b.y) }));
@@ -368,6 +405,8 @@ function buildOverworld(): WorldMapDef {
     { id: 'sq_oven_crate', regionId: 'village_square', x: 50, y: 37, style: 'crate' },
     { id: 'meadow_crate', regionId: 'herb_meadow', x: 13, y: 35, style: 'crate' },
     { id: 'mill_barrel', regionId: 'old_mill_creek', x: 63, y: 37, style: 'barrel' },
+    { id: 'rc_crate_1', regionId: 'royal_city', x: 86, y: 44, style: 'crate' },
+    { id: 'rc_barrel_1', regionId: 'royal_city', x: 94, y: 44, style: 'barrel' },
   ] as CrateDef[]).map((c) => ({ ...c, ...shiftCoord(c.regionId, c.x, c.y) }));
 
   const plates: PlateDef[] = ([
@@ -463,17 +502,19 @@ function buildOverworld(): WorldMapDef {
     // Whispering Pinewood
     { id: 'pw_l1', regionId: 'whispering_pinewood', x: 52, y: 58 },
     { id: 'pw_l2', regionId: 'whispering_pinewood', x: 59, y: 58 },
-    // Crownport Royal City Boulevard Lanterns
-    { id: 'rc_l1', regionId: 'royal_city', x: 82, y: 32 },
-    { id: 'rc_l2', regionId: 'royal_city', x: 82, y: 37 },
-    { id: 'rc_l3', regionId: 'royal_city', x: 93, y: 15 },
-    { id: 'rc_l4', regionId: 'royal_city', x: 100, y: 15 },
-    { id: 'rc_l5', regionId: 'royal_city', x: 92, y: 25 },
-    { id: 'rc_l6', regionId: 'royal_city', x: 101, y: 25 },
-    { id: 'rc_l7', regionId: 'royal_city', x: 92, y: 40 },
-    { id: 'rc_l8', regionId: 'royal_city', x: 101, y: 40 },
-    { id: 'rc_l9', regionId: 'royal_city', x: 94, y: 52 },
-    { id: 'rc_l10', regionId: 'royal_city', x: 99, y: 52 },
+    // Crownport Royal City Boulevard, Gate & Bridge Lanterns
+    { id: 'rc_l1', regionId: 'royal_city', x: 74, y: 32 },
+    { id: 'rc_l2', regionId: 'royal_city', x: 74, y: 34 },
+    { id: 'rc_l3', regionId: 'royal_city', x: 94, y: 5 },
+    { id: 'rc_l4', regionId: 'royal_city', x: 99, y: 5 },
+    { id: 'rc_l5', regionId: 'royal_city', x: 80, y: 17 },
+    { id: 'rc_l6', regionId: 'royal_city', x: 80, y: 33 },
+    { id: 'rc_l7', regionId: 'royal_city', x: 80, y: 43 },
+    { id: 'rc_l8', regionId: 'royal_city', x: 94, y: 18 },
+    { id: 'rc_l9', regionId: 'royal_city', x: 102, y: 18 },
+    { id: 'rc_l10', regionId: 'royal_city', x: 87, y: 47 },
+    { id: 'rc_l11', regionId: 'royal_city', x: 92, y: 47 },
+    { id: 'rc_l12', regionId: 'royal_city', x: 110, y: 33 },
     // Deep Forest Campfire lantern
     { id: 'df_l1', regionId: 'deep_forest', x: 93, y: 63 },
     { id: 'df_l2', regionId: 'deep_forest', x: 99, y: 63 },
@@ -639,18 +680,22 @@ function buildOverworld(): WorldMapDef {
     // Whispering Pinewood
     { id: 'pw_campfire', regionId: 'whispering_pinewood', x: 62, y: 63, kind: 'campfire', label: 'Campfire' },
     { id: 'pw_signpost', regionId: 'whispering_pinewood', x: 48, y: 59, kind: 'signpost', label: 'Read Sign' },
-    // Crownport Royal City props
-    { id: 'rc_notice_board', regionId: 'royal_city', x: 90, y: 24, kind: 'notice_board', label: 'Royal Board' },
-    { id: 'rc_banner_1', regionId: 'royal_city', x: 91, y: 12, kind: 'royal_banner', label: 'Banner' },
-    { id: 'rc_banner_2', regionId: 'royal_city', x: 102, y: 12, kind: 'royal_banner', label: 'Banner' },
-    { id: 'rc_banner_3', regionId: 'royal_city', x: 80, y: 32, kind: 'royal_banner', label: 'Banner' },
-    { id: 'rc_banner_4', regionId: 'royal_city', x: 80, y: 37, kind: 'royal_banner', label: 'Banner' },
-    { id: 'rc_alembic', regionId: 'royal_city', x: 106, y: 21, kind: 'alembic', label: 'Brew Key', recipeId: 'sunglow_key' },
+    // Crownport Royal City props & stations
+    { id: 'rc_notice_board', regionId: 'royal_city', x: 93, y: 26, kind: 'notice_board', label: 'Royal Board' },
+    { id: 'rc_banner_1', regionId: 'royal_city', x: 91, y: 11, kind: 'royal_banner', label: 'Banner' },
+    { id: 'rc_banner_2', regionId: 'royal_city', x: 102, y: 11, kind: 'royal_banner', label: 'Banner' },
+    { id: 'rc_banner_3', regionId: 'royal_city', x: 74, y: 31, kind: 'royal_banner', label: 'West Gate Banner' },
+    { id: 'rc_banner_4', regionId: 'royal_city', x: 74, y: 35, kind: 'royal_banner', label: 'West Gate Banner' },
+    { id: 'rc_banner_5', regionId: 'royal_city', x: 110, y: 31, kind: 'royal_banner', label: 'East Gate Banner' },
+    { id: 'rc_banner_6', regionId: 'royal_city', x: 110, y: 35, kind: 'royal_banner', label: 'East Gate Banner' },
+    { id: 'rc_alembic', regionId: 'royal_city', x: 107, y: 21, kind: 'alembic', label: 'Brew Key', recipeId: 'sunglow_key' },
+    { id: 'rc_well', regionId: 'royal_city', x: 106, y: 38, kind: 'signpost', label: 'Ancient Well' },
+    { id: 'rc_sailboat_1', regionId: 'royal_city', x: 94, y: 49, kind: 'sailboat', label: 'Royal Sloop' },
     // Crownport 4 Corner Market Stall Merchants (Buy & Sell!)
-    { id: 'shop_herbs', regionId: 'royal_city', x: 87, y: 32, kind: 'city_shop', label: 'Herbal Stall', shopId: 'city_herbs' },
-    { id: 'shop_materials', regionId: 'royal_city', x: 105, y: 32, kind: 'city_shop', label: 'Materials Stall', shopId: 'city_materials' },
-    { id: 'shop_seeds', regionId: 'royal_city', x: 87, y: 44, kind: 'city_shop', label: 'Seed Stall', shopId: 'city_seeds' },
-    { id: 'shop_bakery', regionId: 'royal_city', x: 105, y: 44, kind: 'city_shop', label: 'Bakery Stall', shopId: 'city_bakery' },
+    { id: 'shop_herbs', regionId: 'royal_city', x: 88, y: 27, kind: 'city_shop', label: 'Herbal Stall', shopId: 'city_herbs' },
+    { id: 'shop_materials', regionId: 'royal_city', x: 104, y: 27, kind: 'city_shop', label: 'Materials Stall', shopId: 'city_materials' },
+    { id: 'shop_seeds', regionId: 'royal_city', x: 88, y: 34, kind: 'city_shop', label: 'Seed Stall', shopId: 'city_seeds' },
+    { id: 'shop_bakery', regionId: 'royal_city', x: 104, y: 34, kind: 'city_shop', label: 'Bakery Stall', shopId: 'city_bakery' },
     // Deep Forest
     { id: 'df_campfire', regionId: 'deep_forest', x: 95, y: 67, kind: 'campfire', label: 'Campfire' },
     { id: 'df_signpost', regionId: 'deep_forest', x: 95, y: 62, kind: 'signpost', label: 'Read Sign' },
