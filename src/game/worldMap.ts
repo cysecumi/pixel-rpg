@@ -706,7 +706,7 @@ function buildOverworld(): WorldMapDef {
     { id: 'ss_hot_spring', regionId: 'sakura_springs', x: 142, y: 59, kind: 'hot_spring', label: 'Hot Spring' },
     // Sunlit Harbor
     { id: 'shb_lighthouse', regionId: 'sunlit_harbor', x: 133, y: 88, kind: 'lighthouse', label: 'Lighthouse' },
-    { id: 'shb_sailboat_1', regionId: 'sunlit_harbor', x: 95, y: 92, kind: 'sailboat', label: 'Sailboat' },
+    { id: 'shb_sailboat_1', regionId: 'sunlit_harbor', x: 90, y: 92, kind: 'sailboat', label: 'Sailboat' },
     { id: 'shb_sailboat_2', regionId: 'sunlit_harbor', x: 102, y: 92, kind: 'sailboat', label: 'Sailboat' },
   ] as StationDef[]).map((st) => ({ ...st, ...shiftCoord(st.regionId, st.x, st.y) }));
 
