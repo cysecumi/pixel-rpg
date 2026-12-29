@@ -1,0 +1,349 @@
+﻿PRD & World Building — Hearth & Mortar: Briarbrook (Open-World Pixel RPG)
+Metadata Proyek:
+
+
+* Judul Kerja: Hearth & Mortar: Briarbrook (v2.0 Open-World Expansion)
+* Basis Kode Saat Ini: repositori cheesecyse/game-rpg- (React 19, TypeScript 7, Vite 8, TailwindCSS 4, HTML5 2D Canvas, Web Audio API, @google/genai, localStorage)
+* Genre Target: 2D Top-Down Open-World Cozy Pixel RPG × Environmental Puzzle × Match-3 Alchemy × Homestead Building
+* Bahasa Dukungan: Indonesia (id), English (en), Romaji Jepang (ja-ro)
+* Tanggal: 29 Desember 2026
+* Status: Siap Tempel ke Google AI Studio (Ready for Prompting & Implementation)
+1. Analisis Game Saat Ini (Baseline Audit)
+Aspek
+	Kondisi Saat Ini (v1.0)
+	Peluang / Celah untuk Open-World (v2.0)
+	Dunia & Peta
+	4 zona terpisah berukuran tetap 20×14 tile (village_square, herb_meadow, old_mill_creek, sunbeam_shrine) dengan transisi layar lewat Exits.
+	Perlu digabung menjadi peta seamless open-world berbasis chunk/region dengan kamera mengikuti pemain, bioma lebih luas, dan siklus waktu (pagi–sore–malam).
+	Interaksi NPC
+	5 entri NPC statis (Elder Rowan, Baker Pip, Gardener Tessa, Miller Bram, Shrine Elder) dengan dialog linear berbasis flag progres.
+	Perlu sistem relasi/affinity, jadwal harian NPC (bergerak sesuai jam), side-quest bercabang, sistem hadiah/toko, dan opsi dialog dinamis (@google/genai + fallback scripted trilingual).
+	Teka-Teki
+	Mekanik dorong peti/barel ke sakelar injak (plate) dan gerbang flag, serta minigame Match-3 alkimia 6×6 berbasis timer dengan booster (row_whisk, col_whisk, star_essence) dan blocker toples selai (jarHp).
+	Perlu variasi puzzle lingkungan yang kaya: cermin cahaya matahari, obor berurutan, jembatan sungai & katrol air, batu rune tersembunyi, dan teka-teki kooperatif bersama NPC.
+	Progresi & Crafting
+	6 bahan (sunberry, moonleaf, wild_honey, river_crystal, ember_spice, star_blossom), 2 relic (brass_hourglass, whisk_charm), 5 resep (hearthfire_salve, dewdrop_tonic, sunglow_key, festival_elixir, master_rush), dan koin.
+	Belum ada material bangunan (kayu, batu, tanah liat, kaca), belum ada alat panen/tebang (kapak, beliung, penyiram), dan belum ada fungsi konsumsi koin untuk membangun rumah atau membeli furnitur.
+	Membangun Rumah (Housing)
+	Tidak ada fitur kepemilikan lahan, konstruksi, atau penempatan furnitur. Bangunan bersifat statis (apothecary, bakery, greenhouse, windmill, fountain, shrine_arch).
+	Menambahkan Lahan Homestead pribadi (Homestead Plot) dengan sistem grid placement, upgrade rumah bertingkat (Lv. 1–3), kebun herbal interaktif, dan furnitur fungsional yang memberi buff ke alkimia & eksplorasi.
+	Penyimpanan & Teknis
+	localStorage dengan key hearth_and_mortar_save_v1 (SaveState v1), dukungan trilingual penuh (id, en, ja-ro), rendering prosedural pixel-art di Canvas 2D (src/game/sprites.ts), dan dependensi @google/genai sudah terpasang di package.json.
+	Arsitektur sangat bersih dan modular sehingga mudah diperluas ke SaveState v2 (mendukung chunk, housing grid, jadwal NPC, waktu, dan quest state) tanpa menulis ulang engine dari nol.
+	
+
+Kekuatan Fondasi Saat Ini:
+
+
+* Pemisahan bersih antara OverworldEngine (src/game/overworld.ts), logika Match-3 murni (src/game/match3.ts), data statis (src/game/data.ts), dan UI overlay React (src/components/HudOverlays.tsx, src/components/Match3Overlay.tsx).
+* Dukungan bahasa trilingual (id, en, ja-ro) sudah terbangun rapi di src/game/i18n.ts.
+* Rendering pixel-art prosedural via HTML5 Canvas membuat iterasi aset bangunan, tile baru, dan furnitur sangat cepat di Google AI Studio tanpa ketergantungan gambar eksternal.
+* Paket @google/genai sudah tersedia di package.json sehingga integrasi dialog NPC dinamis atau generator rumor harian bisa diaktifkan secara opsional.
+2. World Building: Lembah Briarbrook (The Lantern Valley)
+2.1 Premis & Lore Utama
+Lembah Briarbrook dulunya adalah pusat alkimia hangat yang diterangi Lentera Agung Matahari (Great Sunbeam Lantern) di puncak utara. Selama puluhan tahun, masyarakat hidup harmonis bersama alam: menanam herbal cahaya bulan, menggiling tepung dari energi angin sungai, dan meracik ramuan yang menjaga keseimbangan musim.
+
+
+Namun beberapa tahun lalu, Kabut Senja Dingin (The Ashen Dusk) mulai merayap dari perbukitan utara dan celah reruntuhan tua. Lentera Agung perlahan padam, membuat sebagian wilayah lembah terisolasi, jembatan kuno rusak, dan rumah-rumah di pinggiran desa terbengkalai.
+
+
+Pemain berperan sebagai Peramu Muda (Young Apothecary) yang baru saja mewarisi sebuah pondok tua yang hampir roboh dan sebidang lahan kosong di tepi barat Alun-Alun Briarbrook. Dengan menggabungkan eksplorasi terbuka, alkimia Match-3, pemecahan teka-teki mekanisme kuno, kedekatan dengan warga desa, serta membangun kembali rumah & kebun, pemain perlahan menghidupkan kembali seluruh lembah—tidak hanya untuk satu malam festival, tetapi menjadikannya rumah yang benar-benar hidup.
+2.2 Nada Visual, Atmosfer & Pilar Pengalaman
+* Estetika: Cozy Pixel-Art 16×16 / 32×32 dengan palet hangat (hijau lumut lembut, kayu ek madu, emas lentera, ungu senja, biru kristal sungai).
+* Siklus Hari: Pagi (06.00–11.59) cahaya cerah keemasan; Siang (12.00–16.59) biru-hijau segar; Senja (17.00–19.59) oranye-ungu hangat dengan kunang-kunang; Malam (20.00–05.59) biru tua dengan cahaya lentera desa & rumah pemain yang menyala hangat.
+* Pilar Pengalaman Utama:
+   * Dunia yang Bernapas: Setiap NPC punya rutinitas, kenangan, dan opini terhadap perubahan rumah pemain serta teka-teki yang berhasil dipecahkan.
+   * Puzzle Membuka Dunia: Teka-teki bukan sekadar penghalang, melainkan cara memulihkan jalur dagang, sumber daya langka, dan rahasia desa.
+   * Membangun = Progresi Nyata: Setiap meja alkimia, rak ramuan, atau rumah kaca yang pemain bangun di rumah sendiri memberi bonus gameplay nyata (tambahan waktu Match-3, ekstra bahan panen, atau kapasitas energi).
+2.3 Peta Geografi Open-World (6 Wilayah Terhubung Seamless)
+Target ukuran peta awal: 100×80 tile (dibagi menjadi chunk 20×14 atau 20×20 agar performa tetap 60 FPS di desktop & mobile).
+
+
+Wilayah (Region ID)
+	Posisi di Peta
+	Suasana & Bioma
+	Sumber Daya Utama
+	Teka-Teki & Rahasia Kunci
+	1. Village Square (Alun-Alun Briarbrook)
+	Pusat
+	Alun-alun batu bulat, air mancur, Apothecary tua, Hearth Bakery, papan rumor warga, pasar akhir pekan.
+	Sunberry, Wild Honey, Kayu Kering
+	Teka-teki ventilasi oven Baker Pip (berkembang jadi quest distribusi roti harian), gerbang lentera utara, dan papan pengumuman warga.
+	2. Player Homestead (Lahan Rumah Pemain)
+	Barat Daya Alun-Alun
+	Tanah lapang rumput liar, sungai kecil untuk menyiram, pondok rusak yang bisa direnovasi, dan lahan kebun 12×10 tile.
+	Kayu Ek, Batu Kapur, Tanah Liat (dari pembersihan lahan)
+	Membersihkan reruntuhan awal untuk menemukan kotak perkakas kakek dan cetak biru pondok Lv. 1.
+	3. Herb Meadow (Padang Herbal Tessa)
+	Barat
+	Taman bertingkat, rumah kaca kaca patri, pagar bunga matahari raksasa, padang bunga liar.
+	Moonleaf, Sunberry, Bibit Herbal
+	Puzzle peti dorong ke pelat batu, cermin embun untuk memekarkan bunga matahari, dan reruntuhan bawah tanah kecil berisi Brass Hourglass.
+	4. Old Mill Creek (Anak Sungai Kincir Tua)
+	Timur
+	Sungai deras membelah tanah, dermaga kayu, kincir angin Bram, tebing kristal biru, dan pohon kayu keras.
+	River Crystal, Ember Spice, Batu Sungai, Bijih Besi Ringan
+	Puzzle barel katrol jembatan, pengalihan aliran air (sluice gate) untuk membuka gua kristal, dan bengkel kayu/pandai besi mini untuk bahan bangunan.
+	5. Sunbeam Shrine (Kuil Sinar Mentari)
+	Utara
+	Teras batu kuno, lengkungan gerbang lumut, kolam cermin bintang, dan celah pinus tersembunyi (Secret Glade).
+	Star Blossom, Batu Rune
+	Puzzle urutan 4 lentera musiman, pantulan cahaya mentari melalui prisma kristal, dan altar klimaks Festival Star Elixir.
+	6. Whispering Pinewood (Hutan Pinus Berbisik — Area Baru Ekspansi)
+	Tenggara & Timur Laut
+	Hutan lebat berkabut ringan, perkemahan kuno, sumur gema, dan pohon raksasa berlubang.
+	Kayu Pinus Langka, Getah Damar, Jamur Lentera
+	Teka-teki melodi lonceng batu (urutan nada), rute rahasia yang menghubungkan kembali ke Secret Glade, dan NPC pengembara musiman.
+	2.4 Karakter & NPC Utama (Dengan Jadwal, Relasi & Peran)
+* Elder Rowan (Penjaga Desa & Sejarawan)
+   * Lokasi Rutin: Pagi di Alun-Alun dekat air mancur; Siang di perpustakaan kecil/bawah lengkungan Apothecary; Sore/Malam di dekat Kuil Utara (setelah gerbang terbuka).
+   * Peran: Memberi lore lembah, membuka misi utama pemulihan lentera, dan menilai perkembangan desa (Village Harmony Rank).
+   * Hadiah Relasi Tinggi: Cetak biru Dekorasi Lentera Agung untuk halaman rumah pemain & petunjuk lokasi Secret Glade.
+* Baker Pip (Pembuat Roti Hearth Bakery)
+   * Lokasi Rutin: Pagi–Siang di depan Hearth Bakery; Sore mengantar roti ke Alun-Alun & depan Homestead pemain; Malam beristirahat di dalam bakery.
+   * Peran: Menyediakan makanan pemulih stamina (Roti Hangat, Pie Sunberry) dan memberi quest bahan mingguan (Sunberry, Wild Honey).
+   * Hadiah Relasi Tinggi: Cetak biru Oven Batu Bata di rumah pemain (bisa memanggang makanan buff energi & kecepatan jalan).
+* Gardener Tessa (Botanis & Ahli Bibit)
+   * Lokasi Rutin: Pagi di kebun Herb Meadow; Siang di depan Rumah Kaca; Sore mengunjungi Homestead pemain untuk mengecek tanaman herbal pemain jika sudah berteman akrab.
+   * Peran: Menjual bibit herbal (Sunberry, Moonleaf, Star Blossom) dan memberi tips kombinasi Match-3.
+   * Hadiah Relasi Tinggi: Cetak biru Rumah Kaca Mini di lahan pemain (tanaman tumbuh lebih cepat & menghasilkan 2× panen).
+* Miller Bram (Penjaga Kincir & Tukang Kayu)
+   * Lokasi Rutin: Pagi–Sore di sekitar Kincir Angin & dermaga Old Mill Creek; Sore akhir pekan duduk di dermaga memancing.
+   * Peran: Menjual & menukar bahan bangunan (Papan Kayu, Batu Ukur, Engsel Besi) serta memproses peningkatan bangunan (Upgrade Rumah Lv. 1 → Lv. 2 → Lv. 3).
+   * Hadiah Relasi Tinggi: Diskon biaya upgrade rumah 20% dan cetak biru Meja Pertukangan Lanjutan.
+* Kael / Penjelajah Pinus (NPC Baru — Pengembara & Pemahat Rune)
+   * Lokasi Rutin: Berpindah antara Whispering Pinewood (siang) dan tepi air mancur Village Square (malam/akhir pekan).
+   * Peran: Memberi teka-teki opsional (ciphers, prisma cahaya, urutan lonceng), menjual dekorasi langka, dan menyimpan cerita reruntuhan sebelum Kabut Senja.
+   * Hadiah Relasi Tinggi: Cetak biru Prisma Taman (dekorasi halaman yang memberi aura bonus skor Match-3).
+3. Product Requirements Document (PRD) — Open-World v2.0
+3.1 Tujuan Produk & Target Pengalaman
+Mengubah prototipe linear Hearth & Mortar (4 zona tertutup) menjadi Open-World Cozy Pixel RPG di browser (desktop & mobile responsif) dengan tiga pilar gameplay baru yang saling terhubung:
+
+
+* Interaksi NPC Hidup: Berbicara, memberi hadiah, menjalankan side-quest, melihat jadwal harian, serta opsi dialog AI dinamis.
+* Teka-Teki Lingkungan Beragam: Lebih dari sekadar dorong peti — mencakup sakelar pelat, cermin cahaya, obor berurutan, jembatan katrol, dan altar Match-3 alkimia.
+* Membangun Rumah & Lahan (Homestead): Menebang kayu, menambang batu, membeli cetak biru, meng-upgrade rumah, dan menata furnitur secara grid di lahan milik pemain.
+3.2 Core Loop Utama
+* Eksplorasi & Pengumpulan: Menjelajahi lembah Briarbrook yang seamless, memanen herbal, menebang ranting/pohon kecil, memecahkan batu, dan mengambil resource musiman.
+* Interaksi NPC & Quest: Bicara dengan warga sesuai jadwal mereka, ambil errand/quest, tingkatkan hati relasi (Affinity Lv. 1–5) untuk membuka cetak biru bangunan dan petunjuk puzzle.
+* Pecahkan Teka-Teki & Alkimia: Selesaikan puzzle lingkungan untuk membuka area baru, lalu mainkan minigame Match-3 alkimia (berbasis timer atau langkah opsional) untuk meracik ramuan, kunci elemen, dan cat dekorasi rumah.
+* Bangun & Kustomisasi Rumah: Gunakan koin + kayu + batu + hasil alkimia di Homestead untuk membangun/meng-upgrade rumah, menanam kebun herbal sendiri, dan memasang furnitur pemberi buff.
+* Progresi Dunia: Setiap pencapaian (rumah membaik, puzzle terpecahkan, relasi NPC naik) secara visual mengubah Briarbrook — lentera menyala, bunga bermekaran, warga saling berkunjung, dan perayaan desa makin meriah.
+3.3 Kebutuhan Fungsional (Functional Requirements)
+ID
+	Modul
+	Spesifikasi Fitur Detail
+	Prioritas
+	FR-01
+	Seamless Open-World Map & Kamera
+	Gabungkan 4 zona lama + 2 zona baru menjadi 1 dunia terhubung 100×80 tile dengan chunk loading/culling agar tetap 60 FPS. Kamera mengikuti pemain secara halus (smooth lerp) dengan batas tepi peta, ditambah fitur Mini-Map & penanda lokasi NPC.
+	MVP
+	FR-02
+	Siklus Waktu & Pencahayaan
+	Jam dalam game (1 detik dunia nyata = 1 menit game, bisa di-pause di menu/Match-3). Overlay warna atmosfer (pagi, siang, senja, malam) dan radius cahaya hangat dinamis di sekitar lentera, api unggun, dan jendela rumah pemain.
+	MVP
+	FR-03
+	Sistem Interaksi NPC & Jadwal
+	Setiap NPC memiliki: (a) jadwal lokasi berdasarkan jam, (b) tingkat relasi/affinity 0–100 (hati Lv. 1–5), (c) preferensi hadiah, (d) pool dialog dinamis berbasis status quest & rumah pemain. Opsional: tombol "Tanya Rumor / Ngobrol Bebas" via @google/genai dengan fallback instan ke dialog scripted i18n jika API key tidak ada/offline.
+	MVP
+	FR-04
+	Sistem Quest & Errand Dinamis
+	Quest Log terstruktur (Main Quest pemulihan lentera + Side Quest warga + Daily Commission papan desa). Melacak progres koleksi bahan, puzzle, dan pembangunan rumah.
+	P1
+	FR-05
+	Variasi Teka-Teki Lingkungan
+	Selain peti dorong & plate yang sudah ada, tambahkan minimal 3 tipe puzzle baru: (1) Obor Berurutan (Torch Sequence) — menyalakan obor sesuai petunjuk rune; (2) Cermin Cahaya (Sun Mirror) — memutar cermin untuk memantulkan sinar ke kristal gerbang; (3) Katrol Aliran Air (Sluice Gate) — mengaktifkan tuas untuk menurunkan air/memunculkan jembatan. Semua puzzle tetap memiliki tombol Reset Ruangan/Area.
+	MVP
+	FR-06
+	Integrasi Match-3 Alkimia
+	Pertahankan engine 6×6 yang sudah ada (src/game/match3.ts) dan perluas agar hasil craft bisa digunakan untuk: ramuan quest, kunci puzzle, cat/esens furnitur, dan pupuk super untuk kebun rumah. Tambahkan bonus dari furnitur rumah (contoh: Rak Ramuan +4s timer, Meja Kristal +1 booster awal).
+	MVP
+	FR-07
+	Sistem Homestead & Build Mode (Grid Placement)
+	Area khusus milik pemain (Player Homestead) dengan tombol Build Mode (B) untuk masuk ke mode grid overlay. Pemain bisa: memilih kategori (Struktur, Furnitur, Kebun, Dekorasi), melihat preview ghost tile (hijau = valid, merah = terhalang), menempatkan, memutar, memindahkan, atau menyimpan kembali objek ke inventaris.
+	MVP
+	FR-08
+	Upgrade Rumah Bertingkat & Interior
+	Rumah pemain memiliki 3 tingkat (Lv. 1 Pondok Kayu Dasar → Lv. 2 Cottage Alkimia 2 Ruang → Lv. 3 Villa Lentera dengan Ruang Kaca). Pemain bisa masuk ke Interior Scene rumah untuk menata furnitur dalam ruangan (tempat tidur untuk tidur/ganti hari, kuali alkimia pribadi, lemari penyimpanan, meja masak).
+	P1
+	FR-09
+	Pengumpulan Sumber Daya & Alat
+	Tambahkan alat dasar: Kapak Kecil (tebang ranting/pohon kayu respawn), Beliung (pecahkan batu/kristal respawn), dan Penyiram (siram kebun herbal pribadi). Tambahkan sistem Stamina ringan yang bisa dipulihkan dengan roti dari Baker Pip atau tidur di rumah.
+	P1
+	FR-10
+	Penyimpanan SaveState v2 & Migrasi
+	Perbarui localStorage (hearth_and_mortar_save_v2) untuk menyimpan: koordinat open-world, jam/hari, resource bangunan, layout grid rumah (eksterior & interior), tanaman kebun, affinity NPC, status puzzle, dan quest aktif. Sertakan migrasi otomatis dari SaveState v1 jika ditemukan.
+	MVP
+	3.4 Kebutuhan Non-Fungsional
+* Performa: 60 FPS stabil di browser desktop & perangkat mobile kelas menengah menggunakan viewport culling pada render loop Canvas 2D (hanya menggambar tile dalam area kamera + margin 2 tile).
+* Kontrol Responsif: Keyboard (WASD / Arrow, E/Space interaksi, B Build Mode, J Jurnal/Quest, Tab/I Tas, Esc Pause) + Virtual Joystick & tombol aksi sentuh di layar mobile.
+* Offline-First & Zero Crash: Jika fitur AI (@google/genai) gagal atau tidak diberi API key, game otomatis menggunakan sistem dialog scripted trilingual (id, en, ja-ro) tanpa menampilkan error teknis ke pemain.
+* Gaya Pixel-Art Konsisten: Pertahankan crisp rendering (imageSmoothingEnabled = false) dan palet warna hangat yang selaras dengan src/game/sprites.ts.
+4. Arsitektur Data & Ekstensi TypeScript (Kompatibel dengan src/game/types.ts)
+// Tambahan Resource Bangunan & Item
+export type MaterialId =
+  | 'wood'
+  | 'stone'
+  | 'clay'
+  | 'glass_shard'
+  | 'iron_hinge';
+
+
+export type ToolId = 'hand' | 'axe' | 'pickaxe' | 'watering_can';
+
+
+export type FurnitureId =
+  | 'wooden_bed'
+  | 'alchemy_table'
+  | 'herb_rack'
+  | 'bakery_oven'
+  | 'garden_lantern'
+  | 'planter_box'
+  | 'stone_path'
+  | 'wood_fence'
+  | 'crystal_prism'
+  | 'cozy_rug';
+
+
+export interface PlacedItem {
+  instanceId: string;
+  furnitureId: FurnitureId;
+  x: number;
+  y: number;
+  rotation: 0 | 1 | 2 | 3;
+  mapScope: 'homestead_ext' | 'homestead_int';
+}
+
+
+export interface CropPlot {
+  x: number;
+  y: number;
+  seedId: IngredientId | null;
+  growthStage: 0 | 1 | 2 | 3; // 3 = siap panen
+  watered: boolean;
+}
+
+
+export interface NpcScheduleSlot {
+  startHour: number;
+  endHour: number;
+  regionId: string;
+  x: number;
+  y: number;
+  activity: 'idle' | 'working' | 'wandering' | 'visiting';
+}
+
+
+export interface NpcRelationState {
+  npcId: string;
+  affinity: number; // 0..100
+  talkedToday: boolean;
+  giftedToday: boolean;
+}
+
+
+export type PuzzleType =
+  | 'crate_plate'
+  | 'torch_sequence'
+  | 'sun_mirror'
+  | 'sluice_gate';
+
+
+export interface PuzzleEntity {
+  id: string;
+  type: PuzzleType;
+  regionId: string;
+  x: number;
+  y: number;
+  state: number; // misal: 0/1 aktif atau arah rotasi cermin 0..3
+  linkedFlag: string;
+}
+
+
+export interface HouseState {
+  level: 1 | 2 | 3;
+  exteriorPlaced: PlacedItem[];
+  interiorPlaced: PlacedItem[];
+  crops: CropPlot[];
+  activeBuffs: {
+    bonusBrewSeconds: number;
+    startingWhisk: number;
+    doubleHarvestChance: number;
+  };
+}
+
+
+export interface WorldTimeState {
+  day: number;
+  hour: number; // 0..23
+  minute: number; // 0..59
+  paused: boolean;
+}
+
+Katalog Awal Furnitur & Efek Gameplay:
+
+
+Furnitur
+	Biaya Pembuatan
+	Efek / Buff Nyata
+	Tempat Tidur Kayu (wooden_bed)
+	12 Wood, 4 Clay
+	Tidur untuk melompat ke hari berikutnya (06.00) & memulihkan 100% stamina.
+	Meja Alkimia Pribadi (alchemy_table)
+	15 Wood, 10 Stone, 2 River Crystal
+	Memungkinkan brewing Match-3 langsung di dalam rumah.
+	Rak Ramuan (herb_rack)
+	10 Wood, 4 Glass Shard
+	Buff permanen: +4 detik pada semua papan Match-3.
+	Oven Batu Bata (bakery_oven)
+	18 Stone, 10 Clay, 2 Ember Spice
+	Memasak Roti Hangat (pemulih stamina) dari Sunberry & Wild Honey.
+	Kotak Tanam (planter_box)
+	6 Wood, 4 Clay
+	Menanam bibit herbal yang bisa dipanen ulang setiap 2 hari in-game.
+	Lentera Taman (garden_lantern)
+	4 Wood, 2 Iron Hinge, 1 Wild Honey
+	Memberi cahaya hangat otomatis saat senja & malam di halaman.
+	Prisma Kristal (crystal_prism)
+	8 Stone, 4 River Crystal, 2 Star Blossom
+	Buff permanen: +10% bonus skor di semua papan Match-3.
+	5. Roadmap Pengembangan Bertahap (4 Fase Aman untuk AI Studio)
+1. Fase 1 — Peta Seamless & Siklus Waktu (Fondasi Open-World)
+   * Gabungkan 4 zona lama menjadi 1 peta besar atau sistem transisi seamless + tambahkan zona player_homestead.
+   * Terapkan viewport culling di OverworldEngine.render().
+   * Tambahkan WorldTimeState (jam/hari) + tint atmosfer pagi/siang/senja/malam & cahaya lentera.
+   * Perbarui storage.ts ke SaveState v2 dengan migrasi otomatis dari v1.
+2. Fase 2 — Sistem NPC Hidup & Quest Log
+   * Tambahkan NpcScheduleSlot agar Elder Rowan, Baker Pip, Gardener Tessa, dan Miller Bram berpindah lokasi sesuai jam.
+   * Tambahkan sistem Affinity (Hati Lv. 1–5), pemberian hadiah, dan menu Quest Log (Main + Side Quests).
+   * Opsional: integrasikan fitur "Ngobrol Bebas" menggunakan @google/genai dengan prompt karakter yang konsisten & fallback ke dialog trilingual scripted.
+3. Fase 3 — Variasi Teka-Teki Lingkungan
+   * Implementasikan torch_sequence di Sunbeam Shrine, sun_mirror di Herb Meadow, dan sluice_gate di Old Mill Creek.
+   * Pastikan semua puzzle memicu flag global yang membuka area baru, peti rahasia, atau resep bangunan.
+4. Fase 4 — Sistem Membangun Rumah (Homestead & Build Mode)
+   * Tambahkan resource bangunan (wood, stone, clay, glass_shard, iron_hinge) & node pohon/batu yang bisa dipanen.
+   * Bangun mode Build Mode (B) dengan ghost tile preview, collision check, place/move/remove, dan penyimpanan grid.
+   * Tambahkan Interior rumah (masuk lewat pintu pondok), fitur tidur, kotak tanam herbal, serta upgrade rumah Lv. 1 → Lv. 2 → Lv. 3.
+6. Prompt Siap Tempel untuk Google AI Studio
+Kamu adalah Senior Game Developer (React 19 + TypeScript + HTML5 2D Canvas + TailwindCSS) yang sedang mengembangkan proyek "Hearth & Mortar: Briarbrook" yang ada di workspace ini.
+
+
+Saya ingin memperluas game ini dari 4 zona 20x14 terpisah menjadi **Open-World Cozy Pixel RPG** dengan 3 pilar utama:
+1. **Seamless Open-World & Siklus Waktu**: Gabungkan desa menjadi dunia terbuka yang halus dengan kamera mengikuti pemain (viewport culling 60 FPS), area baru "Player Homestead" (lahan rumah pemain) di barat daya Alun-Alun, siklus hari (pagi/siang/senja/malam) dengan tint pencahayaan & cahaya lentera hangat, serta mini-map kecil.
+2. **Interaksi NPC Hidup**: Perluas NPC (Elder Rowan, Baker Pip, Gardener Tessa, Miller Bram) agar punya jadwal harian berbasis jam, sistem relasi/affinity (hati 1-5), opsi memberi hadiah, serta quest log (Main + Side Quest). Pertahankan dukungan trilingual (id, en, ja-ro) di src/game/i18n.ts.
+3. **Teka-Teki Lingkungan Beragam**: Pertahankan puzzle crate-plate dan Match-3 alkimia 6x6 yang sudah ada, lalu tambahkan variasi puzzle baru (obor berurutan, cermin cahaya matahari yang bisa diputar, dan katrol aliran air) yang memicu flag pembuka area/hadiah.
+4. **Membangun Rumah (Homestead & Build Mode)**: Tambahkan material bangunan (wood, stone, clay, glass_shard, iron_hinge), node sumber daya yang bisa dipanen di overworld, Build Mode (tombol B) dengan preview grid hijau/merah untuk menempatkan furnitur & kotak tanam di lahan rumah, sistem interior rumah, serta efek buff nyata ke Match-3 (misal Rak Ramuan +4 detik timer) dan tidur untuk ganti hari.
+
+
+Aturan Teknis:
+- Jangan hapus fitur Match-3 alkimia, audio Web Audio API, kontrol touch mobile, atau i18n trilingual yang sudah ada.
+- Gunakan rendering pixel-art prosedural di src/game/sprites.ts (imageSmoothingEnabled = false) dengan palet hangat yang konsisten.
+- Perbarui src/game/storage.ts ke SaveState v2 dengan migrasi aman dari hearth_and_mortar_save_v1 agar save lama tidak crash.
+- Kerjakan secara bertahap dan bersih dimulai dari **Fase 1**: buat ekstensi types.ts, tambahkan area player_homestead, viewport culling pada OverworldEngine, siklus waktu & lighting lentera, serta node sumber daya awal (kayu & batu). Tunjukkan daftar file yang diubah sebelum menulis kode.
+7. Checklist Acceptance Criteria (Pengujian Sebelum Rilis)
+* Pemain dapat berjalan mulus melintasi wilayah Briarbrook pada 60 FPS tanpa frame drop akibat ukuran peta.
+* Posisi, dialog, dan status relasi NPC berubah secara konsisten berdasarkan jam dalam game dan progres puzzle.
+* Seluruh puzzle memiliki solusi yang dapat diselesaikan, feedback visual/audio yang jelas, dan tombol Reset jika pemain terjebak.
+* Di Build Mode, pemain tidak bisa menumpuk furnitur di atas tile air, NPC, pintu, atau furnitur lain; semua furnitur tersimpan rapi setelah refresh browser (localStorage v2).
+* Furnitur yang dipasang di rumah benar-benar menerapkan buff saat pemain membuka papan Match-3 alkimia.
+* Switch bahasa (ID / EN / JA-RO) tetap bekerja pada seluruh UI baru, label quest, dan nama furnitur.

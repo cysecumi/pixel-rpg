@@ -1,15 +1,22 @@
 import type {
+  FurnitureDef,
+  FurnitureId,
+  HouseBuffs,
   IngredientDef,
   IngredientId,
+  MaterialDef,
+  MaterialId,
   NpcDef,
+  NpcRelationState,
+  QuestDef,
   RecipeDef,
   RecipeId,
   RelicDef,
   RelicId,
   SaveState,
-  ZoneDef,
-  ZoneId,
+  ToolId,
 } from './types';
+import { WORLD_MAP } from './worldMap';
 
 export const INGREDIENT_LIST: IngredientId[] = [
   'sunberry',
@@ -18,6 +25,29 @@ export const INGREDIENT_LIST: IngredientId[] = [
   'river_crystal',
   'ember_spice',
   'star_blossom',
+];
+
+export const MATERIAL_LIST: MaterialId[] = [
+  'wood',
+  'stone',
+  'clay',
+  'glass_shard',
+  'iron_hinge',
+];
+
+export const TOOL_LIST: ToolId[] = ['hand', 'axe', 'pickaxe', 'watering_can'];
+
+export const FURNITURE_LIST: FurnitureId[] = [
+  'wooden_bed',
+  'alchemy_table',
+  'herb_rack',
+  'bakery_oven',
+  'planter_box',
+  'garden_lantern',
+  'crystal_prism',
+  'stone_path',
+  'wood_fence',
+  'cozy_rug',
 ];
 
 export const INGREDIENTS: Record<IngredientId, IngredientDef> = {
@@ -43,7 +73,7 @@ export const INGREDIENTS: Record<IngredientId, IngredientDef> = {
     color: '#e59a24',
     accent: '#ffd866',
     dark: '#7d4d0c',
-    hint: 'Found near trees in Village Square',
+    hint: 'Found near trees in Village Square & Pinewood',
   },
   river_crystal: {
     id: 'river_crystal',
@@ -68,6 +98,114 @@ export const INGREDIENTS: Record<IngredientId, IngredientDef> = {
     accent: '#d6b3ff',
     dark: '#41236b',
     hint: 'Blooms at the northern Sunbeam Shrine',
+  },
+};
+
+export const MATERIALS: Record<MaterialId, MaterialDef> = {
+  wood: { id: 'wood', color: '#9c6639', accent: '#d19a66', dark: '#4d2f18', price: 8 },
+  stone: { id: 'stone', color: '#8f9499', accent: '#c9cfd4', dark: '#464a4f', price: 10 },
+  clay: { id: 'clay', color: '#b86a4b', accent: '#e09a7c', dark: '#61321f', price: 12 },
+  glass_shard: { id: 'glass_shard', color: '#6ec0d9', accent: '#ccf5ff', dark: '#296578', price: 22 },
+  iron_hinge: { id: 'iron_hinge', color: '#566270', accent: '#a8b6c7', dark: '#262d36', price: 28 },
+};
+
+export const FURNITURE: Record<FurnitureId, FurnitureDef> = {
+  wooden_bed: {
+    id: 'wooden_bed',
+    category: 'furniture',
+    allowedScopes: ['homestead_int'],
+    blocksPlacement: true,
+    cost: { wood: 10, clay: 3 },
+  },
+  alchemy_table: {
+    id: 'alchemy_table',
+    category: 'furniture',
+    allowedScopes: ['homestead_int', 'homestead_ext'],
+    blocksPlacement: true,
+    cost: { wood: 12, stone: 8, river_crystal: 1 },
+  },
+  herb_rack: {
+    id: 'herb_rack',
+    category: 'furniture',
+    allowedScopes: ['homestead_int', 'homestead_ext'],
+    blocksPlacement: true,
+    cost: { wood: 8, glass_shard: 2 },
+    buff: { bonusBrewSeconds: 4 },
+  },
+  bakery_oven: {
+    id: 'bakery_oven',
+    category: 'furniture',
+    allowedScopes: ['homestead_int', 'homestead_ext'],
+    blocksPlacement: true,
+    cost: { stone: 12, clay: 6, ember_spice: 1 },
+  },
+  planter_box: {
+    id: 'planter_box',
+    category: 'garden',
+    allowedScopes: ['homestead_ext'],
+    walkable: true,
+    cost: { wood: 5, clay: 2 },
+  },
+  garden_lantern: {
+    id: 'garden_lantern',
+    category: 'decor',
+    allowedScopes: ['homestead_ext', 'homestead_int'],
+    blocksPlacement: true,
+    lightRadius: 46,
+    cost: { wood: 4, iron_hinge: 1 },
+  },
+  crystal_prism: {
+    id: 'crystal_prism',
+    category: 'decor',
+    allowedScopes: ['homestead_ext', 'homestead_int'],
+    blocksPlacement: true,
+    lightRadius: 34,
+    cost: { stone: 6, river_crystal: 2, glass_shard: 2 },
+    buff: { scoreBonusPct: 10 },
+  },
+  stone_path: {
+    id: 'stone_path',
+    category: 'decor',
+    allowedScopes: ['homestead_ext'],
+    walkable: true,
+    cost: { stone: 2 },
+  },
+  wood_fence: {
+    id: 'wood_fence',
+    category: 'decor',
+    allowedScopes: ['homestead_ext'],
+    blocksPlacement: true,
+    cost: { wood: 2 },
+  },
+  cozy_rug: {
+    id: 'cozy_rug',
+    category: 'decor',
+    allowedScopes: ['homestead_int'],
+    walkable: true,
+    cost: { wood: 3, clay: 2 },
+  },
+};
+
+export const HOUSE_UPGRADES: Record<
+  2 | 3,
+  {
+    cost: Partial<Record<MaterialId, number>>;
+    coins: number;
+    bonusBrewSeconds: number;
+    doubleHarvestChance: number;
+  }
+> = {
+  2: {
+    cost: { wood: 18, stone: 12, clay: 6 },
+    coins: 80,
+    bonusBrewSeconds: 2,
+    doubleHarvestChance: 0.15,
+  },
+  3: {
+    cost: { wood: 28, stone: 20, clay: 10, glass_shard: 4, iron_hinge: 3 },
+    coins: 160,
+    bonusBrewSeconds: 4,
+    doubleHarvestChance: 0.3,
   },
 };
 
@@ -109,7 +247,7 @@ export const RECIPES: Record<RecipeId, RecipeDef> = {
       { ingredient: 'wild_honey', target: 12 },
     ],
     starThresholds: [650, 1150, 1650],
-    coinReward: 35,
+    coinReward: 40,
   },
   dewdrop_tonic: {
     id: 'dewdrop_tonic',
@@ -125,7 +263,7 @@ export const RECIPES: Record<RecipeId, RecipeDef> = {
       { ingredient: 'sunberry', target: 12 },
     ],
     starThresholds: [800, 1350, 1950],
-    coinReward: 45,
+    coinReward: 50,
   },
   sunglow_key: {
     id: 'sunglow_key',
@@ -142,7 +280,7 @@ export const RECIPES: Record<RecipeId, RecipeDef> = {
       { ingredient: 'wild_honey', target: 9 },
     ],
     starThresholds: [1050, 1750, 2500],
-    coinReward: 60,
+    coinReward: 65,
   },
   festival_elixir: {
     id: 'festival_elixir',
@@ -189,18 +327,34 @@ export const RECIPES: Record<RecipeId, RecipeDef> = {
     ],
     starThresholds: [1400, 2300, 3400],
     isBonus: true,
-    coinReward: 50,
+    coinReward: 55,
   },
 };
 
+export function createDefaultRelations(): Record<string, NpcRelationState> {
+  const rels: Record<string, NpcRelationState> = {};
+  for (const npc of WORLD_MAP.npcs) {
+    rels[npc.id] = {
+      npcId: npc.id,
+      affinity: 10,
+      talkedToday: false,
+      giftedToday: false,
+    };
+  }
+  return rels;
+}
+
 export function createInitialSave(): SaveState {
   return {
-    version: 1,
+    version: 2,
     language: 'id',
+    mapScope: 'overworld',
     zone: 'village_square',
-    playerX: 9,
-    playerY: 8,
+    playerX: 32,
+    playerY: 23,
     playerDir: 'up',
+    overworldReturnX: 10,
+    overworldReturnY: 35,
     herbs: {
       sunberry: 0,
       moonleaf: 0,
@@ -209,568 +363,198 @@ export function createInitialSave(): SaveState {
       ember_spice: 0,
       star_blossom: 0,
     },
+    materials: {
+      wood: 6,
+      stone: 4,
+      clay: 2,
+      glass_shard: 0,
+      iron_hinge: 0,
+    },
+    seeds: {
+      sunberry: 2,
+      moonleaf: 1,
+      wild_honey: 0,
+      river_crystal: 0,
+      ember_spice: 0,
+      star_blossom: 0,
+    },
+    bread: 1,
+    stamina: 100,
+    maxStamina: 100,
+    activeTool: 'hand',
     relics: [],
     craftedRecipes: [],
     bestScores: {},
     stars: {},
-    coins: 0,
+    coins: 25,
     flags: {},
     collectedPickups: [],
     cratePositions: {},
+    harvestedNodes: {},
+    puzzleStates: {
+      hm_mirror_1: 1,
+      hm_mirror_2: 0,
+      om_sluice_lever: 0,
+    },
+    torchOrderBuffer: [],
+    chimeOrderBuffer: [],
+    npcRelations: createDefaultRelations(),
+    worldTime: {
+      day: 1,
+      hour: 8,
+      minute: 0,
+      paused: false,
+    },
+    house: {
+      level: 1,
+      exteriorPlaced: [
+        {
+          instanceId: 'init_lantern',
+          furnitureId: 'garden_lantern',
+          x: 11,
+          y: 34,
+          rotation: 0,
+          mapScope: 'homestead_ext',
+        },
+      ],
+      interiorPlaced: [
+        {
+          instanceId: 'init_bed',
+          furnitureId: 'wooden_bed',
+          x: 2,
+          y: 2,
+          rotation: 0,
+          mapScope: 'homestead_int',
+        },
+        {
+          instanceId: 'init_table',
+          furnitureId: 'alchemy_table',
+          x: 8,
+          y: 2,
+          rotation: 0,
+          mapScope: 'homestead_int',
+        },
+      ],
+      crops: [
+        { x: 19, y: 36, seedId: 'sunberry', growthStage: 1, watered: false },
+        { x: 20, y: 36, seedId: 'moonleaf', growthStage: 0, watered: false },
+      ],
+      activeBuffs: {
+        bonusBrewSeconds: 0,
+        scoreBonusPct: 0,
+        startingWhisk: 0,
+        doubleHarvestChance: 0,
+      },
+    },
     muted: false,
     festivalComplete: false,
   };
 }
 
-// 20 x 14 tile maps — carefully verified for unobstructed paths and solvable crate puzzles!
-export const ZONES: Record<ZoneId, ZoneDef> = {
-  village_square: {
-    id: 'village_square',
-    name: 'Village Square',
-    subtitle: 'Heart of Briarbrook',
-    width: 20,
-    height: 14,
-    grid: [
-      'TTTTTTTTTppTTTTTTTTT',
-      'T,,,,p,,,pp,,,p,,,,T',
-      'T,,,,p,,,pp,,,,,,,,T',
-      'T,,..p..cccc..p..,,T',
-      'T,.p.p.cccccc.p.p.,T',
-      'T,.p...cccccc...p.,T',
-      'pppppppppppppppppppp',
-      'pppppppppppppppppppp',
-      'T,...p.cccccc.p...,T',
-      'T,,..p..cccc..p..,,T',
-      'T,....p..pp..p....,T',
-      'T,T,,,,..pp..,,,,T,T',
-      'T,,.,.,.,..,,.,.,.,T',
-      'TTTTTTTTTTTTTTTTTTTT',
-    ],
-    buildings: [
-      { id: 'apothecary', x: 2, y: 1, w: 4, h: 3, kind: 'apothecary' },
-      { id: 'bakery', x: 13, y: 1, w: 4, h: 3, kind: 'bakery' },
-      { id: 'fountain', x: 9, y: 6, w: 2, h: 2, kind: 'fountain' },
-    ],
-    crates: [
-      { id: 'sq_oven_crate', x: 14, y: 8, style: 'crate' },
-    ],
-    plates: [
-      {
-        id: 'sq_oven_plate',
-        x: 16,
-        y: 8,
-        linkedFlag: 'sq_oven_solved',
-        label: 'Bakery Vent Switch',
-      },
-    ],
-    gates: [
-      {
-        id: 'shrine_gate',
-        x: 9,
-        y: 2,
-        w: 2,
-        h: 1,
-        openWhenFlag: 'recipe_sunglow_key',
-        style: 'iron',
-        lockedHint: 'Locked by an ancient clasp. Brew the Sun-Glow Alchemy Key at Old Mill Creek (East).',
-      },
-    ],
-    lanterns: [
-      { id: 'sq_l1', x: 7, y: 4, litWhenFlag: 'recipe_hearthfire_salve' },
-      { id: 'sq_l2', x: 12, y: 4, litWhenFlag: 'recipe_hearthfire_salve' },
-      { id: 'sq_l3', x: 8, y: 2, litWhenFlag: 'recipe_sunglow_key' },
-      { id: 'sq_l4', x: 11, y: 2, litWhenFlag: 'recipe_sunglow_key' },
-      { id: 'sq_l5', x: 7, y: 9, litWhenFlag: 'festival_complete' },
-      { id: 'sq_l6', x: 12, y: 9, litWhenFlag: 'festival_complete' },
-    ],
-    pickups: [
-      { id: 'sq_sunberry_1', x: 4, y: 9, kind: 'herb', ingredient: 'sunberry' },
-      { id: 'sq_honey_1', x: 15, y: 9, kind: 'herb', ingredient: 'wild_honey' },
-      {
-        id: 'sq_oven_sunberry',
-        x: 17,
-        y: 5,
-        kind: 'herb',
-        ingredient: 'sunberry',
-        visibleWhenFlag: 'sq_oven_solved',
-      },
-      {
-        id: 'sq_oven_coin',
-        x: 17,
-        y: 8,
-        kind: 'coin',
-        amount: 25,
-        visibleWhenFlag: 'sq_oven_solved',
-      },
-    ],
-    stations: [
-      {
-        id: 'village_cauldron',
-        x: 5,
-        y: 5,
-        kind: 'cauldron',
-        label: 'Brew Potion',
-        recipeId: 'hearthfire_salve',
-      },
-      {
-        id: 'sq_signpost',
-        x: 11,
-        y: 5,
-        kind: 'signpost',
-        label: 'Read Sign',
-        signText: [
-          'West: Herb Meadow — Sunberries, Moonleaf & Tessa’s Greenhouse.',
-          'East: Old Mill Creek — Flour bridge, River Crystals & Alembic.',
-          'North: Sunbeam Shrine — Festival Lantern (needs Sun-Glow Key).',
-        ],
-      },
-    ],
-    npcs: [
-      { id: 'elder_rowan', name: 'Elder Rowan', role: 'Village Keeper', x: 8, y: 5, sprite: 'elder' },
-      { id: 'baker_pip', name: 'Baker Pip', role: 'Hearth Bakery', x: 13, y: 5, sprite: 'baker' },
-    ],
-    exits: [
-      { x: 0, y: 6, w: 1, h: 2, toZone: 'herb_meadow', spawnX: 18, spawnY: 6, spawnDir: 'left' },
-      { x: 19, y: 6, w: 1, h: 2, toZone: 'old_mill_creek', spawnX: 1, spawnY: 6, spawnDir: 'right' },
-      { x: 9, y: 0, w: 2, h: 1, toZone: 'sunbeam_shrine', spawnX: 9, spawnY: 12, spawnDir: 'up' },
-    ],
-  },
+export function computeHouseBuffs(save: SaveState): HouseBuffs {
+  const placed = [...save.house.exteriorPlaced, ...save.house.interiorPlaced];
+  let bonusBrewSeconds = save.house.level === 2 ? 2 : save.house.level === 3 ? 4 : 0;
+  let scoreBonusPct = 0;
+  let doubleHarvestChance = save.house.level === 2 ? 0.15 : save.house.level === 3 ? 0.3 : 0;
+  let herbRacks = 0;
+  let prisms = 0;
 
-  herb_meadow: {
-    id: 'herb_meadow',
-    name: 'Herb Meadow',
-    subtitle: 'Tessa’s Sunlit Garden',
-    width: 20,
-    height: 14,
-    grid: [
-      'TTTTTTTTTTTTTTTTTTTT',
-      'TH,,H.FFFFFFFFFF,,,T',
-      'TH,.H.FffffffffF,,,T',
-      'TH,.H.FffffffffF,,,T',
-      'TH,,,.FffffffffF,,,T',
-      'T,,,..FFFFpFFFFF,,,T',
-      'T,pppppppppppppppppp',
-      'T,pppppppppppppppppp',
-      'T,,,..p...f...p,,,,T',
-      'T,,...p..fff..p,,,,T',
-      'T,,,,.p...f...p,,,,T',
-      'T,T,,,...ppp...,,T,T',
-      'T,,,,,.,.,,,,.,.,,,T',
-      'TTTTTTTTTTTTTTTTTTTT',
-    ],
-    buildings: [
-      { id: 'greenhouse', x: 16, y: 1, w: 3, h: 3, kind: 'greenhouse' },
-    ],
-    crates: [
-      { id: 'meadow_crate', x: 9, y: 7, style: 'crate' },
-    ],
-    plates: [
-      {
-        id: 'meadow_plate',
-        x: 12,
-        y: 7,
-        linkedFlag: 'meadow_gate_open',
-        label: 'Garden Gate Switch',
-      },
-    ],
-    gates: [
-      {
-        id: 'meadow_gate',
-        x: 10,
-        y: 5,
-        w: 1,
-        h: 1,
-        openWhenFlag: 'meadow_gate_open',
-        style: 'wood',
-        lockedHint: 'Push the wooden crate right onto the stone switch to open Tessa’s berry patch.',
-      },
-      {
-        id: 'sunflower_hedge',
-        x: 2,
-        y: 4,
-        w: 3,
-        h: 1,
-        openWhenFlag: 'recipe_dewdrop_tonic',
-        style: 'hedge',
-        lockedHint: 'Overgrown sunflowers! Brew the Dewdrop Growth Tonic to coax them aside.',
-      },
-    ],
-    lanterns: [
-      { id: 'hm_l1', x: 14, y: 5, litWhenFlag: 'recipe_dewdrop_tonic' },
-      { id: 'hm_l2', x: 6, y: 8, litWhenFlag: 'festival_complete' },
-    ],
-    pickups: [
-      { id: 'hm_moonleaf_1', x: 8, y: 3, kind: 'herb', ingredient: 'moonleaf' },
-      { id: 'hm_moonleaf_2', x: 13, y: 3, kind: 'herb', ingredient: 'moonleaf' },
-      { id: 'hm_sunberry_1', x: 4, y: 9, kind: 'herb', ingredient: 'sunberry' },
-      { id: 'hm_honey_1', x: 15, y: 9, kind: 'herb', ingredient: 'wild_honey' },
-      {
-        id: 'hm_hourglass_relic',
-        x: 3,
-        y: 2,
-        kind: 'relic',
-        relic: 'brass_hourglass',
-        visibleWhenFlag: 'recipe_dewdrop_tonic',
-      },
-    ],
-    stations: [
-      {
-        id: 'meadow_cauldron',
-        x: 16,
-        y: 5,
-        kind: 'cauldron',
-        label: 'Brew Tonic',
-        recipeId: 'dewdrop_tonic',
-      },
-      {
-        id: 'hm_signpost',
-        x: 17,
-        y: 7,
-        kind: 'signpost',
-        label: 'Read Sign',
-        signText: [
-          'Garden Tip: Push the crate East onto the stone switch to open the berry gate.',
-          'Brew Dewdrop Growth Tonic to part the sunflower hedge and claim the Brass Hourglass!',
-        ],
-      },
-    ],
-    npcs: [
-      { id: 'gardener_tessa', name: 'Gardener Tessa', role: 'Botanist', x: 15, y: 5, sprite: 'gardener' },
-    ],
-    exits: [
-      { x: 19, y: 6, w: 1, h: 2, toZone: 'village_square', spawnX: 1, spawnY: 6, spawnDir: 'right' },
-    ],
-  },
-
-  old_mill_creek: {
-    id: 'old_mill_creek',
-    name: 'Old Mill Creek',
-    subtitle: 'Bram’s Sparkling Brook',
-    width: 20,
-    height: 14,
-    grid: [
-      'TTTTTTTTTwwTTTTTTTTT',
-      'T,,,,....ww.FFF,,,,T',
-      'T,,,.p...ww.F,F,,,,T',
-      'T,,..p...ww.FpF..,.T',
-      'T,,..p..dww...p..,.T',
-      'T,,,.p..dwwd..p..,.T',
-      'ppppppppdbbppppppp,T',
-      'ppppppppdbbppppppp,T',
-      'T,,,ddd.dwwd..p..,.T',
-      'T,,dddd.dwwd..p..,.T',
-      'T,,dddd.dww...p..,.T',
-      'T,,,,...dww...,,,,TT',
-      'T,.,.,,,.ww.,,,.,.,T',
-      'TTTTTTTTTwwTTTTTTTTT',
-    ],
-    buildings: [
-      { id: 'windmill', x: 15, y: 1, w: 3, h: 3, kind: 'windmill' },
-    ],
-    crates: [
-      { id: 'mill_barrel', x: 4, y: 9, style: 'barrel' },
-    ],
-    plates: [
-      {
-        id: 'mill_plate',
-        x: 6,
-        y: 9,
-        linkedFlag: 'mill_bridge_open',
-        label: 'Bridge Winch Plate',
-      },
-    ],
-    gates: [
-      {
-        id: 'mill_gate',
-        x: 8,
-        y: 6,
-        w: 1,
-        h: 2,
-        openWhenFlag: 'mill_bridge_open',
-        style: 'wood',
-        lockedHint: 'Roll the flour barrel onto the dock switch to lower the bridge gate!',
-      },
-      {
-        id: 'mill_charm_gate',
-        x: 13,
-        y: 3,
-        w: 1,
-        h: 1,
-        openWhenFlag: 'recipe_sunglow_key',
-        style: 'wood',
-        lockedHint: 'Bram keeps a lucky Whisk Charm inside. Brew the Sun-Glow Alchemy Key first!',
-      },
-    ],
-    lanterns: [
-      { id: 'om_l1', x: 11, y: 5, litWhenFlag: 'recipe_sunglow_key' },
-      { id: 'om_l2', x: 11, y: 8, litWhenFlag: 'recipe_sunglow_key' },
-      { id: 'om_l3', x: 7, y: 5, litWhenFlag: 'festival_complete' },
-    ],
-    pickups: [
-      { id: 'om_crystal_1', x: 14, y: 8, kind: 'herb', ingredient: 'river_crystal' },
-      { id: 'om_spice_1', x: 17, y: 9, kind: 'herb', ingredient: 'ember_spice' },
-      { id: 'om_spice_2', x: 13, y: 10, kind: 'herb', ingredient: 'ember_spice' },
-      { id: 'om_crystal_2', x: 17, y: 5, kind: 'herb', ingredient: 'river_crystal' },
-      {
-        id: 'om_whisk_relic',
-        x: 13,
-        y: 2,
-        kind: 'relic',
-        relic: 'whisk_charm',
-        visibleWhenFlag: 'recipe_sunglow_key',
-      },
-    ],
-    stations: [
-      {
-        id: 'mill_alembic',
-        x: 15,
-        y: 6,
-        kind: 'alembic',
-        label: 'Brew Key',
-        recipeId: 'sunglow_key',
-      },
-      {
-        id: 'om_signpost',
-        x: 5,
-        y: 5,
-        kind: 'signpost',
-        label: 'Read Sign',
-        signText: [
-          'Dock Winch: Roll the flour barrel East onto the stone switch to open the bridge gate.',
-          'Gather River Crystal & Ember Spice on the far bank to brew the Sun-Glow Alchemy Key.',
-        ],
-      },
-    ],
-    npcs: [
-      { id: 'miller_bram', name: 'Miller Bram', role: 'Windmill Keeper', x: 14, y: 5, sprite: 'miller' },
-    ],
-    exits: [
-      { x: 0, y: 6, w: 1, h: 2, toZone: 'village_square', spawnX: 18, spawnY: 6, spawnDir: 'left' },
-    ],
-  },
-
-  sunbeam_shrine: {
-    id: 'sunbeam_shrine',
-    name: 'Sunbeam Shrine',
-    subtitle: 'Lantern Terrace & Secret Glade',
-    width: 20,
-    height: 14,
-    grid: [
-      'TTTTTTTTTTTTTTTTTTTT',
-      'TTSSSSSS====SSSSPPPT',
-      'TS,,cccc====ccccP,,T',
-      'TS,cccccccccccccP,,T',
-      'TS,cccccccccccc=p,,T',
-      'TS,cccccccccccccP,,T',
-      'TS,,cccc====ccccPPPT',
-      'TS,,,..p====p..,,,,T',
-      'T,,,,..p.pp.p..,,,,T',
-      'T,,,...p.pp.p..,,,,T',
-      'T,,....pppppp..,,,,T',
-      'T,.,...,,pp,,..,,.,T',
-      'T,.,.,,..pp..,,.,.,T',
-      'TTTTTTTTTppTTTTTTTTT',
-    ],
-    buildings: [
-      { id: 'shrine_arch', x: 8, y: 1, w: 4, h: 2, kind: 'shrine_arch' },
-    ],
-    crates: [],
-    plates: [],
-    gates: [],
-    lanterns: [
-      { id: 'sh_l1', x: 6, y: 3, litWhenFlag: 'festival_complete' },
-      { id: 'sh_l2', x: 13, y: 3, litWhenFlag: 'festival_complete' },
-      { id: 'sh_l3', x: 6, y: 6, litWhenFlag: 'festival_complete' },
-      { id: 'sh_l4', x: 13, y: 6, litWhenFlag: 'festival_complete' },
-      { id: 'sh_l5', x: 16, y: 2, litWhenFlag: 'recipe_master_rush' },
-      { id: 'sh_l6', x: 18, y: 5, litWhenFlag: 'recipe_master_rush' },
-    ],
-    pickups: [
-      { id: 'sh_star_1', x: 4, y: 8, kind: 'herb', ingredient: 'star_blossom' },
-      { id: 'sh_star_2', x: 13, y: 8, kind: 'herb', ingredient: 'star_blossom' },
-      { id: 'sh_coin_glade', x: 18, y: 2, kind: 'coin', amount: 40 },
-    ],
-    stations: [
-      {
-        id: 'shrine_basin',
-        x: 9,
-        y: 4,
-        kind: 'shrine_basin',
-        label: 'Brew Elixir',
-        recipeId: 'festival_elixir',
-      },
-      {
-        id: 'secret_glade_cauldron',
-        x: 17,
-        y: 4,
-        kind: 'master_cauldron',
-        label: 'Bonus Rush',
-        recipeId: 'master_rush',
-      },
-      {
-        id: 'sh_signpost',
-        x: 7,
-        y: 8,
-        kind: 'signpost',
-        label: 'Read Sign',
-        signText: [
-          'Harvest Night Shrine: Brew Festival Star Elixir in the center basin to ignite the lanterns.',
-          'East Pine Gap: A Secret Glade holds the Master Apothecary Rush for extra stars!',
-        ],
-      },
-    ],
-    npcs: [
-      { id: 'shrine_elder', name: 'Elder Rowan', role: 'Harvest Host', x: 11, y: 4, sprite: 'elder' },
-    ],
-    exits: [
-      { x: 9, y: 13, w: 2, h: 1, toZone: 'village_square', spawnX: 9, spawnY: 1, spawnDir: 'down' },
-    ],
-  },
-};
-
-export function getNpcDialog(npc: NpcDef, state: SaveState): {
-  lines: string[];
-  actionLabel?: string;
-  onCompleteAction?: 'open_recipe_book' | 'launch_recipe' | 'show_victory';
-  recipeId?: RecipeId;
-} {
-  if (npc.id === 'elder_rowan') {
-    if (state.festivalComplete) {
-      return {
-        lines: [
-          'Look at those warm lanterns glowing over Briarbrook! Harvest Night is saved thanks to you.',
-          'Feel free to roam, collect relics, or replay the Secret Glade bonus cauldron for 3 stars!',
-        ],
-      };
+  for (const item of placed) {
+    const def = FURNITURE[item.furnitureId];
+    if (!def?.buff) continue;
+    if (item.furnitureId === 'herb_rack' && herbRacks < 2) {
+      bonusBrewSeconds += def.buff.bonusBrewSeconds ?? 0;
+      herbRacks++;
+    } else if (item.furnitureId === 'crystal_prism' && prisms < 2) {
+      scoreBonusPct += def.buff.scoreBonusPct ?? 0;
+      prisms++;
     }
-    if (!state.craftedRecipes.includes('hearthfire_salve')) {
-      return {
-        lines: [
-          'Evening approaches, young apothecary! Our village hearths need a fresh batch of Hearthfire Salve.',
-          'Gather a Sunberry and Wild Honey right here in the square, then brew at your cauldron beside the cottage!',
-        ],
-      };
-    }
-    if (!state.craftedRecipes.includes('sunglow_key')) {
-      return {
-        lines: [
-          'Lovely scent! The square lanterns are already glowing warm.',
-          'Next, visit Herb Meadow (West) for a time-slowing relic, and Old Mill Creek (East) to brew the Sun-Glow Alchemy Key.',
-        ],
-      };
-    }
-    return {
-      lines: [
-        'You forged the Sun-Glow Alchemy Key! The northern gate to Sunbeam Shrine stands wide open.',
-        'Head north and brew the Festival Star Elixir before dusk settles!',
-      ],
-    };
   }
 
-  if (npc.id === 'baker_pip') {
-    if (state.flags.sq_oven_solved) {
-      return {
-        lines: [
-          'Whew, the flue is clear and the loaves are golden again! Take the coins and fresh Sunberry by my wall.',
-        ],
-      };
-    }
-    return {
-      lines: [
-        'Oh crumbs! My bakery vent switch is right over there on the east stone plate.',
-        'Could you shove that wooden crate onto the plate for me? There’s a shiny reward in it for you!',
-      ],
-    };
-  }
-
-  if (npc.id === 'gardener_tessa') {
-    if (state.craftedRecipes.includes('dewdrop_tonic')) {
-      return {
-        lines: [
-          'The sunflower hedge parted right on cue! Did you grab my grandfather’s Brass Hourglass from the alcove?',
-          'It slows the brewing timer by 8 full seconds—handy for tricky recipes!',
-        ],
-      };
-    }
-    if (state.flags.meadow_gate_open) {
-      return {
-        lines: [
-          'Nice push! The berry gate is open now. Grab a Moonleaf inside and brew Dewdrop Growth Tonic at my cauldron!',
-        ],
-      };
-    }
-    return {
-      lines: [
-        'Welcome to Herb Meadow! Push the garden crate right onto the stone switch to pop open the berry patch gate.',
-        'Once you have Moonleaf and a Sunberry, brew Dewdrop Growth Tonic to reveal a secret relic behind the sunflowers!',
-      ],
-    };
-  }
-
-  if (npc.id === 'miller_bram') {
-    if (state.craftedRecipes.includes('sunglow_key')) {
-      return {
-        lines: [
-          'A gleaming Sun-Glow Key! The shrine gate north of the square will swing open at your touch.',
-          'And I unlocked my Whisk Charm just north of me—it puts a free Line Whisk on every alchemy board!',
-        ],
-      };
-    }
-    return {
-      lines: [
-        'Fine work clearing the creek bridge! Grab River Crystal and Ember Spice along the bank.',
-        'Use my Millside Alembic to brew the Sun-Glow Alchemy Key and light up the Harvest Shrine.',
-      ],
-    };
-  }
-
-  if (npc.id === 'shrine_elder') {
-    if (state.festivalComplete) {
-      return {
-        lines: [
-          'What a radiant Harvest Night! Try the Master Apothecary Rush tucked in the pine gap to the east for extra stars.',
-        ],
-      };
-    }
-    return {
-      lines: [
-        'Gather a Star Blossom nearby—alongside River Crystal and Moonleaf—then brew the Festival Star Elixir in the basin.',
-        'Match next to corked jam jars to crack them open before the timer runs out!',
-      ],
-    };
-  }
-
-  return { lines: ['Lovely weather for brewing in Briarbrook!'] };
+  return {
+    bonusBrewSeconds,
+    scoreBonusPct,
+    startingWhisk: save.relics.includes('whisk_charm') ? 1 : 0,
+    doubleHarvestChance,
+  };
 }
 
-export function getActiveObjective(state: SaveState): string {
-  if (state.festivalComplete) {
-    return 'Harvest Night lit! Explore or replay Bonus Rush';
-  }
-  if (!state.craftedRecipes.includes('hearthfire_salve')) {
-    const hasBerry = state.herbs.sunberry >= 1;
-    const hasHoney = state.herbs.wild_honey >= 1;
-    if (hasBerry && hasHoney) return 'Brew Hearthfire Salve at the cauldron';
-    const need: string[] = [];
-    if (!hasBerry) need.push('Sunberry');
-    if (!hasHoney) need.push('Wild Honey');
-    return `Gather ${need.join(' & ')} in Village Square`;
-  }
-  if (!state.craftedRecipes.includes('sunglow_key')) {
-    const hasCrystal = state.herbs.river_crystal >= 1;
-    const hasSpice = state.herbs.ember_spice >= 1;
-    if (hasCrystal && hasSpice) return 'Brew Sun-Glow Key at Old Mill Creek';
-    if (!state.craftedRecipes.includes('dewdrop_tonic')) {
-      return 'Visit Herb Meadow (W) or Old Mill Creek (E)';
+export function getTotalBrewBonusSeconds(save: SaveState): number {
+  const hourglass = save.relics.includes('brass_hourglass') ? 8 : 0;
+  return hourglass + computeHouseBuffs(save).bonusBrewSeconds;
+}
+
+export function getNpcPositionAtHour(
+  npc: NpcDef,
+  save: SaveState
+): { x: number; y: number; regionId: string; activity: string } {
+  const h = save.worldTime.hour;
+  const rel = save.npcRelations[npc.id]?.affinity ?? 0;
+  for (const slot of npc.schedule) {
+    const inRange =
+      slot.startHour <= slot.endHour
+        ? h >= slot.startHour && h <= slot.endHour
+        : h >= slot.startHour || h <= slot.endHour;
+    if (!inRange) continue;
+    if (slot.requiresFlag) {
+      const ok = slot.requiresFlag.startsWith('recipe_')
+        ? save.craftedRecipes.includes(slot.requiresFlag.replace('recipe_', '') as RecipeId)
+        : Boolean(save.flags[slot.requiresFlag]);
+      if (!ok) continue;
     }
-    return 'Gather River Crystal & Ember Spice (East)';
+    if (slot.minAffinity && rel < slot.minAffinity) continue;
+    return { x: slot.x, y: slot.y, regionId: slot.regionId, activity: slot.activity };
   }
-  if (state.zone !== 'sunbeam_shrine') {
-    return 'Head north to Sunbeam Shrine';
+  return { x: npc.x, y: npc.y, regionId: npc.schedule[0]?.regionId ?? 'village_square', activity: 'idle' };
+}
+
+export function getAffinityHearts(affinity: number): number {
+  return Math.max(0, Math.min(5, Math.floor(affinity / 20)));
+}
+
+export function canAffordFurniture(save: SaveState, id: FurnitureId): boolean {
+  const def = FURNITURE[id];
+  if (def.coinCost && save.coins < def.coinCost) return false;
+  for (const [k, qty] of Object.entries(def.cost)) {
+    const need = qty ?? 0;
+    if (k in save.materials) {
+      if ((save.materials[k as MaterialId] ?? 0) < need) return false;
+    } else if (k in save.herbs) {
+      if ((save.herbs[k as IngredientId] ?? 0) < need) return false;
+    }
   }
-  const hasStar = state.herbs.star_blossom >= 1;
-  if (!hasStar) return 'Gather Star Blossom at the shrine';
-  return 'Brew Festival Star Elixir in the basin';
+  return true;
+}
+
+export function deductFurnitureCost(save: SaveState, id: FurnitureId): SaveState {
+  const def = FURNITURE[id];
+  const materials = { ...save.materials };
+  const herbs = { ...save.herbs };
+  let coins = save.coins - (def.coinCost ?? 0);
+  if (coins < 0) coins = 0;
+
+  for (const [k, qty] of Object.entries(def.cost)) {
+    const need = qty ?? 0;
+    if (k in materials) {
+      materials[k as MaterialId] = Math.max(0, materials[k as MaterialId] - need);
+    } else if (k in herbs) {
+      herbs[k as IngredientId] = Math.max(0, herbs[k as IngredientId] - need);
+    }
+  }
+
+  return { ...save, materials, herbs, coins };
+}
+
+export function canAffordHouseUpgrade(save: SaveState, nextLv: 2 | 3): { ok: boolean; coinCost: number } {
+  const upg = HOUSE_UPGRADES[nextLv];
+  const bramAff = save.npcRelations.miller_bram?.affinity ?? 0;
+  const discount = bramAff >= 60 ? 0.8 : 1;
+  const coinCost = Math.round(upg.coins * discount);
+  if (save.coins < coinCost) return { ok: false, coinCost };
+  for (const [mat, amt] of Object.entries(upg.cost) as Array<[MaterialId, number]>) {
+    if ((save.materials[mat] ?? 0) < amt) return { ok: false, coinCost };
+  }
+  return { ok: true, coinCost };
 }
 
 export function hasIngredientsForRecipe(state: SaveState, recipeId: RecipeId): boolean {
@@ -786,4 +570,75 @@ export function isRecipeUnlocked(state: SaveState, recipeId: RecipeId): boolean 
     return state.craftedRecipes.includes('hearthfire_salve') || state.zone === 'sunbeam_shrine';
   }
   return hasIngredientsForRecipe(state, recipeId);
+}
+
+export const QUESTS: QuestDef[] = [
+  {
+    id: 'mq_hearthfire',
+    category: 'main',
+    giverNpcId: 'elder_rowan',
+    isComplete: (s) => s.craftedRecipes.includes('hearthfire_salve'),
+  },
+  {
+    id: 'mq_sunglow',
+    category: 'main',
+    giverNpcId: 'miller_bram',
+    isComplete: (s) => s.craftedRecipes.includes('sunglow_key'),
+  },
+  {
+    id: 'mq_festival',
+    category: 'main',
+    giverNpcId: 'elder_rowan',
+    isComplete: (s) => s.festivalComplete,
+  },
+  {
+    id: 'sq_oven',
+    category: 'side',
+    giverNpcId: 'baker_pip',
+    isComplete: (s) => Boolean(s.flags.sq_oven_solved),
+  },
+  {
+    id: 'sq_meadow_mirror',
+    category: 'side',
+    giverNpcId: 'gardener_tessa',
+    isComplete: (s) => Boolean(s.flags.meadow_mirror_solved),
+  },
+  {
+    id: 'sq_mill_sluice',
+    category: 'side',
+    giverNpcId: 'miller_bram',
+    isComplete: (s) => Boolean(s.flags.mill_sluice_open),
+  },
+  {
+    id: 'sq_shrine_torches',
+    category: 'side',
+    giverNpcId: 'elder_rowan',
+    isComplete: (s) => Boolean(s.flags.shrine_torches_solved),
+  },
+  {
+    id: 'sq_pinewood_chimes',
+    category: 'side',
+    giverNpcId: 'kael_explorer',
+    isComplete: (s) => Boolean(s.flags.pinewood_chimes_solved),
+  },
+  {
+    id: 'sq_homestead_build',
+    category: 'side',
+    giverNpcId: 'miller_bram',
+    isComplete: (s) => s.house.level >= 2,
+    progressText: (s) => `Lv.${s.house.level}/2`,
+  },
+];
+
+export function formatClock(hour: number, minute: number): string {
+  const hh = String(Math.floor(hour) % 24).padStart(2, '0');
+  const mm = String(Math.floor(minute) % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+export function getTimePhase(hour: number): 'morning' | 'day' | 'dusk' | 'night' {
+  if (hour >= 6 && hour < 12) return 'morning';
+  if (hour >= 12 && hour < 17) return 'day';
+  if (hour >= 17 && hour < 20) return 'dusk';
+  return 'night';
 }

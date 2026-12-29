@@ -1,11 +1,14 @@
 import type {
+  FurnitureId,
   IngredientId,
   Language,
+  MaterialId,
   NpcDef,
   RecipeId,
+  RegionId,
   RelicId,
   SaveState,
-  ZoneId,
+  ToolId,
 } from './types';
 
 export const LANGUAGE_ORDER: Language[] = ['id', 'en', 'ja-ro'];
@@ -642,24 +645,63 @@ export const RECIPE_TEXT: Record<
   },
 };
 
-export const ZONE_SUBTITLES: Record<Language, Record<ZoneId, string>> = {
+export const ZONE_SUBTITLES: Record<Language, Record<RegionId, string>> = {
   id: {
     village_square: 'Jantung Desa Briarbrook',
+    player_homestead: 'Lahan Rumah & Kebun Apotekermu',
     herb_meadow: 'Kebun Cerah Tessa',
     old_mill_creek: 'Sungai Berkilau Bram',
     sunbeam_shrine: 'Teras Lentera & Secret Glade',
+    whispering_pinewood: 'Sumur Gema & Hutan Pinus Kuno',
+    homestead_int: 'Interior Pondok Hangat',
   },
   en: {
     village_square: 'Heart of Briarbrook',
+    player_homestead: 'Your Cozy Apothecary Plot',
     herb_meadow: 'Tessa’s Sunlit Garden',
     old_mill_creek: 'Bram’s Sparkling Brook',
     sunbeam_shrine: 'Lantern Terrace & Secret Glade',
+    whispering_pinewood: 'Echo Well & Ancient Pines',
+    homestead_int: 'Cozy Home Interior',
   },
   'ja-ro': {
     village_square: 'Briarbrook no Mannaka',
+    player_homestead: 'Kimi no Niwa to Goya',
     herb_meadow: 'Tessa no Hidamari no Niwa',
     old_mill_creek: 'Bram no Kirameku Ogawa',
     sunbeam_shrine: 'Lantern Terrace to Secret Glade',
+    whispering_pinewood: 'Yamabiko no Ido to Matsu no Mori',
+    homestead_int: 'Attakai Goya no Naka',
+  },
+};
+
+export const REGION_NAMES: Record<Language, Record<RegionId, string>> = {
+  id: {
+    village_square: 'Alun-Alun Desa',
+    player_homestead: 'Lahan Rumah',
+    herb_meadow: 'Padang Herbal',
+    old_mill_creek: 'Sungai Kincir',
+    sunbeam_shrine: 'Kuil Mentari',
+    whispering_pinewood: 'Hutan Pinus',
+    homestead_int: 'Dalam Pondok',
+  },
+  en: {
+    village_square: 'Village Square',
+    player_homestead: 'Player Homestead',
+    herb_meadow: 'Herb Meadow',
+    old_mill_creek: 'Old Mill Creek',
+    sunbeam_shrine: 'Sunbeam Shrine',
+    whispering_pinewood: 'Whispering Pinewood',
+    homestead_int: 'Apothecary Cottage',
+  },
+  'ja-ro': {
+    village_square: 'Mura no Hiroba',
+    player_homestead: 'Jibun no Niwa',
+    herb_meadow: 'Herb Meadow',
+    old_mill_creek: 'Old Mill Creek',
+    sunbeam_shrine: 'Sunbeam Shrine',
+    whispering_pinewood: 'Matsu no Mori',
+    homestead_int: 'Goya no Naka',
   },
 };
 
@@ -737,45 +779,62 @@ export const SIGN_TEXTS: Record<Language, Record<string, string[]>> = {
     ],
     sh_signpost: [
       'Sunbeam Shrine: Racik Eliksir Bintang Festival di baskom tengah untuk menyalakan lentera.',
+      'Teka-Teki 4 Obor: Nyalakan sesuai jumlah titik rune (1 → 2 → 3 → 4 searah jarum jam)!',
       'Celah Pinus Timur: Secret Glade menyimpan Sprint Master Apoteker untuk bintang ekstra!',
+    ],
+    pw_signpost: [
+      'Hutan Pinus Berbisik: Tempat terbaik menebang kayu & menambang bijih besi.',
+      'Teka-Teki Lonceng Gema: Sentuh batu rune di sekitar sumur sesuai urutan titik (1 → 2 → 3)!',
     ],
   },
   en: {
     sq_signpost: [
-      'West: Herb Meadow — Sunberries, Moonleaf & Tessa’s Greenhouse.',
-      'East: Old Mill Creek — Flour bridge, River Crystals & Alembic.',
-      'North: Sunbeam Shrine — Festival Lantern (needs Sun-Glow Key).',
+      'West: Herb Meadow — Sunberries, Moonleaf & Sun Mirror puzzle.',
+      'East: Old Mill Creek — Flour bridge, Sluice Gate & Alembic.',
+      'North: Sunbeam Shrine — Festival Lantern & 4-Torch puzzle.',
+      'South-West: Player Homestead · South-East: Whispering Pinewood.',
     ],
     hm_signpost: [
       'Garden Tip: Push the crate East onto the stone switch to open the berry gate.',
-      'Brew Dewdrop Growth Tonic to part the sunflower hedge and claim the Brass Hourglass!',
+      'Sun Mirror: Rotate the 2 mirrors to aim the golden sunbeam East into the crystal receptor!',
     ],
     om_signpost: [
       'Dock Winch: Roll the flour barrel East onto the stone switch to open the bridge gate.',
-      'Gather River Crystal & Ember Spice on the far bank to brew the Sun-Glow Alchemy Key.',
+      'Sluice Lever: Pull the winch south of the bridge to raise a stepping path to the crystal bank!',
     ],
     sh_signpost: [
       'Harvest Night Shrine: Brew Festival Star Elixir in the center basin to ignite the lanterns.',
-      'East Pine Gap: A Secret Glade holds the Master Apothecary Rush for extra stars!',
+      '4-Torch Rune: Light braziers in dot order (1 → 2 → 3 → 4 clockwise)!',
+      'East Pine Gap: A Secret Glade holds Master Apothecary Rush for extra stars!',
+    ],
+    pw_signpost: [
+      'Whispering Pinewood: Rich timber, stone & iron hinge nodes respawn each morning.',
+      'Echo Chimes: Strike the 3 rune stones around the well in dot order (1 → 2 → 3)!',
     ],
   },
   'ja-ro': {
     sq_signpost: [
-      'Nishi: Herb Meadow — Taiyou Berry, Tsuki no Ha to Tessa no Onshitsu.',
-      'Higashi: Old Mill Creek — Komugiko no hashi, Kawa no Suishou to Joryuuki.',
-      'Kita: Sunbeam Shrine — Matsuri no Lantern (Hiyou no Renkin Kagi ga hitsuyou).',
+      'Nishi: Herb Meadow — Taiyou Berry, Tsuki no Ha to Taiyou no Kagami.',
+      'Higashi: Old Mill Creek — Hashi, Suimon Lever to Joryuuki.',
+      'Kita: Sunbeam Shrine — Matsuri Lantern to 4tsu no Taimatsu.',
+      'Nansei: Jibun no Niwa · Nantou: Matsu no Mori.',
     ],
     hm_signpost: [
       'Niwa no Hint: Hako wo higashi no ishi switch ni oshite berry no mon wo akeyou.',
-      'Asatsuyu no Seichouyaku wo tsukutte himawari no kakine wo hiraki, Shinchuu no Sunadokei wo te ni ireyou!',
+      'Taiyou no Kagami: 2tsu no kagami wo mawashite hikari wo higashi no suishou e!',
     ],
     om_signpost: [
       'Hashi no Makiage: Taru wo higashi no ishi switch ni korogashite mon wo akeyou.',
-      'Mukougishi de Kawa no Suishou to Hokori Spice wo atsumete Hiyou no Renkin Kagi wo tsukurou.',
+      'Suimon Lever: Minami no lever wo hiite suishou kishi e watarou!',
     ],
     sh_signpost: [
       'Sunbeam Shrine: Mannaka no suiban de Matsuri-boshi no Elixir wo tsukuri lantern wo tomosou.',
-      'Higashi no matsu no sukima: Secret Glade de Master Kusuri Rush ni chousen dekiru yo!',
+      '4tsu no Taimatsu: Ten no kazu no junban (1 → 2 → 3 → 4) ni hi wo tsukeyou!',
+      'Higashi no matsu no sukima: Secret Glade de Master Kusuri Rush ni chousen!',
+    ],
+    pw_signpost: [
+      'Matsu no Mori: Ki to ishi ga maiasa fukkatsu suru yo.',
+      'Yamabiko no Ishi: Ido no mawari no ishi wo 1 → 2 → 3 no jun de narasou!',
     ],
   },
 };
@@ -785,27 +844,41 @@ export const NPC_ROLES: Record<Language, Record<string, string>> = {
     elder_rowan: 'Sesepuh Desa',
     baker_pip: 'Toko Roti Perapian',
     gardener_tessa: 'Ahli Botani',
-    miller_bram: 'Penjaga Kincir',
+    miller_bram: 'Penjaga Kincir & Tukang',
+    kael_explorer: 'Penjelajah Pinus',
     shrine_elder: 'Tuan Rumah Panen',
   },
   en: {
     elder_rowan: 'Village Keeper',
     baker_pip: 'Hearth Bakery',
     gardener_tessa: 'Botanist',
-    miller_bram: 'Windmill Keeper',
+    miller_bram: 'Windmill & Builder',
+    kael_explorer: 'Pinewood Explorer',
     shrine_elder: 'Harvest Host',
   },
   'ja-ro': {
     elder_rowan: 'Mura no Chōrou',
     baker_pip: 'Danro no Panya',
     gardener_tessa: 'Shokubutsu-gakusha',
-    miller_bram: 'Fuusha no Ban’nin',
+    miller_bram: 'Fuusha to Daiku',
+    kael_explorer: 'Mori no Tankenka',
     shrine_elder: 'Matsuri no Shisai',
   },
 };
 
 export function getStationPromptLabel(
-  kind: 'cauldron' | 'alembic' | 'shrine_basin' | 'master_cauldron' | 'signpost',
+  kind:
+    | 'cauldron'
+    | 'alembic'
+    | 'shrine_basin'
+    | 'master_cauldron'
+    | 'signpost'
+    | 'notice_board'
+    | 'house_door'
+    | 'house_exit'
+    | 'house_sign'
+    | 'campfire'
+    | 'mirror_receptor',
   lang: Language
 ): string {
   const t = UI_TEXT[lang];
@@ -818,6 +891,18 @@ export function getStationPromptLabel(
       return t.promptBrewElixir;
     case 'master_cauldron':
       return t.promptBonusRush;
+    case 'notice_board':
+      return lang === 'id' ? 'Papan Rumor' : lang === 'ja-ro' ? 'Keijiban' : 'Notice Board';
+    case 'house_door':
+      return lang === 'id' ? 'Masuk Pondok' : lang === 'ja-ro' ? 'Ie ni Hairu' : 'Enter Cottage';
+    case 'house_exit':
+      return lang === 'id' ? 'Keluar Rumah' : lang === 'ja-ro' ? 'Soto e Deru' : 'Exit Cottage';
+    case 'house_sign':
+      return lang === 'id' ? 'Info Rumah' : lang === 'ja-ro' ? 'Ie no Annai' : 'House Info';
+    case 'campfire':
+      return lang === 'id' ? 'Hangatkan Diri' : lang === 'ja-ro' ? 'Atatamaru' : 'Warm Up';
+    case 'mirror_receptor':
+      return lang === 'id' ? 'Kristal Cahaya' : lang === 'ja-ro' ? 'Hikari Suishou' : 'Light Crystal';
     case 'cauldron':
     default:
       return t.promptBrewPotion;
@@ -1072,6 +1157,45 @@ export function getLocalizedNpcDialog(
     };
   }
 
+  if (npc.id === 'kael_explorer') {
+    if (state.flags.pinewood_chimes_solved) {
+      return {
+        lines:
+          lang === 'id'
+            ? [
+                'Gema tiga nada yang indah! Harta kuno di tepi sumur sekarang terbuka untukmu.',
+                'Aku juga sering ke alun-alun saat senja — mampir saja kalau butuh rumor baru!',
+              ]
+            : lang === 'ja-ro'
+            ? [
+                'Kirei na 3tsu no hibiki datta ne! Ido no soba no takara ga hiraita yo.',
+                'Yuugata wa hiroba ni mo iru kara, mata uwasa wo kiki ni kite ne!',
+              ]
+            : [
+                'What a clear three-note echo! The old cache by the well is open for you.',
+                'I stroll over to Village Square at dusk — drop by anytime for fresh rumors!',
+              ],
+      };
+    }
+    return {
+      lines:
+        lang === 'id'
+          ? [
+              'Halo, apoteker! Aku Kael, penjelajah Hutan Pinus Berbisik.',
+              'Tiga batu lonceng di sekitar Sumur Gema punya titik terukir: bunyikan sesuai urutan 1 → 2 → 3!',
+            ]
+          : lang === 'ja-ro'
+          ? [
+              'Yaa, renkinjutsushi! Boku wa Matsu no Mori no tankenka, Kael da.',
+              'Yamabiko no Ido no mawari no 3tsu no ishi wo ten no junban (1 → 2 → 3) ni narashite mite!',
+            ]
+          : [
+              'Hey there, apothecary! I’m Kael, wanderer of Whispering Pinewood.',
+              'See those 3 chime stones around Echo Well? Strike them in carved dot order: 1 → 2 → 3!',
+            ],
+    };
+  }
+
   return {
     lines:
       lang === 'id'
@@ -1156,4 +1280,332 @@ export function getLocalizedObjective(state: SaveState, lang: Language): string 
     : lang === 'ja-ro'
     ? 'Suiban de Matsuri-boshi no Elixir wo tsukurou'
     : 'Brew Festival Star Elixir in the basin';
+}
+
+// =========================================================================
+// V2.0 TRILINGUAL DICTIONARIES (Materials, Tools, Furniture, Quests, Build)
+// =========================================================================
+
+export const MATERIAL_TEXT: Record<Language, Record<MaterialId, string>> = {
+  id: {
+    wood: 'Kayu',
+    stone: 'Batu',
+    clay: 'Tanah Liat',
+    glass_shard: 'Pecahan Kaca',
+    iron_hinge: 'Engsel Besi',
+  },
+  en: {
+    wood: 'Wood',
+    stone: 'Stone',
+    clay: 'Clay',
+    glass_shard: 'Glass Shard',
+    iron_hinge: 'Iron Hinge',
+  },
+  'ja-ro': {
+    wood: 'Mokuzai',
+    stone: 'Ishi',
+    clay: 'Nendo',
+    glass_shard: 'Garasu',
+    iron_hinge: 'Tetsu Kanagu',
+  },
+};
+
+export const TOOL_TEXT: Record<Language, Record<ToolId, string>> = {
+  id: {
+    hand: 'Tangan',
+    axe: 'Kapak',
+    pickaxe: 'Beliung',
+    watering_can: 'Penyiram',
+  },
+  en: {
+    hand: 'Hand',
+    axe: 'Axe',
+    pickaxe: 'Pickaxe',
+    watering_can: 'Watering Can',
+  },
+  'ja-ro': {
+    hand: 'Te',
+    axe: 'Ono',
+    pickaxe: 'Tsuruhashi',
+    watering_can: 'Jouro',
+  },
+};
+
+export const FURNITURE_TEXT: Record<
+  Language,
+  Record<FurnitureId, { name: string; effect: string }>
+> = {
+  id: {
+    wooden_bed: { name: 'Ranjang Kayu', effect: 'Tidur → Hari baru & Stamina 100%' },
+    alchemy_table: { name: 'Meja Alkimia', effect: 'Racik Match-3 di dalam rumah' },
+    herb_rack: { name: 'Rak Ramuan', effect: '+4d waktu di semua Match-3' },
+    bakery_oven: { name: 'Oven Batu Bata', effect: 'Panggang Roti (+40 Stamina)' },
+    planter_box: { name: 'Kotak Tanam', effect: 'Tanam bibit herbal di halaman' },
+    garden_lantern: { name: 'Lentera Taman', effect: 'Cahaya hangat saat senja & malam' },
+    crystal_prism: { name: 'Prisma Kristal', effect: '+10% bonus skor Match-3' },
+    stone_path: { name: 'Jalan Batu', effect: 'Dekorasi setapak rapi' },
+    wood_fence: { name: 'Pagar Kayu', effect: 'Pagar batas kebun' },
+    cozy_rug: { name: 'Karpet Hangat', effect: 'Dekorasi dalam ruangan' },
+  },
+  en: {
+    wooden_bed: { name: 'Wooden Bed', effect: 'Sleep → Next day & 100% Stamina' },
+    alchemy_table: { name: 'Alchemy Table', effect: 'Brew Match-3 inside your house' },
+    herb_rack: { name: 'Herb Rack', effect: '+4s timer on all Match-3 boards' },
+    bakery_oven: { name: 'Brick Oven', effect: 'Bake Warm Bread (+40 Stamina)' },
+    planter_box: { name: 'Planter Box', effect: 'Grow herbal seeds in your yard' },
+    garden_lantern: { name: 'Garden Lantern', effect: 'Warm glow pool at dusk & night' },
+    crystal_prism: { name: 'Crystal Prism', effect: '+10% score bonus in Match-3' },
+    stone_path: { name: 'Stone Path', effect: 'Cozy cobble garden path' },
+    wood_fence: { name: 'Wood Fence', effect: 'Rustic timber fence' },
+    cozy_rug: { name: 'Cozy Rug', effect: 'Warm woven floor rug' },
+  },
+  'ja-ro': {
+    wooden_bed: { name: 'Ki no Bed', effect: 'Neru → Tsugi no asa & Tairyoku 100%' },
+    alchemy_table: { name: 'Renkin Table', effect: 'Ie no naka de Match-3 renkin' },
+    herb_rack: { name: 'Yakusou Tana', effect: 'Subete no Match-3 jikan +4s' },
+    bakery_oven: { name: 'Renga no Kamado', effect: 'Pan wo yaku (+40 Tairyoku)' },
+    planter_box: { name: 'Planter', effect: 'Niwa de tane wo sodateru' },
+    garden_lantern: { name: 'Niwa Lantern', effect: 'Yoru ni attakaku hikaru' },
+    crystal_prism: { name: 'Suishou Prism', effect: 'Match-3 score +10%' },
+    stone_path: { name: 'Ishidatami', effect: 'Oshare na niwa no michi' },
+    wood_fence: { name: 'Ki no Saku', effect: 'Hatake no kakoi' },
+    cozy_rug: { name: 'Attaka Rug', effect: 'Heya no kazari' },
+  },
+};
+
+export const QUEST_TEXT: Record<Language, Record<string, { title: string; desc: string }>> = {
+  id: {
+    mq_hearthfire: { title: 'Hangatkan Perapian', desc: 'Kumpulkan Beri Surya & Madu Hutan lalu racik Salep Perapian.' },
+    mq_sunglow: { title: 'Kunci Kuil Mentari', desc: 'Ke Sungai Kincir (Timur) untuk meracik Kunci Alkimia Surya.' },
+    mq_festival: { title: 'Malam Festival Panen', desc: 'Masuk ke Kuil Mentari (Utara) dan racik Eliksir Bintang Festival.' },
+    sq_oven: { title: 'Ventilasi Baker Pip', desc: 'Dorong peti kayu ke pelat batu di timur alun-alun.' },
+    sq_meadow_mirror: { title: 'Cermin Mentari Tessa', desc: 'Putar 2 cermin di selatan Padang Herbal agar sinar mengenai kristal.' },
+    sq_mill_sluice: { title: 'Katrol Air Bram', desc: 'Tarik tuas air di selatan jembatan Sungai Kincir untuk jalur kristal.' },
+    sq_shrine_torches: { title: 'Empat Obor Rune', desc: 'Nyalakan 4 obor Kuil Mentari sesuai urutan titik (1 → 2 → 3 → 4).' },
+    sq_pinewood_chimes: { title: 'Melodi Sumur Gema', desc: 'Sentuh 3 batu lonceng di Hutan Pinus sesuai urutan (1 → 2 → 3).' },
+    sq_homestead_build: { title: 'Renovasi Pondok', desc: 'Kumpulkan kayu/batu/tanah liat lalu upgrade rumah ke Lv. 2 lewat Bram.' },
+  },
+  en: {
+    mq_hearthfire: { title: 'Warm the Hearths', desc: 'Gather Sunberry & Wild Honey, then brew Hearthfire Salve.' },
+    mq_sunglow: { title: 'Sunbeam Shrine Key', desc: 'Visit Old Mill Creek (East) and brew the Sun-Glow Alchemy Key.' },
+    mq_festival: { title: 'Harvest Night Elixir', desc: 'Enter Sunbeam Shrine (North) and brew Festival Star Elixir.' },
+    sq_oven: { title: 'Baker Pip’s Vent', desc: 'Push the wooden crate onto the east stone plate in Village Square.' },
+    sq_meadow_mirror: { title: 'Tessa’s Sun Mirrors', desc: 'Rotate the 2 mirrors in Herb Meadow so the beam hits the crystal.' },
+    sq_mill_sluice: { title: 'Bram’s Sluice Lever', desc: 'Flip the sluice winch south of the Mill bridge to reach crystal bank.' },
+    sq_shrine_torches: { title: 'Four Rune Torches', desc: 'Light the 4 Shrine braziers in dot order (1 → 2 → 3 → 4).' },
+    sq_pinewood_chimes: { title: 'Echo Well Melody', desc: 'Strike the 3 chime stones in Whispering Pinewood (1 → 2 → 3).' },
+    sq_homestead_build: { title: 'Cottage Renovation', desc: 'Gather materials and upgrade your house to Lv. 2 with Bram.' },
+  },
+  'ja-ro': {
+    mq_hearthfire: { title: 'Danro wo Atatameyou', desc: 'Taiyou Berry to Mitsu wo atsumete Nankou wo tsukurou.' },
+    mq_sunglow: { title: 'Shrine no Kagi', desc: 'Old Mill Creek de Hiyou no Renkin Kagi wo tsukurou.' },
+    mq_festival: { title: 'Shukakusai no Elixir', desc: 'Kita no Shrine de Matsuri-boshi no Elixir wo tsukurou.' },
+    sq_oven: { title: 'Pip no Kanki Switch', desc: 'Hiroba no higashi de hako wo plate ni osou.' },
+    sq_meadow_mirror: { title: 'Tessa no Kagami', desc: 'Herb Meadow no 2tsu no kagami wo suishou e mukeyou.' },
+    sq_mill_sluice: { title: 'Bram no Suimon', desc: 'Hashi no minami no lever wo hiite michi wo dasou.' },
+    sq_shrine_torches: { title: '4tsu no Taimatsu', desc: 'Shrine no taimatsu wo 1 → 2 → 3 → 4 no jun ni tomosou.' },
+    sq_pinewood_chimes: { title: 'Yamabiko no Ishi', desc: 'Matsu no Mori no ishi wo 1 → 2 → 3 no jun ni narasou.' },
+    sq_homestead_build: { title: 'Goya no Kaichiku', desc: 'Zairyou wo atsumete Bram ni Lv. 2 e kaichiku tanomou.' },
+  },
+};
+
+export const V2_UI: Record<
+  Language,
+  {
+    dayPrefix: string;
+    buildBtn: string;
+    questsTab: string;
+    houseTab: string;
+    buildModeTitle: string;
+    buildPlaceHint: string;
+    buildDone: string;
+    buildRemove: string;
+    buildOutsideOnly: string;
+    buildInsideOnly: string;
+    houseLv: (lv: number) => string;
+    houseBuffs: string;
+    staminaLabel: string;
+    breadLabel: string;
+    eatBread: string;
+    btnGift: string;
+    btnRumor: string;
+    btnBuyBread: string;
+    btnBuySeed: string;
+    btnBuyWood: string;
+    btnBuyStone: string;
+    btnUpgradeHouse: (lv: number, coins: number) => string;
+    houseMaxLv: string;
+    choiceClose: string;
+    completedTag: string;
+    activeTag: string;
+    categoryFurniture: string;
+    categoryGarden: string;
+    categoryDecor: string;
+    sleepToast: (day: number) => string;
+    lowStaminaToast: string;
+    phaseMorning: string;
+    phaseDay: string;
+    phaseDusk: string;
+    phaseNight: string;
+  }
+> = {
+  id: {
+    dayPrefix: 'Hari',
+    buildBtn: 'Bangun',
+    questsTab: 'Misi',
+    houseTab: 'Material & Rumah',
+    buildModeTitle: 'Mode Bangun',
+    buildPlaceHint: 'Klik/Ketuk petak hijau untuk pasang · R = Putar · Esc = Selesai',
+    buildDone: 'Selesai',
+    buildRemove: 'Hapus',
+    buildOutsideOnly: 'Khusus Halaman Luar',
+    buildInsideOnly: 'Khusus Dalam Rumah',
+    houseLv: (lv) => `Pondok Lv.${lv}`,
+    houseBuffs: 'Bonus Rumah Aktif',
+    staminaLabel: 'Stamina',
+    breadLabel: 'Roti Hangat',
+    eatBread: 'Makan (+40)',
+    btnGift: 'Beri Hadiah',
+    btnRumor: 'Tanya Rumor',
+    btnBuyBread: 'Beli Roti (20g)',
+    btnBuySeed: 'Beli Bibit Beri (15g)',
+    btnBuyWood: 'Beli 5 Kayu (30g)',
+    btnBuyStone: 'Beli 5 Batu (40g)',
+    btnUpgradeHouse: (lv, coins) => `Upgrade Lv.${lv} (${coins}g)`,
+    houseMaxLv: 'Rumah sudah Lv.3 (Maks!)',
+    choiceClose: 'Sampai nanti',
+    completedTag: 'Selesai',
+    activeTag: 'Aktif',
+    categoryFurniture: 'Furnitur',
+    categoryGarden: 'Kebun',
+    categoryDecor: 'Dekorasi',
+    sleepToast: (day) => `Selamat pagi! Hari ke-${day}. Stamina penuh & tanaman tumbuh.`,
+    lowStaminaToast: 'Stamina habis! Makan Roti atau tidur di pondokmu.',
+    phaseMorning: 'Pagi',
+    phaseDay: 'Siang',
+    phaseDusk: 'Senja',
+    phaseNight: 'Malam',
+  },
+  en: {
+    dayPrefix: 'Day',
+    buildBtn: 'Build',
+    questsTab: 'Quests',
+    houseTab: 'Materials & House',
+    buildModeTitle: 'Build Mode',
+    buildPlaceHint: 'Click/Tap green tile to place · R = Rotate · Esc = Done',
+    buildDone: 'Done',
+    buildRemove: 'Remove',
+    buildOutsideOnly: 'Yard Only',
+    buildInsideOnly: 'Interior Only',
+    houseLv: (lv) => `Cottage Lv.${lv}`,
+    houseBuffs: 'Active House Buffs',
+    staminaLabel: 'Stamina',
+    breadLabel: 'Warm Bread',
+    eatBread: 'Eat (+40)',
+    btnGift: 'Give Gift',
+    btnRumor: 'Ask Rumor',
+    btnBuyBread: 'Buy Bread (20g)',
+    btnBuySeed: 'Buy Berry Seed (15g)',
+    btnBuyWood: 'Buy 5 Wood (30g)',
+    btnBuyStone: 'Buy 5 Stone (40g)',
+    btnUpgradeHouse: (lv, coins) => `Upgrade Lv.${lv} (${coins}g)`,
+    houseMaxLv: 'House is Lv.3 (Max!)',
+    choiceClose: 'See you later',
+    completedTag: 'Done',
+    activeTag: 'Active',
+    categoryFurniture: 'Furniture',
+    categoryGarden: 'Garden',
+    categoryDecor: 'Decor',
+    sleepToast: (day) => `Good morning! Day ${day}. Stamina restored & crops grew.`,
+    lowStaminaToast: 'Too tired! Eat Warm Bread or sleep in your cottage bed.',
+    phaseMorning: 'Morning',
+    phaseDay: 'Day',
+    phaseDusk: 'Dusk',
+    phaseNight: 'Night',
+  },
+  'ja-ro': {
+    dayPrefix: 'Nichime',
+    buildBtn: 'Kenchiku',
+    questsTab: 'Quest',
+    houseTab: 'Zairyou to Ie',
+    buildModeTitle: 'Build Mode',
+    buildPlaceHint: 'Midori no tile ni oku · R = Kaiten · Esc = Owari',
+    buildDone: 'Owari',
+    buildRemove: 'Kesu',
+    buildOutsideOnly: 'Niwa dake',
+    buildInsideOnly: 'Ie no naka dake',
+    houseLv: (lv) => `Goya Lv.${lv}`,
+    houseBuffs: 'Ie no Buff',
+    staminaLabel: 'Tairyoku',
+    breadLabel: 'Attaka Pan',
+    eatBread: 'Taberu (+40)',
+    btnGift: 'Present',
+    btnRumor: 'Uwasa wo Kiku',
+    btnBuyBread: 'Pan wo Kau (20g)',
+    btnBuySeed: 'Tane wo Kau (15g)',
+    btnBuyWood: 'Mokuzai 5ko (30g)',
+    btnBuyStone: 'Ishi 5ko (40g)',
+    btnUpgradeHouse: (lv, coins) => `Lv.${lv} ni Kaichiku (${coins}g)`,
+    houseMaxLv: 'Saikou Lv.3!',
+    choiceClose: 'Mata ne',
+    completedTag: 'Kanryou',
+    activeTag: 'Shinkouchuu',
+    categoryFurniture: 'Kagu',
+    categoryGarden: 'Niwa',
+    categoryDecor: 'Kazari',
+    sleepToast: (day) => `Ohayou! ${day} nichime. Tairyoku zenkai & sakumotsu ga sodatta!`,
+    lowStaminaToast: 'Tsukareta! Pan wo taberu ka bed de neyou.',
+    phaseMorning: 'Asa',
+    phaseDay: 'Hiru',
+    phaseDusk: 'Yuugata',
+    phaseNight: 'Yoru',
+  },
+};
+
+export function getNpcRumor(npcId: string, state: SaveState, lang: Language): string {
+  const phase =
+    state.worldTime.hour >= 20 || state.worldTime.hour < 6
+      ? 'night'
+      : state.worldTime.hour >= 17
+      ? 'dusk'
+      : 'day';
+  if (npcId === 'kael_explorer') {
+    return lang === 'id'
+      ? 'Batu lonceng di sekitar Sumur Gema berbunyi sesuai jumlah titik di permukaannya: satu, dua, lalu tiga!'
+      : lang === 'ja-ro'
+      ? 'Yamabiko no Ido no mawari no ishi wa ten no kazu no jun (1, 2, 3) ni narasu to himitsu ga hiraku yo!'
+      : 'The chime stones around Echo Well sing in order of their carved dots: one, two, then three!';
+  }
+  if (npcId === 'gardener_tessa') {
+    return lang === 'id'
+      ? 'Kalau kau memasang Rak Ramuan di rumahmu, waktu kuali alkimia bertambah 4 detik secara permanen!'
+      : lang === 'ja-ro'
+      ? 'Ie ni Yakusou Tana wo oku to, Match-3 no jikan ga zutto 4byou mo nobiru yo!'
+      : 'Placing a Herb Rack at your cottage grants +4 extra seconds on every Match-3 alchemy brew!';
+  }
+  if (npcId === 'miller_bram') {
+    return lang === 'id'
+      ? 'Hutan Pinus di tenggara kaya akan kayu dan batu besi. Kumpulkan untuk meng-upgrade pondokmu!'
+      : lang === 'ja-ro'
+      ? 'Nantou no Matsu no Mori wa mokuzai to tetsu kanagu ga houfu da. Ie no kaichiku ni yakudatsu yo!'
+      : 'Whispering Pinewood in the southeast is packed with timber and iron hinges for upgrading your cottage!';
+  }
+  if (npcId === 'baker_pip') {
+    return phase === 'night' || phase === 'dusk'
+      ? lang === 'id'
+        ? 'Malam di Briarbrook selalu hangat kalau lentera halamanmu menyala!'
+        : lang === 'ja-ro'
+        ? 'Niwa no lantern ga tomoru to Briarbrook no yoru wa honto ni attakai ne!'
+        : 'Briarbrook nights feel so cozy once your homestead garden lanterns glow!'
+      : lang === 'id'
+      ? 'Roti Hangat buatan oven batu bata mengembalikan 40 stamina sekaligus!'
+      : lang === 'ja-ro'
+      ? 'Renga no kamado no attaka pan wa tairyoku wo 40 mo kaifuku suru yo!'
+      : 'Fresh Warm Bread baked in a brick oven restores a whopping 40 stamina!';
+  }
+  return lang === 'id'
+    ? 'Empat obor di Kuil Mentari menyala mengikuti arah jarum jam: barat laut, timur laut, tenggara, lalu barat daya.'
+    : lang === 'ja-ro'
+    ? 'Sunbeam Shrine no 4tsu no taimatsu wa tokei-mawari (1 → 2 → 3 → 4) ni hi wo tsukeyou.'
+    : 'The four braziers at Sunbeam Shrine awaken clockwise in dot order: one through four.';
 }

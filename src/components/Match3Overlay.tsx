@@ -30,6 +30,8 @@ import { IngredientIcon, RelicIcon, StarIcon } from './PixelIcons';
 interface Match3OverlayProps {
   recipe: RecipeDef;
   relics: RelicId[];
+  bonusBrewSeconds?: number;
+  scoreBonusPct?: number;
   language: Language;
   paused: boolean;
   onComplete: (result: Match3Result) => void;
@@ -45,6 +47,8 @@ interface FloatingCallout {
 export function Match3Overlay({
   recipe,
   relics,
+  bonusBrewSeconds = 0,
+  scoreBonusPct = 0,
   language,
   paused,
   onComplete,
@@ -56,7 +60,7 @@ export function Match3Overlay({
   tRef.current = t;
   const hasHourglass = relics.includes('brass_hourglass');
   const hasWhiskCharm = relics.includes('whisk_charm');
-  const totalTime = recipe.durationSec + (hasHourglass ? 8 : 0);
+  const totalTime = recipe.durationSec + (hasHourglass ? 8 : 0) + bonusBrewSeconds;
 
   const [grid, setGrid] = useState<Match3Cell[][]>(() =>
     createInitialBoard(recipe, hasWhiskCharm)
@@ -231,7 +235,8 @@ export function Match3Overlay({
       }
 
       const clearedCount = initialRes.clearedCoords.size + initialRes.damagedJars.length;
-      const gained = clearedCount * 20 * waveCombo;
+      const baseGained = clearedCount * 20 * waveCombo;
+      const gained = Math.round(baseGained * (1 + scoreBonusPct / 100));
       const nextScore = scoreRef.current + gained;
       setScore(nextScore);
       setCombo(waveCombo);
@@ -284,7 +289,7 @@ export function Match3Overlay({
         }, 210);
       }, 175);
     },
-    [checkWin, pushCallout, recipe.ingredients, schedule, showTempNotice]
+    [checkWin, pushCallout, recipe.ingredients, schedule, scoreBonusPct, showTempNotice]
   );
 
   const attemptSwap = useCallback(
@@ -469,6 +474,22 @@ export function Match3Overlay({
                   <span aria-hidden="true">·</span>
                   <span className="inline-flex items-center gap-1 text-[#2b6d4a]">
                     <RelicIcon id="whisk_charm" size={14} /> {t.m3WhiskTag}
+                  </span>
+                </>
+              )}
+              {bonusBrewSeconds > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-[#2b6d4a] font-mono">
+                    +{bonusBrewSeconds}{t.m3SecUnit}
+                  </span>
+                </>
+              )}
+              {scoreBonusPct > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-[#7b46b8] font-mono">
+                    +{scoreBonusPct}%
                   </span>
                 </>
               )}

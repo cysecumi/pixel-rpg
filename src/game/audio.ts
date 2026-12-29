@@ -129,6 +129,43 @@ class SoundEngine {
     this.tone(350, 0.18, 'triangle', 0.07, 294);
     this.tone(262, 0.3, 'triangle', 0.07, 196, 0.16);
   }
+
+  chop() {
+    this.tone(180, 0.09, 'square', 0.045, 95);
+    this.tone(120, 0.08, 'triangle', 0.06, 70, 0.02);
+  }
+
+  mine() {
+    this.tone(720, 0.07, 'triangle', 0.055, 420);
+    this.tone(1080, 0.09, 'sine', 0.04, 620, 0.02);
+  }
+
+  water() {
+    this.tone(420, 0.12, 'sine', 0.05, 680);
+    this.tone(580, 0.1, 'sine', 0.035, 360, 0.06);
+  }
+
+  buildPlace() {
+    this.tone(240, 0.09, 'triangle', 0.07, 360);
+    this.tone(480, 0.1, 'triangle', 0.05, 560, 0.05);
+  }
+
+  chime(order = 1) {
+    const scale = [523, 659, 784, 988];
+    const f = scale[Math.max(0, Math.min(scale.length - 1, order - 1))];
+    this.tone(f, 0.38, 'sine', 0.085, f * 1.005);
+    this.tone(f * 2, 0.25, 'triangle', 0.03, f * 2);
+  }
+
+  gift() {
+    this.tone(587, 0.12, 'triangle', 0.07, 784);
+    this.tone(880, 0.2, 'sine', 0.06, 1047, 0.08);
+  }
+
+  sleep() {
+    this.tone(330, 0.25, 'sine', 0.05, 262);
+    this.tone(262, 0.35, 'sine', 0.05, 196, 0.18);
+  }
 }
 
 export const sound = new SoundEngine();
