@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { sound } from './audio';
 import {
   CITY_SHOPS,
@@ -37,6 +36,7 @@ import {
   buildResourceNode3D,
   buildStation3D,
   disposeObject3D,
+  sharedGeos,
   sharedMats,
 } from './models3d';
 import { type TerrainTexKey, TextureLibrary3D } from './textures3d';
@@ -231,10 +231,9 @@ export class OverworldEngine3D {
   private scene!: THREE.Scene;
   private camera!: THREE.PerspectiveCamera;
   private tex!: TextureLibrary3D;
-  private pmrem?: THREE.PMREMGenerator;
-  private envRT?: THREE.WebGLRenderTarget;
   private isSoftwareGl = false;
   private contextLost = false;
+  private minimapBaseCanvas?: HTMLCanvasElement;
 
   // Groups
   private overworldGroup = new THREE.Group();
@@ -243,7 +242,8 @@ export class OverworldEngine3D {
   private dynamicInterior = new THREE.Group();
 
   // Dynamic tracked meshes
-  private glowTargets: Array<{ mat: THREE.MeshStandardMaterial; day: number; night: number }> = [];
+  private glowTargets: Array<{ mat: THREE.MeshLambertMaterial; day: number; night: number }> = [];
+  private glowMatSeen = new Set<THREE.Material>();
   private animWindmills: THREE.Object3D[] = [];
   private animFloatCrystals: THREE.Object3D[] = [];
   private animFlames: THREE.Object3D[] = [];
@@ -252,6 +252,10 @@ export class OverworldEngine3D {
   private animLighthouseBeams: Array<{ group: THREE.Object3D; mat: THREE.MeshBasicMaterial }> = [];
   private lanternPositions: THREE.Vector3[] = [];
   private lanternPool: THREE.PointLight[] = [];
+  private nearestLanternIdx: number[] = [];
+  private lastLanternSortX = -999;
+  private lastLanternSortZ = -999;
+  private lastLanternSortTime = -999;
 
   // Lighting
   private hemiLight!: THREE.HemisphereLight;
@@ -371,22 +375,20 @@ export class OverworldEngine3D {
     this.isSoftwareGl = probeGl ? detectSoftwareGl(probeGl) : false;
 
     this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isSoftwareGl,
+      antialias: false,
       powerPreference: 'high-performance',
       alpha: false,
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.shadowMap.enabled = !this.isSoftwareGl;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.domElement.className = 'block w-full h-full';
+    this.renderer.toneMapping = THREE.NoToneMapping;
+    this.renderer.setPixelRatio(1);
+    this.renderer.shadowMap.enabled = false;
+    this.renderer.domElement.className = 'block w-full h-full pixelated';
     this.renderer.domElement.style.touchAction = 'none';
     this.renderer.domElement.addEventListener('webglcontextlost', this.boundLost, false);
     this.renderer.domElement.addEventListener('webglcontextrestored', this.boundRestored, false);
 
-    // Clear container safely and append WebGL canvas + sharp 2D overlay canvas
+    // Clear container safely and append pixelated WebGL canvas + sharp 2D overlay canvas
     this.container.innerHTML = '';
     this.container.appendChild(this.renderer.domElement);
 
@@ -395,45 +397,28 @@ export class OverworldEngine3D {
     this.overlayCtx = this.overlayCanvas.getContext('2d')!;
     this.container.appendChild(this.overlayCanvas);
 
-    this.tex = new TextureLibrary3D(this.renderer.capabilities.getMaxAnisotropy());
+    this.tex = new TextureLibrary3D(1);
   }
 
   private initScene() {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#9cd1f0');
-    this.fog = new THREE.FogExp2('#9cd1f0', 0.011);
+    this.fog = new THREE.FogExp2('#9cd1f0', 0.012);
     this.scene.fog = this.fog;
 
-    // RoomEnvironment PMREM for realistic material specular bounce on metal/water/glass
-    this.pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.envRT = this.pmrem.fromScene(new RoomEnvironment(), 0.04);
-    this.scene.environment = this.envRT.texture;
+    this.camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.5, 92);
 
-    this.camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.5, 220);
-
-    // Sky/Ground hemisphere light + sun/moon directional key light
-    this.hemiLight = new THREE.HemisphereLight('#c8e8ff', '#5e7348', 0.85);
+    // Sky/Ground hemisphere light + directional key light for crisp 3-face voxel cube shading
+    this.hemiLight = new THREE.HemisphereLight('#cceaff', '#4c6138', 0.92);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight('#fff2d1', 1.65);
+    this.sunLight = new THREE.DirectionalLight('#fff2d1', 1.55);
     this.sunLight.position.set(18, 28, 16);
-    if (!this.isSoftwareGl) {
-      this.sunLight.castShadow = true;
-      this.sunLight.shadow.mapSize.set(1024, 1024);
-      const d = 28;
-      this.sunLight.shadow.camera.left = -d;
-      this.sunLight.shadow.camera.right = d;
-      this.sunLight.shadow.camera.top = d;
-      this.sunLight.shadow.camera.bottom = -d;
-      this.sunLight.shadow.camera.near = 2;
-      this.sunLight.shadow.camera.far = 90;
-      this.sunLight.shadow.bias = -0.0008;
-    }
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
-    // Pool of 8 warm dynamic PointLights assigned to nearest lit lanterns/campfires at dusk & night
-    for (let i = 0; i < 8; i++) {
+    // Pool of 4 warm dynamic PointLights assigned to nearest lit lanterns/campfires at dusk & night
+    for (let i = 0; i < 4; i++) {
       const pl = new THREE.PointLight('#ffaa38', 0, 10, 1.5);
       pl.visible = false;
       this.scene.add(pl);
@@ -508,25 +493,19 @@ export class OverworldEngine3D {
     }
 
     const baseFloor = -1.2;
-    const unitBox = new THREE.BoxGeometry(1, 1, 1);
+    const unitBox = sharedGeos.box(1, 1, 1);
 
     buckets.forEach((items, key) => {
-      const isWater = key === 'ocean' || key === 'water' || key === 'hotSpring';
-      const mat = new THREE.MeshStandardMaterial({
+      const mat = new THREE.MeshLambertMaterial({
         map: this.tex.terrain[key],
-        roughness: isWater ? 0.22 : key === 'royal' || key === 'quartz' ? 0.58 : 0.92,
-        metalness: isWater ? 0.12 : 0.0,
       });
       const im = new THREE.InstancedMesh(unitBox, mat, items.length);
-      im.receiveShadow = true;
-      im.castShadow = false;
       items.forEach((it, i) => {
         const tall = Math.max(0.2, it.h - baseFloor);
         _vec3A.set(it.x, baseFloor + tall / 2, it.z);
         _scale.set(1.005, tall, 1.005);
         _mat4.compose(_vec3A, _quat.identity(), _scale);
         im.setMatrixAt(i, _mat4);
-        // Subtle natural checker/organic tint variation on grass/moss
         if (key === 'grass' || key === 'moss' || key === 'wildflower') {
           const shade = ((it.x * 7 + it.z * 13) % 5) * 0.02;
           _color.setRGB(1 - shade, 1 - shade * 0.5, 1 - shade);
@@ -539,19 +518,15 @@ export class OverworldEngine3D {
       this.overworldGroup.add(im);
     });
 
-    // Instanced Oak Trees
+    // Instanced Voxel-Pixel Trees
     this.addInstancedTrees(oakCoords, 'oak');
-    // Instanced Pine Trees
     this.addInstancedTrees(pineCoords, 'pine');
-    // Instanced Sakura Trees (pink cherry blossoms!)
     this.addInstancedTrees(sakuraCoords, 'sakura');
 
     // Instanced Hedges, Fences, Stone Walls
     if (hedgeCoords.length > 0) {
-      const hMat = sharedMats.std('#356b3a', { roughness: 0.94 });
-      const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.96, 1.15, 0.96), hMat, hedgeCoords.length);
-      im.castShadow = !this.isSoftwareGl;
-      im.receiveShadow = true;
+      const hMat = sharedMats.std('#356b3a');
+      const im = new THREE.InstancedMesh(sharedGeos.box(0.96, 1.15, 0.96), hMat, hedgeCoords.length);
       hedgeCoords.forEach((it, i) => {
         _vec3A.set(it.x, it.h + 0.575, it.z);
         _mat4.compose(_vec3A, _quat.identity(), _scale.set(1, 1, 1));
@@ -563,10 +538,8 @@ export class OverworldEngine3D {
     }
 
     if (fenceCoords.length > 0) {
-      const fMat = sharedMats.std('#855832', { roughness: 0.88 });
-      const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.98, 0.62, 0.22), fMat, fenceCoords.length);
-      im.castShadow = !this.isSoftwareGl;
-      im.receiveShadow = true;
+      const fMat = sharedMats.std('#855832');
+      const im = new THREE.InstancedMesh(sharedGeos.box(0.98, 0.62, 0.22), fMat, fenceCoords.length);
       fenceCoords.forEach((it, i) => {
         _vec3A.set(it.x, it.h + 0.31, it.z);
         _mat4.compose(_vec3A, _quat.identity(), _scale.set(1, 1, 1));
@@ -578,10 +551,8 @@ export class OverworldEngine3D {
     }
 
     if (stoneWallCoords.length > 0) {
-      const sMat = sharedMats.std('#827a6d', { roughness: 0.94 });
-      const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.98, 1.45, 0.98), sMat, stoneWallCoords.length);
-      im.castShadow = !this.isSoftwareGl;
-      im.receiveShadow = true;
+      const sMat = sharedMats.std('#827a6d');
+      const im = new THREE.InstancedMesh(sharedGeos.box(0.98, 1.45, 0.98), sMat, stoneWallCoords.length);
       stoneWallCoords.forEach((it, i) => {
         _vec3A.set(it.x, it.h + 0.725, it.z);
         _mat4.compose(_vec3A, _quat.identity(), _scale.set(1, 1, 1));
@@ -595,43 +566,38 @@ export class OverworldEngine3D {
 
   private addInstancedTrees(coords: Array<{ x: number; z: number; h: number }>, kind: 'oak' | 'pine' | 'sakura') {
     if (coords.length === 0) return;
-    const trunkGeo = new THREE.CylinderGeometry(0.15, 0.2, kind === 'pine' ? 1.15 : 1.0, 6);
-    const trunkMat = sharedMats.std(kind === 'pine' ? '#4a3220' : kind === 'sakura' ? '#5c3c36' : '#6e472c', { roughness: 0.94 });
+    // Blocky voxel trunks & stacked foliage cubes (12 triangles per block!)
+    const trunkGeo = sharedGeos.box(0.32, kind === 'pine' ? 1.1 : 1.0, 0.32);
+    const trunkMat = sharedMats.std(kind === 'pine' ? '#4a3220' : kind === 'sakura' ? '#5c3c36' : '#6e472c');
     const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, coords.length);
-    trunks.castShadow = !this.isSoftwareGl;
-    trunks.receiveShadow = true;
 
     const crownGeo =
       kind === 'pine'
-        ? new THREE.ConeGeometry(0.84, 2.0, 7)
-        : new THREE.DodecahedronGeometry(0.92, 0);
+        ? sharedGeos.box(1.42, 0.96, 1.42)
+        : sharedGeos.box(1.52, 0.94, 1.52);
     const crownMat = sharedMats.std(
-      kind === 'pine' ? '#285c42' : kind === 'sakura' ? '#f7a8be' : '#408a48',
-      { roughness: 0.88 }
+      kind === 'pine' ? '#285c42' : kind === 'sakura' ? '#f7a8be' : '#408a48'
     );
     const crowns = new THREE.InstancedMesh(crownGeo, crownMat, coords.length);
-    crowns.castShadow = !this.isSoftwareGl;
-    crowns.receiveShadow = true;
 
-    const topGeo = kind === 'pine' ? new THREE.ConeGeometry(0.62, 1.45, 7) : new THREE.DodecahedronGeometry(0.66, 0);
+    const topGeo =
+      kind === 'pine'
+        ? sharedGeos.box(0.88, 0.92, 0.88)
+        : sharedGeos.box(0.98, 0.62, 0.98);
     const topMat = sharedMats.std(
-      kind === 'pine' ? '#367554' : kind === 'sakura' ? '#ffd1df' : '#5fad57',
-      { roughness: 0.86 }
+      kind === 'pine' ? '#367554' : kind === 'sakura' ? '#ffd1df' : '#5fad57'
     );
     const tops = new THREE.InstancedMesh(topGeo, topMat, coords.length);
-    tops.castShadow = false;
-    tops.receiveShadow = true;
 
     coords.forEach((it, i) => {
-      const varScale = 0.88 + ((it.x * 11 + it.z * 7) % 5) * 0.08;
-      // Trunk
+      const varScale = 0.88 + ((it.x * 11 + it.z * 7) % 5) * 0.07;
       _vec3A.set(it.x, it.h + 0.5 * varScale, it.z);
       _scale.set(varScale, varScale, varScale);
       _mat4.compose(_vec3A, _quat.identity(), _scale);
       trunks.setMatrixAt(i, _mat4);
-      // Lower crown
-      _vec3A.set(it.x, it.h + (kind === 'pine' ? 1.7 : 1.55) * varScale, it.z);
-      _scale.set(varScale, varScale * (kind === 'sakura' ? 0.82 : 1.0), varScale);
+
+      _vec3A.set(it.x, it.h + (kind === 'pine' ? 1.45 : 1.44) * varScale, it.z);
+      _scale.set(varScale, varScale * (kind === 'sakura' ? 0.84 : 1.0), varScale);
       _mat4.compose(_vec3A, _quat.identity(), _scale);
       crowns.setMatrixAt(i, _mat4);
       if (kind === 'sakura' && i % 3 === 0) {
@@ -641,13 +607,13 @@ export class OverworldEngine3D {
         _color.set('#559e4c');
         crowns.setColorAt(i, _color);
       }
-      // Upper crown accent
+
       _vec3A.set(
-        it.x + (kind === 'pine' ? 0 : 0.14),
-        it.h + (kind === 'pine' ? 2.55 : 2.15) * varScale,
+        it.x + (kind === 'pine' ? 0 : 0.12),
+        it.h + (kind === 'pine' ? 2.32 : 2.1) * varScale,
         it.z
       );
-      _scale.set(varScale * 0.9, varScale * 0.85, varScale * 0.9);
+      _scale.set(varScale, varScale, varScale);
       _mat4.compose(_vec3A, _quat.identity(), _scale);
       tops.setMatrixAt(i, _mat4);
     });
@@ -662,27 +628,29 @@ export class OverworldEngine3D {
   }
 
   private buildInterior() {
-    const unit = new THREE.BoxGeometry(1, 1, 1);
+    const unit = sharedGeos.box(1, 1, 1);
+    const intMats = new Map<TerrainTexKey, THREE.MeshLambertMaterial>();
     for (let y = 0; y < INT_H; y++) {
       for (let x = 0; x < INT_W; x++) {
         const ch = INTERIOR_GRID[y][x];
         const key = tileCharToTex(ch) ?? 'intFloor';
         const isWall = ch === 'W';
         const h = isWall ? 2.6 : 0.35;
-        const m = new THREE.Mesh(
-          unit,
-          new THREE.MeshStandardMaterial({ map: this.tex.terrain[key], roughness: isWall ? 0.9 : 0.78 })
-        );
+        let tileMat = intMats.get(key);
+        if (!tileMat) {
+          tileMat = new THREE.MeshLambertMaterial({ map: this.tex.terrain[key] });
+          intMats.set(key, tileMat);
+        }
+        const m = new THREE.Mesh(unit, tileMat);
         m.scale.set(1.01, h, 1.01);
         m.position.set(x, isWall ? h / 2 : -0.175, y);
-        m.receiveShadow = true;
         this.interiorGroup.add(m);
       }
     }
     // Cozy exit doormat marker
     const mat = new THREE.Mesh(
-      new THREE.BoxGeometry(1.8, 0.06, 0.8),
-      sharedMats.std('#e59a24', { roughness: 0.9 })
+      sharedGeos.box(1.8, 0.06, 0.8),
+      sharedMats.std('#e59a24')
     );
     mat.position.set(INTERIOR_EXIT.x + 0.5, 0.04, INTERIOR_EXIT.y - 0.3);
     this.interiorGroup.add(mat);
@@ -698,8 +666,9 @@ export class OverworldEngine3D {
     obj.traverse((child) => {
       if (child.userData?.glow) {
         const mesh = child as THREE.Mesh;
-        const mat = mesh.material as THREE.MeshStandardMaterial;
-        if (mat && 'emissiveIntensity' in mat) {
+        const mat = mesh.material as THREE.MeshLambertMaterial;
+        if (mat && 'emissiveIntensity' in mat && !this.glowMatSeen.has(mat)) {
+          this.glowMatSeen.add(mat);
           this.glowTargets.push({
             mat,
             day: child.userData.glow.day,
@@ -834,7 +803,6 @@ export class OverworldEngine3D {
     });
     this.playerSprite = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.32), this.playerSpriteMat);
     this.playerSprite.position.y = 0.65;
-    this.playerSprite.castShadow = !this.isSoftwareGl;
 
     const shadow = new THREE.Mesh(
       new THREE.PlaneGeometry(0.75, 0.75),
@@ -968,23 +936,41 @@ export class OverworldEngine3D {
     this.ghostValidMat.dispose();
     this.ghostBadMat.dispose();
     this.tex.dispose();
-    this.envRT?.dispose();
-    this.pmrem?.dispose();
+    sharedGeos.dispose();
     sharedMats.dispose();
     this.renderer.dispose();
   }
 
+  public getPlayerTransform(): { x: number; y: number; dir: Direction } {
+    return { x: this.px, y: this.py, dir: this.dir };
+  }
+
+  public teleportTo(
+    x: number,
+    y: number,
+    dir: Direction = 'down',
+    scope: 'overworld' | 'homestead_int' = this.save.mapScope
+  ) {
+    this.px = x;
+    this.py = y;
+    this.dir = dir;
+    const h = getTileHeight(x, y, scope);
+    this.camFocus.set(x, h + 0.5, y);
+    this.playerGroup.position.set(x, h, y);
+  }
+
   public setSave(next: SaveState) {
-    const posChanged = Math.hypot(next.playerX - this.px, next.playerY - this.py) > 1.5;
     const scopeChanged = next.mapScope !== this.save.mapScope;
     const langChanged = next.language !== this.save.language;
     this.save = next;
 
-    if (posChanged || scopeChanged) {
+    if (scopeChanged) {
       this.px = next.playerX;
       this.py = next.playerY;
       this.dir = next.playerDir;
-      this.camFocus.set(this.px, getTileHeight(this.px, this.py, next.mapScope) + 0.5, this.py);
+      const h = getTileHeight(this.px, this.py, next.mapScope);
+      this.camFocus.set(this.px, h + 0.5, this.py);
+      this.playerGroup.position.set(this.px, h, this.py);
     }
 
     if (langChanged) {
@@ -1175,6 +1161,38 @@ export class OverworldEngine3D {
     });
   }
 
+  private ensureMinimapBase(): HTMLCanvasElement {
+    if (this.minimapBaseCanvas) return this.minimapBaseCanvas;
+    const c = document.createElement('canvas');
+    c.width = WORLD_W;
+    c.height = WORLD_H;
+    const ctx = c.getContext('2d')!;
+    ctx.imageSmoothingEnabled = false;
+    for (let y = 0; y < WORLD_H; y++) {
+      const row = WORLD_MAP.grid[y];
+      for (let x = 0; x < WORLD_W; x++) {
+        const ch = row[x];
+        if (ch === 'o') ctx.fillStyle = '#1d5d8c';
+        else if (ch === 'w') ctx.fillStyle = '#3b88bd';
+        else if (ch === 'h') ctx.fillStyle = '#62d1d4';
+        else if (ch === 's') ctx.fillStyle = '#e6cf99';
+        else if (ch === 'K') ctx.fillStyle = '#5c564f';
+        else if (ch === 'q') ctx.fillStyle = '#7b8a9e';
+        else if (ch === 't') ctx.fillStyle = '#e8d8d5';
+        else if (ch === 'A') ctx.fillStyle = '#f59cb4';
+        else if (ch === 'u') ctx.fillStyle = '#e0d6be';
+        else if (ch === 'm') ctx.fillStyle = '#385c38';
+        else if (ch === 'T' || ch === 'P') ctx.fillStyle = '#295732';
+        else if (ch === 'p' || ch === 'c') ctx.fillStyle = '#cfb486';
+        else if (ch === 'd' || ch === 'b') ctx.fillStyle = '#9e6b3f';
+        else ctx.fillStyle = '#689e4f';
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+    this.minimapBaseCanvas = c;
+    return c;
+  }
+
   public renderMinimap(canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
@@ -1194,29 +1212,11 @@ export class OverworldEngine3D {
       return;
     }
 
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(this.ensureMinimapBase(), 0, 0, cw, ch);
+
     const sx = cw / WORLD_W;
     const sy = ch / WORLD_H;
-    for (let y = 0; y < WORLD_H; y += 2) {
-      const row = WORLD_MAP.grid[y];
-      for (let x = 0; x < WORLD_W; x += 2) {
-        const c = row[x];
-        if (c === 'o') ctx.fillStyle = '#1d5d8c';
-        else if (c === 'w') ctx.fillStyle = '#3b88bd';
-        else if (c === 'h') ctx.fillStyle = '#62d1d4';
-        else if (c === 's') ctx.fillStyle = '#e6cf99';
-        else if (c === 'K') ctx.fillStyle = '#5c564f';
-        else if (c === 'q') ctx.fillStyle = '#7b8a9e';
-        else if (c === 't') ctx.fillStyle = '#e8d8d5';
-        else if (c === 'A') ctx.fillStyle = '#f59cb4';
-        else if (c === 'u') ctx.fillStyle = '#e0d6be';
-        else if (c === 'm') ctx.fillStyle = '#385c38';
-        else if (c === 'T' || c === 'P') ctx.fillStyle = '#295732';
-        else if (c === 'p' || c === 'c') ctx.fillStyle = '#cfb486';
-        else if (c === 'd' || c === 'b') ctx.fillStyle = '#9e6b3f';
-        else ctx.fillStyle = '#689e4f';
-        ctx.fillRect(Math.floor(x * sx), Math.floor(y * sy), Math.ceil(sx * 2.1), Math.ceil(sy * 2.1));
-      }
-    }
     // Waystones cyan dots
     ctx.fillStyle = '#6ce8ff';
     for (const ws of WORLD_MAP.waystones) {
@@ -1848,6 +1848,7 @@ export class OverworldEngine3D {
     if (this.save.mapScope !== 'overworld') return;
     this.pickupMeshes.forEach((grp, id) => {
       if (!grp.visible) return;
+      if (Math.abs(this.px - grp.position.x) > 26 || Math.abs(this.py - grp.position.z) > 26) return;
       const sp = grp.userData.billboard as THREE.Mesh;
       sp.rotation.y = this.camYaw;
       sp.position.y = 0.45 + Math.sin(this.elapsed * 3.5 + grp.position.x) * 0.1;
@@ -1992,20 +1993,46 @@ export class OverworldEngine3D {
       mat.opacity = 0.07 + Math.max(nightFactor, golden * 0.5) * 0.28;
     });
 
-    // Assign pooled 8 warm PointLights to nearest glowing lanterns/campfires around player!
+    // Assign pooled 4 warm PointLights to nearest glowing lanterns/campfires around player (throttled sort)
     const poolActive = Math.max(nightFactor, golden * 0.65);
     if (poolActive < 0.05) {
       this.lanternPool.forEach((pl) => (pl.visible = false));
     } else {
-      const sorted = this.lanternPositions
-        .map((pos) => ({ pos, d: (pos.x - this.px) ** 2 + (pos.z - this.py) ** 2 }))
-        .sort((a, b) => a.d - b.d);
+      if (
+        Math.abs(this.px - this.lastLanternSortX) > 1.4 ||
+        Math.abs(this.py - this.lastLanternSortZ) > 1.4 ||
+        this.elapsed - this.lastLanternSortTime > 0.35
+      ) {
+        this.lastLanternSortX = this.px;
+        this.lastLanternSortZ = this.py;
+        this.lastLanternSortTime = this.elapsed;
+        const topIdx: number[] = [];
+        const topDist: number[] = [];
+        const limit = this.lanternPool.length;
+        for (let idx = 0; idx < this.lanternPositions.length; idx++) {
+          const pos = this.lanternPositions[idx];
+          const d = (pos.x - this.px) ** 2 + (pos.z - this.py) ** 2;
+          if (d >= 34 * 34) continue;
+          let ins = topIdx.length;
+          while (ins > 0 && d < topDist[ins - 1]) ins--;
+          if (ins < limit) {
+            topIdx.splice(ins, 0, idx);
+            topDist.splice(ins, 0, d);
+            if (topIdx.length > limit) {
+              topIdx.pop();
+              topDist.pop();
+            }
+          }
+        }
+        this.nearestLanternIdx = topIdx;
+      }
+
       for (let i = 0; i < this.lanternPool.length; i++) {
         const pl = this.lanternPool[i];
-        const entry = sorted[i];
-        if (entry && entry.d < 34 * 34) {
+        const lIdx = this.nearestLanternIdx[i];
+        if (lIdx !== undefined) {
           pl.visible = true;
-          pl.position.copy(entry.pos);
+          pl.position.copy(this.lanternPositions[lIdx]);
           pl.intensity = (2.6 + Math.sin(this.elapsed * 7 + i) * 0.25) * poolActive;
         } else {
           pl.visible = false;
@@ -2264,6 +2291,7 @@ export class OverworldEngine3D {
       ctx.font = 'bold 12px "JetBrains Mono", monospace';
       this.npcStates.forEach((rt) => {
         if (!rt.chatterText) return;
+        if (Math.abs(rt.x - this.px) > 20 || Math.abs(rt.y - this.py) > 20) return;
         const p = project(rt.x, getTileHeight(rt.x, rt.y) + 1.9, rt.y);
         if (!p) return;
         const padX = 8;
@@ -2301,7 +2329,11 @@ export class OverworldEngine3D {
     const h = this.container.clientHeight || window.innerHeight;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.renderer.setSize(w, h, false);
+    // Render WebGL at crisp 3D pixel resolution and upscale with CSS pixelated!
+    const pxScale = this.isSoftwareGl ? 4 : 3;
+    const rw = Math.max(240, Math.floor(w / pxScale));
+    const rh = Math.max(150, Math.floor(h / pxScale));
+    this.renderer.setSize(rw, rh, false);
     this.overlayCanvas.width = w;
     this.overlayCanvas.height = h;
   }

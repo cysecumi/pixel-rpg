@@ -4,9 +4,11 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Backpack,
   BookOpen,
   Compass,
   Droplets,
+  Gamepad2,
   Globe,
   Hammer,
   Hand,
@@ -126,6 +128,8 @@ export function TopHud({
   canBuildHere,
   buildMode,
   hasCratesInZone,
+  touchControlsOn,
+  onToggleTouchControls,
   onToggleBuild,
   onOpenSatchel,
   onCycleLanguage,
@@ -138,6 +142,8 @@ export function TopHud({
   canBuildHere: boolean;
   buildMode: boolean;
   hasCratesInZone: boolean;
+  touchControlsOn: boolean;
+  onToggleTouchControls: () => void;
   onToggleBuild: () => void;
   onOpenSatchel: () => void;
   onCycleLanguage: () => void;
@@ -147,6 +153,7 @@ export function TopHud({
 }) {
   const t = UI_TEXT[save.language];
   const v2 = V2_UI[save.language];
+  const v4 = V4_UI[save.language];
   const regionName = REGION_NAMES[save.language][save.zone] ?? save.zone;
   const totalStars = Object.values(save.stars).reduce<number>((sum, s) => sum + (s ?? 0), 0);
   const phase = getTimePhase(save.worldTime.hour);
@@ -259,6 +266,19 @@ export function TopHud({
             <RotateCcw size={15} />
           </button>
         )}
+
+        <button
+          type="button"
+          onClick={onToggleTouchControls}
+          aria-pressed={touchControlsOn}
+          title={touchControlsOn ? v4.touchToggleOn : v4.touchToggleOff}
+          aria-label={touchControlsOn ? v4.touchToggleOn : v4.touchToggleOff}
+          className={`pixel-btn p-2 cursor-pointer ${
+            touchControlsOn ? 'bg-[#358a5e] text-[#fffdf5]' : 'bg-[#e6d7b4] text-[#2e2017]'
+          }`}
+        >
+          <Gamepad2 size={15} />
+        </button>
 
         <button
           type="button"
@@ -1211,78 +1231,196 @@ export function VictoryModal({
 
 export function TouchControls({
   language,
+  canBuildHere,
   onMove,
   onAction,
+  onRotateCamera,
+  onOpenSatchel,
+  onToggleBuild,
   actionLabel,
 }: {
   language: Language;
+  canBuildHere: boolean;
   onMove: (x: number, y: number) => void;
   onAction: () => void;
+  onRotateCamera: (deltaStep: number) => void;
+  onOpenSatchel: () => void;
+  onToggleBuild: () => void;
   actionLabel: string | null;
 }) {
   const t = UI_TEXT[language];
-  const hold = (x: number, y: number) => ({
-    onPointerDown: (e: React.PointerEvent) => {
+  const v4 = V4_UI[language];
+  const [activeDir, setActiveDir] = useState<'up' | 'down' | 'left' | 'right' | null>(null);
+  const activePointerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const resetMove = () => {
+      activePointerRef.current = null;
+      setActiveDir(null);
+      onMove(0, 0);
+    };
+    window.addEventListener('blur', resetMove);
+    return () => {
+      window.removeEventListener('blur', resetMove);
+      onMove(0, 0);
+    };
+  }, [onMove]);
+
+  const hold = (dirKey: 'up' | 'down' | 'left' | 'right', x: number, y: number) => ({
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
       e.preventDefault();
       sound.unlock();
+      activePointerRef.current = e.pointerId;
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      setActiveDir(dirKey);
       onMove(x, y);
     },
-    onPointerUp: () => onMove(0, 0),
-    onPointerLeave: () => onMove(0, 0),
-    onPointerCancel: () => onMove(0, 0),
+    onPointerUp: (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (activePointerRef.current === e.pointerId || activePointerRef.current === null) {
+        activePointerRef.current = null;
+        setActiveDir(null);
+        onMove(0, 0);
+      }
+    },
+    onPointerCancel: () => {
+      activePointerRef.current = null;
+      setActiveDir(null);
+      onMove(0, 0);
+    },
+    onLostPointerCapture: () => {
+      activePointerRef.current = null;
+      setActiveDir(null);
+      onMove(0, 0);
+    },
   });
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-3 z-20 flex items-end justify-between px-3 sm:px-5 lg:hidden">
-      <div className="pointer-events-auto grid grid-cols-3 grid-rows-3 gap-1 w-[132px] h-[132px]">
+    <div className="pointer-events-none fixed inset-x-0 bottom-3 sm:bottom-4 z-20 flex items-end justify-between px-3 sm:px-6 select-none">
+      {/* Enlarged 4-way classic D-Pad */}
+      <div className="pointer-events-auto grid grid-cols-3 grid-rows-3 gap-1.5 w-[166px] h-[166px] sm:w-[190px] sm:h-[190px] touch-none">
         <div />
         <button
           type="button"
           aria-label={t.moveUpAria}
-          className="pixel-btn bg-[#f5ecd7]/88 text-[#2e2017] flex items-center justify-center rounded-sm touch-none"
-          {...hold(0, -1)}
+          className={`pixel-btn flex items-center justify-center rounded-sm touch-none ${
+            activeDir === 'up'
+              ? 'bg-[#e59a24] text-[#fffdf5] translate-y-0.5'
+              : 'bg-[#f5ecd7]/92 text-[#2e2017]'
+          }`}
+          {...hold('up', 0, -1)}
         >
-          <ArrowUp size={20} />
+          <ArrowUp size={26} />
         </button>
         <div />
         <button
           type="button"
           aria-label={t.moveLeftAria}
-          className="pixel-btn bg-[#f5ecd7]/88 text-[#2e2017] flex items-center justify-center rounded-sm touch-none"
-          {...hold(-1, 0)}
+          className={`pixel-btn flex items-center justify-center rounded-sm touch-none ${
+            activeDir === 'left'
+              ? 'bg-[#e59a24] text-[#fffdf5] translate-y-0.5'
+              : 'bg-[#f5ecd7]/92 text-[#2e2017]'
+          }`}
+          {...hold('left', -1, 0)}
         >
-          <ArrowLeft size={20} />
+          <ArrowLeft size={26} />
         </button>
-        <div />
+        <div className="bg-[#3b281c]/75 border-2 border-[#26180f] rounded-sm flex items-center justify-center">
+          <div className="w-3.5 h-3.5 rounded-full bg-[#7a5a41]" />
+        </div>
         <button
           type="button"
           aria-label={t.moveRightAria}
-          className="pixel-btn bg-[#f5ecd7]/88 text-[#2e2017] flex items-center justify-center rounded-sm touch-none"
-          {...hold(1, 0)}
+          className={`pixel-btn flex items-center justify-center rounded-sm touch-none ${
+            activeDir === 'right'
+              ? 'bg-[#e59a24] text-[#fffdf5] translate-y-0.5'
+              : 'bg-[#f5ecd7]/92 text-[#2e2017]'
+          }`}
+          {...hold('right', 1, 0)}
         >
-          <ArrowRight size={20} />
+          <ArrowRight size={26} />
         </button>
         <div />
         <button
           type="button"
           aria-label={t.moveDownAria}
-          className="pixel-btn bg-[#f5ecd7]/88 text-[#2e2017] flex items-center justify-center rounded-sm touch-none"
-          {...hold(0, 1)}
+          className={`pixel-btn flex items-center justify-center rounded-sm touch-none ${
+            activeDir === 'down'
+              ? 'bg-[#e59a24] text-[#fffdf5] translate-y-0.5'
+              : 'bg-[#f5ecd7]/92 text-[#2e2017]'
+          }`}
+          {...hold('down', 0, 1)}
         >
-          <ArrowDown size={20} />
+          <ArrowDown size={26} />
         </button>
         <div />
       </div>
 
-      <button
-        type="button"
-        onClick={onAction}
-        className={`pointer-events-auto pixel-btn h-16 min-w-[84px] px-4 rounded-sm font-bold text-sm cursor-pointer ${
-          actionLabel ? 'bg-[#e59a24] text-[#fffdf5]' : 'bg-[#f5ecd7]/75 text-[#5c4838]'
-        }`}
-      >
-        {actionLabel ? t.touchAct : t.touchAction}
-      </button>
+      {/* Right-side ergonomic thumb cluster: Q/E Camera + Tas/Bangun + Big F Action */}
+      <div className="pointer-events-auto flex flex-col items-end gap-2 touch-none">
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={() => onRotateCamera(-1)}
+            title={v4.camLeftTitle}
+            aria-label={v4.camLeftTitle}
+            className="pixel-btn min-w-[46px] min-h-[44px] px-2.5 bg-[#4d3526]/95 text-[#ffe599] font-bold text-xs flex items-center justify-center gap-1 cursor-pointer touch-none"
+          >
+            <RotateCcw size={15} />
+            <span className="font-mono">Q</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onRotateCamera(1)}
+            title={v4.camRightTitle}
+            aria-label={v4.camRightTitle}
+            className="pixel-btn min-w-[46px] min-h-[44px] px-2.5 bg-[#4d3526]/95 text-[#ffe599] font-bold text-xs flex items-center justify-center gap-1 cursor-pointer touch-none"
+          >
+            <span className="font-mono">E</span>
+            <RotateCw size={15} />
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={onOpenSatchel}
+            aria-label={v4.touchSatchel}
+            className="pixel-btn min-h-[44px] px-3 bg-[#f5ecd7]/94 text-[#2e2017] font-bold text-xs flex items-center gap-1.5 cursor-pointer touch-none"
+          >
+            <Backpack size={15} />
+            <span>{v4.touchSatchel}</span>
+          </button>
+          <button
+            type="button"
+            onClick={onToggleBuild}
+            aria-label={v4.touchBuild}
+            className={`pixel-btn min-h-[44px] px-3 font-bold text-xs flex items-center gap-1.5 cursor-pointer touch-none ${
+              canBuildHere
+                ? 'bg-[#358a5e] text-[#fffdf5]'
+                : 'bg-[#e6d7b4]/80 text-[#6e5a47]'
+            }`}
+          >
+            <Hammer size={15} />
+            <span>{v4.touchBuild}</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            sound.unlock();
+            onAction();
+          }}
+          className={`pixel-btn min-h-[64px] sm:min-h-[72px] min-w-[132px] sm:min-w-[164px] max-w-[220px] px-4 rounded-sm font-bold text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer touch-none ${
+            actionLabel ? 'bg-[#e59a24] text-[#fffdf5]' : 'bg-[#f5ecd7]/88 text-[#5c4838]'
+          }`}
+        >
+          <span className="font-mono text-xs bg-[#2e1f16]/85 px-1.5 py-0.5 text-[#ffe285] shrink-0">
+            F
+          </span>
+          <span className="truncate">{actionLabel ?? t.touchAction}</span>
+        </button>
+      </div>
     </div>
   );
 }

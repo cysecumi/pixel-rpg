@@ -100,6 +100,17 @@ export default function App() {
   const [buildElevation, setBuildElevation] = useState(0);
   const [cameraYawIndex, setCameraYawIndex] = useState<0 | 1 | 2 | 3>(0);
   const [webglLost, setWebglLost] = useState(false);
+  const [touchControlsOn, setTouchControlsOn] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      const stored = window.localStorage.getItem('hm_touch_controls_v1');
+      if (stored === '1') return true;
+      if (stored === '0') return false;
+    } catch {
+      // ignore storage failure
+    }
+    return window.innerWidth < 1024 || (navigator.maxTouchPoints ?? 0) > 0;
+  });
 
   const mountRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<OverworldEngine3D | null>(null);
@@ -143,8 +154,17 @@ export default function App() {
   }, []);
 
   const persistSave = useCallback((next: SaveState) => {
+    const prev = saveRef.current;
+    const eng = engineRef.current;
+    const keepLivePos =
+      eng &&
+      next.mapScope === prev.mapScope &&
+      next.playerX === prev.playerX &&
+      next.playerY === prev.playerY;
+    const pos = keepLivePos ? eng.getPlayerTransform() : null;
     const withBuffs: SaveState = {
       ...next,
+      ...(pos ? { playerX: pos.x, playerY: pos.y, playerDir: pos.dir } : {}),
       house: {
         ...next.house,
         activeBuffs: computeHouseBuffs(next),
@@ -292,6 +312,43 @@ export default function App() {
     }
   }, [buildMode, canBuildHere]);
 
+  const handleToggleTouchControls = useCallback(() => {
+    sound.unlock();
+    sound.click();
+    setTouchControlsOn((prev) => {
+      const next = !prev;
+      if (!next) {
+        engineRef.current?.setVirtualDirection(0, 0);
+      }
+      try {
+        window.localStorage.setItem('hm_touch_controls_v1', next ? '1' : '0');
+      } catch {
+        // ignore storage failure
+      }
+      return next;
+    });
+  }, []);
+
+  const handleToggleBuild = useCallback(() => {
+    sound.unlock();
+    const cur = saveRef.current;
+    const allowed = cur.mapScope === 'homestead_int' || cur.zone === 'player_homestead';
+    if (!allowed) {
+      sound.invalidSwap();
+      addToast(
+        cur.language === 'id'
+          ? 'Mode Bangun hanya bisa digunakan di Lahan Rumah atau dalam pondokmu!'
+          : cur.language === 'ja-ro'
+          ? 'Kenchiku mode wa ie no naka ka niwa de tsukaeru yo!'
+          : 'Build Mode works inside your Player Homestead or cottage interior!',
+        'info'
+      );
+      return;
+    }
+    sound.click();
+    setBuildMode((b) => !b);
+  }, [addToast]);
+
   const handleSelectLanguage = useCallback(
     (nextLang: Language, notify = false) => {
       sound.unlock();
@@ -374,6 +431,7 @@ export default function App() {
       if (!ws) return;
       const curr = saveRef.current;
       sound.warp();
+      engineRef.current?.teleportTo(ws.spawnX, ws.spawnY, 'down', 'overworld');
       persistSave({
         ...curr,
         mapScope: 'overworld',
@@ -1436,6 +1494,7 @@ export default function App() {
     const keepLang = saveRef.current.language;
     clearSave();
     const fresh = { ...createInitialSave(), language: keepLang };
+    engineRef.current?.teleportTo(fresh.playerX, fresh.playerY, fresh.playerDir, fresh.mapScope);
     persistSave(fresh);
     setHasSave(true);
     setBuildMode(false);
@@ -1449,6 +1508,7 @@ export default function App() {
     sound.unlock();
     sound.click();
     const loaded = loadSave() ?? createInitialSave();
+    engineRef.current?.teleportTo(loaded.playerX, loaded.playerY, loaded.playerDir, loaded.mapScope);
     setSave(loaded);
     saveRef.current = loaded;
     setBuildMode(false);
@@ -1560,10 +1620,9 @@ export default function App() {
           canBuildHere={canBuildHere}
           buildMode={buildMode}
           hasCratesInZone={hasPuzzles}
-          onToggleBuild={() => {
-            sound.click();
-            setBuildMode((b) => !b);
-          }}
+          touchControlsOn={touchControlsOn}
+          onToggleTouchControls={handleToggleTouchControls}
+          onToggleBuild={handleToggleBuild}
           onOpenSatchel={() => {
             sound.click();
             setJournalTab('recipes');
@@ -1591,8 +1650,8 @@ export default function App() {
         />
       )}
 
-      {/* Tool Hotbar (desktop) */}
-      {screen === 'PLAYING' && !buildMode && (
+      {/* Tool Hotbar (desktop, hidden when touch controls occupy bottom-left) */}
+      {screen === 'PLAYING' && !buildMode && !touchControlsOn && (
         <ToolHotbar
           save={save}
           onSelectTool={(tool) => {
@@ -1635,8 +1694,8 @@ export default function App() {
         />
       )}
 
-      {/* Context-sensitive Interact Prompt (desktop) */}
-      {screen === 'PLAYING' && !buildMode && prompt && (
+      {/* Context-sensitive Interact Prompt (desktop, hidden when touch controls show big F button) */}
+      {screen === 'PLAYING' && !buildMode && !touchControlsOn && prompt && (
         <div className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-20 hidden lg:block">
           <button
             type="button"
@@ -1651,12 +1710,20 @@ export default function App() {
         </div>
       )}
 
-      {/* Mobile Touch D-Pad + Action Button */}
-      {screen === 'PLAYING' && !buildMode && (
+      {/* Phone & Tablet Touch Controls (toggleable from TopHud) */}
+      {screen === 'PLAYING' && !buildMode && touchControlsOn && (
         <TouchControls
           language={lang}
+          canBuildHere={canBuildHere}
           onMove={(x, y) => engineRef.current?.setVirtualDirection(x, y)}
           onAction={handleInteract}
+          onRotateCamera={(step) => engineRef.current?.rotateCamera(step)}
+          onOpenSatchel={() => {
+            sound.click();
+            setJournalTab('recipes');
+            setScreen('SATCHEL');
+          }}
+          onToggleBuild={handleToggleBuild}
           actionLabel={prompt?.label ?? null}
         />
       )}

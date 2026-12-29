@@ -2224,6 +2224,10 @@ export const V4_UI: Record<
     sailboatLines: string[];
     webglLostTitle: string;
     webglLostDesc: string;
+    touchToggleOn: string;
+    touchToggleOff: string;
+    touchSatchel: string;
+    touchBuild: string;
   }
 > = {
   id: {
@@ -2254,6 +2258,10 @@ export const V4_UI: Record<
     ],
     webglLostTitle: 'Koneksi Grafis 3D Terputus',
     webglLostDesc: 'Muat ulang halaman jika tampilan 3D tidak pulih otomatis.',
+    touchToggleOn: 'Matikan Kontrol Sentuh',
+    touchToggleOff: 'Nyalakan Kontrol Sentuh (HP/Tablet)',
+    touchSatchel: 'Tas',
+    touchBuild: 'Bangun',
   },
   en: {
     camLeftTitle: 'Rotate Camera Left (Q)',
@@ -2283,6 +2291,10 @@ export const V4_UI: Record<
     ],
     webglLostTitle: '3D Graphics Context Lost',
     webglLostDesc: 'Reload the page if the 3D scene does not resume automatically.',
+    touchToggleOn: 'Hide Touch Controls',
+    touchToggleOff: 'Show Touch Controls (Phone/Tablet)',
+    touchSatchel: 'Bag',
+    touchBuild: 'Build',
   },
   'ja-ro': {
     camLeftTitle: 'Camera Hidari Kaiten (Q)',
@@ -2312,6 +2324,10 @@ export const V4_UI: Record<
     ],
     webglLostTitle: '3D Byouga ga Teishi Shimashita',
     webglLostDesc: 'Jidou de fukki shinai baai wa reload shite kudasai.',
+    touchToggleOn: 'Touch Sousa wo Kakusu',
+    touchToggleOff: 'Touch Sousa wo Dasu (Sumaho/Tablet)',
+    touchSatchel: 'Kaban',
+    touchBuild: 'Kenchiku',
   },
 };
 
