@@ -8,6 +8,7 @@ import {
   MerchantModal,
   MiniMapWidget,
   PauseModal,
+  PwaInstallButton,
   SatchelModal,
   ToolHotbar,
   TopHud,
@@ -1748,12 +1749,13 @@ export default function App() {
               </button>
             </div>
 
-            <div className="mb-4">
+            <div className="mb-4 flex flex-wrap items-center justify-center gap-2">
               <LanguageSwitcher
                 language={lang}
                 onSelect={(nextLang) => handleSelectLanguage(nextLang, false)}
                 compact
               />
+              <PwaInstallButton language={lang} />
             </div>
 
             <div className="pt-3 border-t-2 border-[#d9c69e] text-xs text-[#654f3d] flex flex-wrap items-center justify-center gap-x-3 gap-y-1">

@@ -28,6 +28,15 @@ export interface InteriorPropDef {
     | 'royal_banner'
     | 'treasure_chest'
     | 'bookshelf'
+    | 'tall_bookshelf'
+    | 'study_desk'
+    | 'quest_board'
+    | 'fireplace'
+    | 'banquet_table'
+    | 'armor_stand'
+    | 'bread_rack'
+    | 'altar'
+    | 'church_pew'
     | 'counter'
     | 'flour_sack'
     | 'mill_gear'
@@ -59,6 +68,18 @@ export interface InteriorInteractDef {
   lines?: Record<Language, string[]>;
 }
 
+export interface InteriorNpcDef {
+  id: string;
+  x: number;
+  y: number;
+  dir: 'down' | 'up' | 'left' | 'right';
+  sprite: string; // pakai role sprite yang didukung textures3d.ts
+  name: Record<Language, string>;
+  role: Record<Language, string>;
+  lines: Record<Language, string[]>;
+  onlyHours?: { start: number; end: number };
+}
+
 export interface BuildingInteriorDef {
   id: EnterableBuildingId;
   regionId: RegionId;
@@ -74,6 +95,7 @@ export interface BuildingInteriorDef {
   subtitle: Record<Language, string>;
   props: InteriorPropDef[];
   interactables: InteriorInteractDef[];
+  npcs?: InteriorNpcDef[];
 }
 
 export const BUILDING_INTERIORS: Record<EnterableBuildingId, BuildingInteriorDef> = {
@@ -150,6 +172,31 @@ export const BUILDING_INTERIORS: Record<EnterableBuildingId, BuildingInteriorDef
         },
       },
     ],
+    npcs: [
+      {
+        id: 'inpc_apothecary_assistant',
+        x: 2.5,
+        y: 4.8,
+        dir: 'right',
+        sprite: 'florist',
+        name: { id: 'Elise', en: 'Elise', 'ja-ro': 'Elise' },
+        role: { id: 'Asisten Apoteker', en: 'Apothecary Assistant', 'ja-ro': 'Yakkyoku Joshu' },
+        lines: {
+          id: [
+            'Selamat datang di Apotek Briarbrook! Kami meracik salep dan tonik terbaik dari herbal segar lembah.',
+            'Tetua Rowan sering datang ke sini saat malam untuk memeriksa kuali ramuan.',
+          ],
+          en: [
+            'Welcome to Briarbrook Apothecary! We brew the finest warming salves and tonics from valley herbs.',
+            'Elder Rowan often visits in the quiet evenings to inspect the simmering cauldron.',
+          ],
+          'ja-ro': [
+            'Briarbrook Yakkyoku e youkoso! Tani no yakusou de tsukutta nankou ya tonikku ga arimasu yo.',
+            'Rowan chourou wa yoru ni naru to yoku kama no様子 wo mi ni kimasu.',
+          ],
+        },
+      },
+    ],
   },
 
   bakery: {
@@ -212,6 +259,31 @@ export const BUILDING_INTERIORS: Record<EnterableBuildingId, BuildingInteriorDef
           id: ['Roti madu hangat baru keluar dari oven! Stamina terasa pulih kembali.'],
           en: ['Fresh honey bread straight from the brick oven! Your stamina feels restored.'],
           'ja-ro': ['Yakitatesan no hachimitsu pan! Tairyoku ga kaifuku shita!'],
+        },
+      },
+    ],
+    npcs: [
+      {
+        id: 'inpc_bakery_apprentice',
+        x: 4.5,
+        y: 4.8,
+        dir: 'up',
+        sprite: 'baker',
+        name: { id: 'Milo', en: 'Milo', 'ja-ro': 'Milo' },
+        role: { id: 'Murid Toko Roti', en: 'Bakery Apprentice', 'ja-ro': 'Pan-ya no Deshi' },
+        lines: {
+          id: [
+            'Aroma roti manis segar selalu mengisi ruangan ini sejak fajar menyingsing!',
+            'Kamu bisa menggunakan oven perapian di samping untuk memanggang roti hangat sendiri.',
+          ],
+          en: [
+            'The warm aroma of fresh sweetbread fills the shop from dawn till dusk!',
+            'You can use the stone hearth oven beside me to bake warm crusty loaves yourself.',
+          ],
+          'ja-ro': [
+            'Asa kara yakitate pan no ii kaori ga misejuu ni hirogatte imasu!',
+            'Tonari no ishikama wo tsukatte, jibun de atatakai pan wo yaku koto mo dekimasu yo.',
+          ],
         },
       },
     ],
@@ -866,6 +938,168 @@ export function buildBuildingInteriorProps3D(def: BuildingInteriorDef): THREE.Gr
         row3.position.set(0, 1.42, 0.02);
         bs.add(frame, row1, row2, row3);
         node = bs;
+        break;
+      }
+      case 'tall_bookshelf': {
+        const tbs = new THREE.Group();
+        const frame = new THREE.Mesh(sharedGeos.box(1.3, 2.5, 0.44), darkWood);
+        frame.position.set(0, 1.25, 0);
+        const crown = new THREE.Mesh(sharedGeos.box(1.4, 0.16, 0.48), gold);
+        crown.position.set(0, 2.45, 0);
+        const r1 = new THREE.Mesh(sharedGeos.box(1.12, 0.38, 0.46), sharedMats.std('#c94a3c'));
+        r1.position.set(0, 0.45, 0.02);
+        const r2 = new THREE.Mesh(sharedGeos.box(1.12, 0.38, 0.46), sharedMats.std('#3a6ba8'));
+        r2.position.set(0, 0.98, 0.02);
+        const r3 = new THREE.Mesh(sharedGeos.box(1.12, 0.38, 0.46), sharedMats.std('#2d8858'));
+        r3.position.set(0, 1.51, 0.02);
+        const r4 = new THREE.Mesh(sharedGeos.box(1.12, 0.36, 0.46), sharedMats.std('#d9a840'));
+        r4.position.set(0, 2.03, 0.02);
+        tbs.add(frame, crown, r1, r2, r3, r4);
+        node = tbs;
+        break;
+      }
+      case 'study_desk': {
+        const desk = new THREE.Group();
+        const body = new THREE.Mesh(sharedGeos.box(1.35, 0.72, 0.82), darkWood);
+        body.position.set(0, 0.36, 0);
+        const top = new THREE.Mesh(sharedGeos.box(1.48, 0.12, 0.95), wood);
+        top.position.set(0, 0.78, 0);
+        const book = new THREE.Mesh(sharedGeos.box(0.55, 0.06, 0.42), sharedMats.std('#f5eedc'));
+        book.position.set(-0.24, 0.87, 0.04);
+        const lampBase = new THREE.Mesh(sharedGeos.box(0.18, 0.28, 0.18), gold);
+        lampBase.position.set(0.42, 0.94, -0.18);
+        const lampGlow = new THREE.Mesh(
+          sharedGeos.box(0.22, 0.22, 0.22),
+          sharedMats.glow('study_lamp', '#ffe88a', '#ffa824', 0.85)
+        );
+        lampGlow.position.set(0.42, 1.15, -0.18);
+        lampGlow.userData.glow = { day: 0.5, night: 1.2 };
+        desk.add(body, top, book, lampBase, lampGlow);
+        node = desk;
+        break;
+      }
+      case 'quest_board': {
+        const qb = new THREE.Group();
+        const leg1 = new THREE.Mesh(sharedGeos.box(0.14, 1.85, 0.14), darkWood);
+        leg1.position.set(-0.62, 0.925, 0);
+        const leg2 = new THREE.Mesh(sharedGeos.box(0.14, 1.85, 0.14), darkWood);
+        leg2.position.set(0.62, 0.925, 0);
+        const board = new THREE.Mesh(sharedGeos.box(1.42, 1.1, 0.12), wood);
+        board.position.set(0, 1.3, 0);
+        const trim = new THREE.Mesh(sharedGeos.box(1.5, 0.12, 0.16), darkWood);
+        trim.position.set(0, 1.9, 0);
+        const p1 = new THREE.Mesh(sharedGeos.box(0.32, 0.38, 0.04), sharedMats.std('#f2e8cf'));
+        p1.position.set(-0.35, 1.42, 0.08);
+        const p2 = new THREE.Mesh(sharedGeos.box(0.36, 0.42, 0.04), sharedMats.std('#e8d8b4'));
+        p2.position.set(0.28, 1.4, 0.08);
+        const p3 = new THREE.Mesh(sharedGeos.box(0.28, 0.32, 0.04), sharedMats.std('#ebdcb9'));
+        p3.position.set(-0.05, 1.05, 0.08);
+        qb.add(leg1, leg2, board, trim, p1, p2, p3);
+        node = qb;
+        break;
+      }
+      case 'fireplace': {
+        const fp = new THREE.Group();
+        const hearth = new THREE.Mesh(sharedGeos.box(1.5, 1.9, 0.65), sharedMats.std('#6e6862'));
+        hearth.position.set(0, 0.95, 0);
+        const mantel = new THREE.Mesh(sharedGeos.box(1.68, 0.16, 0.78), wood);
+        mantel.position.set(0, 1.96, 0);
+        const cavity = new THREE.Mesh(sharedGeos.box(0.92, 0.95, 0.42), sharedMats.std('#261e1b'));
+        cavity.position.set(0, 0.52, 0.15);
+        const log = new THREE.Mesh(sharedGeos.box(0.72, 0.16, 0.22), darkWood);
+        log.position.set(0, 0.16, 0.18);
+        const fire = new THREE.Mesh(
+          sharedGeos.box(0.48, 0.46, 0.24),
+          sharedMats.glow('fireplace_flame', '#ffdd55', '#ff5511', 1.4)
+        );
+        fire.position.set(0, 0.42, 0.2);
+        fire.userData.glow = { day: 1.0, night: 2.2 };
+        fp.add(hearth, mantel, cavity, log, fire);
+        node = fp;
+        break;
+      }
+      case 'banquet_table': {
+        const bt = new THREE.Group();
+        const legL = new THREE.Mesh(sharedGeos.box(0.22, 0.72, 0.95), darkWood);
+        legL.position.set(-1.0, 0.36, 0);
+        const legR = new THREE.Mesh(sharedGeos.box(0.22, 0.72, 0.95), darkWood);
+        legR.position.set(1.0, 0.36, 0);
+        const top = new THREE.Mesh(sharedGeos.box(2.4, 0.12, 1.15), wood);
+        top.position.set(0, 0.78, 0);
+        const runner = new THREE.Mesh(sharedGeos.box(2.44, 0.03, 0.48), crimson);
+        runner.position.set(0, 0.85, 0);
+        const platter1 = new THREE.Mesh(sharedGeos.box(0.42, 0.08, 0.32), gold);
+        platter1.position.set(-0.45, 0.9, 0);
+        const platter2 = new THREE.Mesh(sharedGeos.box(0.42, 0.08, 0.32), gold);
+        platter2.position.set(0.45, 0.9, 0);
+        bt.add(legL, legR, top, runner, platter1, platter2);
+        node = bt;
+        break;
+      }
+      case 'armor_stand': {
+        const as = new THREE.Group();
+        const stand = new THREE.Mesh(sharedGeos.box(0.46, 1.65, 0.46), darkWood);
+        stand.position.set(0, 0.825, 0);
+        const breastplate = new THREE.Mesh(sharedGeos.box(0.68, 0.75, 0.42), sharedMats.std('#9ea5b0'));
+        breastplate.position.set(0, 0.95, 0);
+        const pauldrons = new THREE.Mesh(sharedGeos.box(0.96, 0.22, 0.36), sharedMats.std('#b8c0cc'));
+        pauldrons.position.set(0, 1.3, 0);
+        const helmet = new THREE.Mesh(sharedGeos.box(0.42, 0.45, 0.42), sharedMats.std('#b8c0cc'));
+        helmet.position.set(0, 1.62, 0);
+        const plume = new THREE.Mesh(sharedGeos.box(0.12, 0.26, 0.32), crimson);
+        plume.position.set(0, 1.95, -0.05);
+        const shield = new THREE.Mesh(sharedGeos.box(0.12, 0.68, 0.46), sharedMats.std('#2a4e85'));
+        shield.position.set(0.45, 0.85, 0.12);
+        as.add(stand, breastplate, pauldrons, helmet, plume, shield);
+        node = as;
+        break;
+      }
+      case 'bread_rack': {
+        const br = new THREE.Group();
+        const frame = new THREE.Mesh(sharedGeos.box(1.2, 1.65, 0.48), wood);
+        frame.position.set(0, 0.825, 0);
+        const loafMat = sharedMats.std('#d99543');
+        const goldenMat = sharedMats.std('#f0b858');
+        const tier1 = new THREE.Mesh(sharedGeos.box(1.0, 0.22, 0.44), loafMat);
+        tier1.position.set(0, 0.45, 0.04);
+        const tier2 = new THREE.Mesh(sharedGeos.box(1.0, 0.22, 0.44), goldenMat);
+        tier2.position.set(0, 0.92, 0.04);
+        const tier3 = new THREE.Mesh(sharedGeos.box(1.0, 0.2, 0.44), loafMat);
+        tier3.position.set(0, 1.36, 0.04);
+        br.add(frame, tier1, tier2, tier3);
+        node = br;
+        break;
+      }
+      case 'altar': {
+        const alt = new THREE.Group();
+        const stonePed = new THREE.Mesh(sharedGeos.box(1.8, 0.82, 0.92), marble);
+        stonePed.position.set(0, 0.41, 0);
+        const cloth = new THREE.Mesh(sharedGeos.box(1.88, 0.14, 0.98), sharedMats.std('#2a3865'));
+        cloth.position.set(0, 0.86, 0);
+        const chalice = new THREE.Mesh(sharedGeos.box(0.24, 0.34, 0.24), gold);
+        chalice.position.set(0, 1.05, 0);
+        const relicGlow = new THREE.Mesh(
+          sharedGeos.box(0.28, 0.28, 0.28),
+          sharedMats.glow('altar_radiance', '#e0f4ff', '#70c8ff', 1.2)
+        );
+        relicGlow.position.set(0, 1.35, 0);
+        relicGlow.userData.glow = { day: 0.8, night: 1.8 };
+        alt.add(stonePed, cloth, chalice, relicGlow);
+        node = alt;
+        break;
+      }
+      case 'church_pew': {
+        const pew = new THREE.Group();
+        const seat = new THREE.Mesh(sharedGeos.box(2.2, 0.12, 0.52), wood);
+        seat.position.set(0, 0.42, 0);
+        const back = new THREE.Mesh(sharedGeos.box(2.2, 0.58, 0.1), darkWood);
+        back.position.set(0, 0.72, -0.22);
+        const endL = new THREE.Mesh(sharedGeos.box(0.12, 0.82, 0.62), darkWood);
+        endL.position.set(-1.05, 0.41, 0);
+        const endR = new THREE.Mesh(sharedGeos.box(0.12, 0.82, 0.62), darkWood);
+        endR.position.set(1.05, 0.41, 0);
+        pew.add(seat, back, endL, endR);
+        node = pew;
         break;
       }
       case 'counter':

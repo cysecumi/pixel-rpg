@@ -7,6 +7,7 @@ import {
   Backpack,
   BookOpen,
   Compass,
+  Download,
   Droplets,
   Gamepad2,
   Globe,
@@ -85,8 +86,34 @@ import type {
   ToastItem,
   ToolId,
 } from '../game/types';
+import { usePwaInstall } from '../pwa';
 import { WORLD_MAP } from '../game/worldMap';
 import { CoinIcon, IngredientIcon, RelicIcon, StarIcon } from './PixelIcons';
+
+export function PwaInstallButton({
+  language,
+  className = '',
+}: {
+  language: Language;
+  className?: string;
+}) {
+  const { canInstall, promptInstall } = usePwaInstall();
+  if (!canInstall) return null;
+
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        sound.click();
+        void promptInstall();
+      }}
+      className={`pixel-btn bg-[#e6d7b4] text-[#2e2017] px-3 py-1.5 text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${className}`}
+    >
+      <Download size={13} />
+      <span>{V4_UI[language].btnInstallApp}</span>
+    </button>
+  );
+}
 
 export function LanguageSwitcher({
   language,
@@ -1155,6 +1182,7 @@ export function PauseModal({
               {t.btnResetRoomCrates}
             </button>
           )}
+          <PwaInstallButton language={language} className="py-2 text-sm" />
 
           <div className="pt-2 border-t-2 border-[#d9c69e] mt-1">
             {!confirmReset ? (

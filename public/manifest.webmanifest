@@ -1,0 +1,33 @@
+{
+  "id": "/",
+  "name": "Hearth & Mortar — Briarbrook Pixel RPG",
+  "short_name": "Hearth & Mortar",
+  "description": "Open-world HD-2D village alchemy Puzzle-RPG dengan Match-3 cauldron minigame.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#2c3e26",
+  "theme_color": "#2c3e26",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

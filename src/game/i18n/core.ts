@@ -873,6 +873,7 @@ export const V4_UI: Record<
     touchSatchel: string;
     touchBuild: string;
     worldMapBtnTitle: string;
+    btnInstallApp: string;
   }
 > = {
   id: {
@@ -908,6 +909,7 @@ export const V4_UI: Record<
     touchSatchel: 'Tas',
     touchBuild: 'Bangun',
     worldMapBtnTitle: 'Peta Benua (M)',
+    btnInstallApp: 'Pasang App',
   },
   en: {
     camLeftTitle: 'Rotate Camera Left (Q)',
@@ -942,6 +944,7 @@ export const V4_UI: Record<
     touchSatchel: 'Bag',
     touchBuild: 'Build',
     worldMapBtnTitle: 'World Map (M)',
+    btnInstallApp: 'Install App',
   },
   'ja-ro': {
     camLeftTitle: 'Camera Hidari Kaiten (Q)',
@@ -976,5 +979,6 @@ export const V4_UI: Record<
     touchSatchel: 'Kaban',
     touchBuild: 'Kenchiku',
     worldMapBtnTitle: 'Tairiku Chizu (M)',
+    btnInstallApp: 'Apuri Hozon',
   },
 };
