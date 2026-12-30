@@ -1306,120 +1306,169 @@ export function TouchControls({
 }) {
   const t = UI_TEXT[language];
   const v4 = V4_UI[language];
-  const [activeDir, setActiveDir] = useState<'up' | 'down' | 'left' | 'right' | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const padRef = useRef<HTMLDivElement | null>(null);
+  const baseRef = useRef<HTMLDivElement | null>(null);
+  const knobRef = useRef<HTMLDivElement | null>(null);
   const activePointerRef = useRef<number | null>(null);
+  const originRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const onMoveRef = useRef(onMove);
+  onMoveRef.current = onMove;
+
+  const DEADZONE = 10;
+  const MAX_RADIUS = 58;
+  const MAX_ORIGIN_SHIFT = 34;
+
+  const resetStick = () => {
+    activePointerRef.current = null;
+    if (baseRef.current) {
+      baseRef.current.style.transform = 'translate3d(0px, 0px, 0px)';
+    }
+    if (knobRef.current) {
+      knobRef.current.style.transform = 'translate3d(0px, 0px, 0px)';
+    }
+    setIsDragging(false);
+    onMoveRef.current(0, 0);
+  };
 
   useEffect(() => {
-    const resetMove = () => {
-      activePointerRef.current = null;
-      setActiveDir(null);
-      onMove(0, 0);
+    const handleBlur = () => {
+      resetStick();
     };
-    window.addEventListener('blur', resetMove);
+    window.addEventListener('blur', handleBlur);
     return () => {
-      window.removeEventListener('blur', resetMove);
-      onMove(0, 0);
+      window.removeEventListener('blur', handleBlur);
+      activePointerRef.current = null;
+      onMoveRef.current(0, 0);
     };
-  }, [onMove]);
+  }, []);
 
   const preventContext = (e: React.SyntheticEvent) => {
     e.preventDefault();
   };
 
-  const hold = (dirKey: 'up' | 'down' | 'left' | 'right', x: number, y: number) => ({
-    onContextMenu: preventContext,
-    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
-      e.preventDefault();
-      sound.unlock();
-      activePointerRef.current = e.pointerId;
-      e.currentTarget.setPointerCapture?.(e.pointerId);
-      setActiveDir(dirKey);
-      onMove(x, y);
-    },
-    onPointerUp: (e: React.PointerEvent<HTMLButtonElement>) => {
-      if (activePointerRef.current === e.pointerId || activePointerRef.current === null) {
-        activePointerRef.current = null;
-        setActiveDir(null);
-        onMove(0, 0);
-      }
-    },
-    onPointerCancel: () => {
-      activePointerRef.current = null;
-      setActiveDir(null);
-      onMove(0, 0);
-    },
-    onLostPointerCapture: () => {
-      activePointerRef.current = null;
-      setActiveDir(null);
-      onMove(0, 0);
-    },
-  });
+  const handlePadPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (activePointerRef.current !== null && activePointerRef.current !== e.pointerId) return;
+    e.preventDefault();
+    sound.unlock();
+    const padEl = padRef.current;
+    if (!padEl) return;
+
+    const rect = padEl.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    const ox = Math.max(-MAX_ORIGIN_SHIFT, Math.min(MAX_ORIGIN_SHIFT, e.clientX - centerX));
+    const oy = Math.max(-MAX_ORIGIN_SHIFT, Math.min(MAX_ORIGIN_SHIFT, e.clientY - centerY));
+
+    activePointerRef.current = e.pointerId;
+    originRef.current = { x: centerX + ox, y: centerY + oy };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+
+    if (baseRef.current) {
+      baseRef.current.style.transform = `translate3d(${ox}px, ${oy}px, 0px)`;
+    }
+    if (knobRef.current) {
+      knobRef.current.style.transform = 'translate3d(0px, 0px, 0px)';
+    }
+    setIsDragging(true);
+    onMoveRef.current(0, 0);
+  };
+
+  const handlePadPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (activePointerRef.current !== e.pointerId) return;
+    e.preventDefault();
+
+    const dx = e.clientX - originRef.current.x;
+    const dy = e.clientY - originRef.current.y;
+    const dist = Math.hypot(dx, dy);
+
+    const clampedDist = Math.min(dist, MAX_RADIUS);
+    const knobX = dist > 0.001 ? (dx / dist) * clampedDist : 0;
+    const knobY = dist > 0.001 ? (dy / dist) * clampedDist : 0;
+    if (knobRef.current) {
+      knobRef.current.style.transform = `translate3d(${knobX}px, ${knobY}px, 0px)`;
+    }
+
+    if (dist <= DEADZONE) {
+      onMoveRef.current(0, 0);
+      return;
+    }
+
+    const mag = Math.min(1, (dist - DEADZONE) / (MAX_RADIUS - DEADZONE));
+    onMoveRef.current((dx / dist) * mag, (dy / dist) * mag);
+  };
+
+  const handlePadPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (activePointerRef.current === e.pointerId || activePointerRef.current === null) {
+      resetStick();
+    }
+  };
 
   return (
     <div
       onContextMenu={preventContext}
       className="pointer-events-none fixed inset-x-0 bottom-3 sm:bottom-4 z-20 flex items-end justify-between px-3 sm:px-6 select-none touch-control-lock"
     >
-      {/* Enlarged 4-way classic D-Pad */}
+      {/* Unified floating circular virtual joystick (Guardian Tales–style smooth 360° drag) */}
       <div
+        ref={padRef}
+        role="application"
+        aria-label={`${t.moveUpAria} / ${t.moveDownAria} / ${t.moveLeftAria} / ${t.moveRightAria}`}
         onContextMenu={preventContext}
-        className="pointer-events-auto grid grid-cols-3 grid-rows-3 gap-1.5 w-[166px] h-[166px] sm:w-[190px] sm:h-[190px] touch-control-lock"
+        onPointerDown={handlePadPointerDown}
+        onPointerMove={handlePadPointerMove}
+        onPointerUp={handlePadPointerUp}
+        onPointerCancel={resetStick}
+        onLostPointerCapture={resetStick}
+        className="pointer-events-auto relative w-[184px] h-[184px] sm:w-[204px] sm:h-[204px] flex items-center justify-center touch-control-lock cursor-grab active:cursor-grabbing"
       >
-        <div />
-        <button
-          type="button"
-          aria-label={t.moveUpAria}
-          className={`pixel-btn flex items-center justify-center rounded-sm touch-control-lock ${
-            activeDir === 'up'
-              ? 'bg-[#e59a24] text-[#fffdf5] translate-y-0.5'
-              : 'bg-[#f5ecd7]/92 text-[#2e2017]'
+        <div
+          ref={baseRef}
+          style={{ transform: 'translate3d(0px, 0px, 0px)' }}
+          className={`relative w-[138px] h-[138px] sm:w-[148px] sm:h-[148px] rounded-full border-[4px] border-[#3d2a1f] flex items-center justify-center pointer-events-none will-change-transform ${
+            isDragging
+              ? 'bg-[#f5ecd7]/82 shadow-[inset_0_3px_0_#fff9ec,inset_0_-4px_0_#d9c69e,0_6px_0_rgba(30,19,13,0.42)]'
+              : 'bg-[#f5ecd7]/68 shadow-[inset_0_2px_0_#fff9ec,inset_0_-3px_0_#d9c69e,0_4px_0_rgba(30,19,13,0.34)]'
           }`}
-          {...hold('up', 0, -1)}
         >
-          <ArrowUp size={26} />
-        </button>
-        <div />
-        <button
-          type="button"
-          aria-label={t.moveLeftAria}
-          className={`pixel-btn flex items-center justify-center rounded-sm touch-control-lock ${
-            activeDir === 'left'
-              ? 'bg-[#e59a24] text-[#fffdf5] translate-y-0.5'
-              : 'bg-[#f5ecd7]/92 text-[#2e2017]'
-          }`}
-          {...hold('left', -1, 0)}
-        >
-          <ArrowLeft size={26} />
-        </button>
-        <div className="bg-[#3b281c]/75 border-2 border-[#26180f] rounded-sm flex items-center justify-center">
-          <div className="w-3.5 h-3.5 rounded-full bg-[#7a5a41]" />
+          {/* Inner subtle compass ring */}
+          <div className="absolute inset-2.5 rounded-full border-2 border-dashed border-[#654f3d]/35 pointer-events-none" />
+
+          {/* Subtle retro cardinal direction chevrons */}
+          <ArrowUp
+            size={15}
+            className="absolute top-1.5 left-1/2 -translate-x-1/2 text-[#2e2017]/55 pointer-events-none"
+          />
+          <ArrowDown
+            size={15}
+            className="absolute bottom-1.5 left-1/2 -translate-x-1/2 text-[#2e2017]/55 pointer-events-none"
+          />
+          <ArrowLeft
+            size={15}
+            className="absolute left-1.5 top-1/2 -translate-y-1/2 text-[#2e2017]/55 pointer-events-none"
+          />
+          <ArrowRight
+            size={15}
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[#2e2017]/55 pointer-events-none"
+          />
+
+          {/* Thumbstick knob (moved directly via translate3d ref — zero re-renders during drag) */}
+          <div
+            ref={knobRef}
+            style={{ transform: 'translate3d(0px, 0px, 0px)' }}
+            className={`w-[54px] h-[54px] sm:w-[58px] sm:h-[58px] rounded-full border-[3px] border-[#2e1f16] flex items-center justify-center pointer-events-none will-change-transform ${
+              isDragging
+                ? 'bg-[#e59a24] shadow-[inset_0_3px_0_#f5c049,inset_0_-4px_0_rgba(61,42,31,0.32),0_4px_0_#2e1f16]'
+                : 'bg-[#5e4230] shadow-[inset_0_3px_0_#876347,inset_0_-4px_0_#342319,0_4px_0_#2e1f16]'
+            }`}
+          >
+            <div
+              className={`w-4 h-4 rounded-full border-2 border-[#2e1f16]/70 ${
+                isDragging ? 'bg-[#f5ecd7]' : 'bg-[#e6d7b4]/85'
+              }`}
+            />
+          </div>
         </div>
-        <button
-          type="button"
-          aria-label={t.moveRightAria}
-          className={`pixel-btn flex items-center justify-center rounded-sm touch-control-lock ${
-            activeDir === 'right'
-              ? 'bg-[#e59a24] text-[#fffdf5] translate-y-0.5'
-              : 'bg-[#f5ecd7]/92 text-[#2e2017]'
-          }`}
-          {...hold('right', 1, 0)}
-        >
-          <ArrowRight size={26} />
-        </button>
-        <div />
-        <button
-          type="button"
-          aria-label={t.moveDownAria}
-          className={`pixel-btn flex items-center justify-center rounded-sm touch-control-lock ${
-            activeDir === 'down'
-              ? 'bg-[#e59a24] text-[#fffdf5] translate-y-0.5'
-              : 'bg-[#f5ecd7]/92 text-[#2e2017]'
-          }`}
-          {...hold('down', 0, 1)}
-        >
-          <ArrowDown size={26} />
-        </button>
-        <div />
       </div>
 
       {/* Right-side ergonomic thumb cluster: Q/E Camera + Tas/Bangun + Big F Action */}
