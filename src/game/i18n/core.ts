@@ -982,3 +982,114 @@ export const V4_UI: Record<
     btnInstallApp: 'Apuri Hozon',
   },
 };
+
+export const HOUSE_TIER_UI: Record<
+  Language,
+  {
+    tierName: Record<1 | 2 | 3, string>;
+    tierBuff: Record<1 | 2 | 3, string>;
+    boardHint: string;
+    upgradeBtn: (tier: 2 | 3, coins: number) => string;
+    lockedBtn: (tier: 2 | 3) => string;
+    maxTierText: string;
+    costLabel: string;
+    relicReq: string;
+    relicOwned: string;
+    relicMissingHint: string;
+    missingMaterialsToast: (items: string) => string;
+    upgradedToast: (tier: 2 | 3) => string;
+    tier2UnlockedLine: string;
+    tier3UnlockedLine: string;
+    outdoorAlchemyLabel: string;
+    talkInteriorNpc: (name: string) => string;
+  }
+> = {
+  id: {
+    tierName: {
+      1: 'Tier 1: Pondok Kayu Lumut',
+      2: 'Tier 2: Cottage Terakota',
+      3: 'Tier 3: Manor Alkimia',
+    },
+    tierBuff: {
+      1: 'Dasar (+0d timer · +0% skor)',
+      2: '+4d timer Match-3 · Meja Alkimia & 4 petak kebun',
+      3: '+10d timer & +10% skor Match-3 · Rumah Kaca & Lentera Kristal',
+    },
+    boardHint: 'Papan Upgrade Rumah — tekan B untuk menata furnitur di halaman atau dalam rumah.',
+    upgradeBtn: (tier, coins) => `Upgrade ke Tier ${tier} (${coins}g)`,
+    lockedBtn: (tier) => `Terkunci: Upgrade Tier ${tier}`,
+    maxTierText: 'Rumah sudah mencapai Tier 3 (Maksimal)!',
+    costLabel: 'Biaya Upgrade',
+    relicReq: '1 Relik Inti Alkimia + Blueprint Manor T3 (kalahkan Stone Guardian Golem)',
+    relicOwned: 'Relik & Blueprint Manor Tier 3: Terpenuhi!',
+    relicMissingHint: 'Kalahkan Stone Guardian Golem di Reruntuhan Alkimia untuk meraih Relik & Blueprint Tier 3!',
+    missingMaterialsToast: (items) => `Syarat belum lengkap: ${items}`,
+    upgradedToast: (tier) =>
+      tier === 2
+        ? 'Rumah naik ke Tier 2! Meja alkimia luar ruang & 4 petak kebun terbuka (+4d timer).'
+        : 'Rumah naik ke Tier 3! Manor Alkimia & Rumah Kaca selesai (+10d timer, +10% skor).',
+    tier2UnlockedLine: 'Buka meja kerja alkimia luar ruang & 4 petak kebun tambahan (+4d timer Match-3).',
+    tier3UnlockedLine: 'Buka sayap rumah kaca & lentera kristal sian (+10d timer & +10% skor Match-3).',
+    outdoorAlchemyLabel: 'Meja Alkimia Luar Ruang',
+    talkInteriorNpc: (name) => `Sapa: ${name}`,
+  },
+  en: {
+    tierName: {
+      1: 'Tier 1: Mossy Log Cabin',
+      2: 'Tier 2: Terracotta Cottage',
+      3: 'Tier 3: Alchemy Manor',
+    },
+    tierBuff: {
+      1: 'Base (+0s timer · +0% score)',
+      2: '+4s Match-3 timer · Alchemy Bench & 4 extra plots',
+      3: '+10s timer & +10% Match-3 score · Glasshouse & Crystal Lanterns',
+    },
+    boardHint: 'House Upgrade Board — press B to place furniture in your yard or indoors.',
+    upgradeBtn: (tier, coins) => `Upgrade to Tier ${tier} (${coins}g)`,
+    lockedBtn: (tier) => `Locked: Tier ${tier} Upgrade`,
+    maxTierText: 'Your home has reached Tier 3 (Max)!',
+    costLabel: 'Upgrade Cost',
+    relicReq: 'Alchemy Core Relic + Tier 3 Manor Blueprint (defeat Stone Guardian Golem)',
+    relicOwned: 'Relic & Tier 3 Manor Blueprint: Unlocked!',
+    relicMissingHint: 'Defeat the Stone Guardian Golem in Sunken Alchemy Ruin to unlock Tier 3!',
+    missingMaterialsToast: (items) => `Missing requirements: ${items}`,
+    upgradedToast: (tier) =>
+      tier === 2
+        ? 'House upgraded to Tier 2! Outdoor alchemy bench & 4 garden plots unlocked (+4s timer).'
+        : 'House upgraded to Tier 3! Alchemy Manor & Glasshouse built (+10s timer, +10% score).',
+    tier2UnlockedLine: 'Unlocks outdoor alchemy bench & 4 extra garden plots (+4s Match-3 timer).',
+    tier3UnlockedLine: 'Unlocks glasshouse wing & cyan crystal lanterns (+10s timer & +10% Match-3 score).',
+    outdoorAlchemyLabel: 'Outdoor Alchemy Bench',
+    talkInteriorNpc: (name) => `Talk: ${name}`,
+  },
+  'ja-ro': {
+    tierName: {
+      1: 'Tier 1: Koke no Maruta Goya',
+      2: 'Tier 2: Terakotta no Ie',
+      3: 'Tier 3: Renkinjutsushi Yashiki',
+    },
+    tierBuff: {
+      1: 'Kihon (+0byou · +0% score)',
+      2: 'Match-3 +4byou · Soto no Renkindai & 4 hatake',
+      3: 'Match-3 +10byou & +10% score · Onshitsu & Crystal',
+    },
+    boardHint: 'Ie no Kaichiku Board — B key de kagu wo okeru yo.',
+    upgradeBtn: (tier, coins) => `Tier ${tier} ni Kaichiku (${coins}g)`,
+    lockedBtn: (tier) => `Lock: Tier ${tier} Kaichiku`,
+    maxTierText: 'Ie wa saikou Tier 3 ni narimashita!',
+    costLabel: 'Hitsuyou Zairyou',
+    relicReq: 'Renkin Relic + Tier 3 Yashiki Sekkeizu (Golem gekiha)',
+    relicOwned: 'Relic & Tier 3 Sekkeizu: OK!',
+    relicMissingHint: 'Iseki no Stone Guardian Golem wo taoshite Tier 3 wo kaihou!',
+    missingMaterialsToast: (items) => `Zairyou ga tarinai: ${items}`,
+    upgradedToast: (tier) =>
+      tier === 2
+        ? 'Tier 2 ni natta! Soto no renkindai to 4 hatake ga hiraita (+4byou).'
+        : 'Tier 3 ni natta! Onshitsu to crystal lantern kansei (+10byou, +10% score).',
+    tier2UnlockedLine: 'Soto no renkindai to 4 hatake ga tsuika sareru (Match-3 +4byou).',
+    tier3UnlockedLine: 'Onshitsu to aoi crystal lantern ga kansei (Match-3 +10byou & +10% score).',
+    outdoorAlchemyLabel: 'Soto no Renkindai',
+    talkInteriorNpc: (name) => `Hanasu: ${name}`,
+  },
+};
+

@@ -5,7 +5,7 @@
   "description": "Open-world HD-2D village alchemy Puzzle-RPG dengan Match-3 cauldron minigame.",
   "start_url": "/",
   "scope": "/",
-  "display": "fullscreen",
+  "display": "standalone",
   "orientation": "any",
   "background_color": "#2c3e26",
   "theme_color": "#2c3e26",

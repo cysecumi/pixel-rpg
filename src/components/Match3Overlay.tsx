@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Clock, RotateCcw, Sparkles, X } from 'lucide-react';
+import { Clock, RotateCcw, ShieldAlert, Sparkles, X } from 'lucide-react';
 import { sound } from '../game/audio';
 import { INGREDIENTS } from '../game/data';
+import { DUNGEON_TEXT } from '../game/dungeonData';
 import { INGREDIENT_TEXT, RECIPE_TEXT, UI_TEXT } from '../game/i18n';
 import {
   applyClearAndGravity,
@@ -18,6 +19,7 @@ import {
   type Coord,
 } from '../game/match3';
 import type {
+  BossModeConfig,
   IngredientId,
   Language,
   Match3Cell,
@@ -29,6 +31,7 @@ import { IngredientIcon, RelicIcon, StarIcon } from './PixelIcons';
 
 interface Match3OverlayProps {
   recipe: RecipeDef;
+  bossMode?: BossModeConfig;
   relics: RelicId[];
   bonusBrewSeconds?: number;
   scoreBonusPct?: number;
@@ -46,6 +49,7 @@ interface FloatingCallout {
 
 export function Match3Overlay({
   recipe,
+  bossMode,
   relics,
   bonusBrewSeconds = 0,
   scoreBonusPct = 0,
@@ -54,10 +58,15 @@ export function Match3Overlay({
   onComplete,
   onClose,
 }: Match3OverlayProps) {
+  const activeBoss = bossMode ?? recipe.bossMode;
+  const isBoss = Boolean(activeBoss);
   const t = UI_TEXT[language];
+  const dt = DUNGEON_TEXT[language];
   const recipeText = RECIPE_TEXT[language][recipe.id];
   const tRef = useRef(t);
   tRef.current = t;
+  const dtRef = useRef(dt);
+  dtRef.current = dt;
   const hasHourglass = relics.includes('brass_hourglass');
   const hasWhiskCharm = relics.includes('whisk_charm');
   const totalTime = recipe.durationSec + (hasHourglass ? 8 : 0) + bonusBrewSeconds;
@@ -84,6 +93,9 @@ export function Match3Overlay({
   const [notice, setNotice] = useState<string | null>(null);
   const [callouts, setCallouts] = useState<FloatingCallout[]>([]);
   const [finalStars, setFinalStars] = useState(0);
+  const [bossHp, setBossHp] = useState(activeBoss?.maxHp ?? 0);
+  const [movesUntilAttack, setMovesUntilAttack] = useState(activeBoss?.turnAttackInterval ?? 0);
+  const [bossHitFlash, setBossHitFlash] = useState(false);
 
   const dragStartRef = useRef<Coord | null>(null);
   const lastMoveAtRef = useRef<number>(Date.now());
@@ -95,6 +107,9 @@ export function Match3Overlay({
   const goalsRef = useRef(goalsProgress);
   const scoreRef = useRef(score);
   const timeRef = useRef(timeLeft);
+  const bossHpRef = useRef(bossHp);
+  const movesUntilAttackRef = useRef(movesUntilAttack);
+  const playerMovePendingRef = useRef(false);
   const timersRef = useRef<number[]>([]);
   const calloutSeqRef = useRef(1);
 
@@ -105,6 +120,8 @@ export function Match3Overlay({
   goalsRef.current = goalsProgress;
   scoreRef.current = score;
   timeRef.current = timeLeft;
+  bossHpRef.current = bossHp;
+  movesUntilAttackRef.current = movesUntilAttack;
 
   const schedule = useCallback((fn: () => void, ms: number) => {
     const id = window.setTimeout(() => {
@@ -155,6 +172,8 @@ export function Match3Overlay({
         stars,
         timeRemaining: remaining,
         goalsProgress: goalsRef.current,
+        isBoss,
+        bossDefeated: isBoss ? true : undefined,
       });
     } else {
       sound.fail();
@@ -165,9 +184,11 @@ export function Match3Overlay({
         stars: 0,
         timeRemaining: 0,
         goalsProgress: goalsRef.current,
+        isBoss,
+        bossDefeated: isBoss ? false : undefined,
       });
     }
-  }, [onComplete, recipe.id, recipe.starThresholds]);
+  }, [isBoss, onComplete, recipe.id, recipe.starThresholds]);
 
   // Real-time countdown timer
   useEffect(() => {
@@ -242,7 +263,27 @@ export function Match3Overlay({
       setCombo(waveCombo);
       setStirCharge((prev) => Math.min(100, prev + 16 + waveCombo * 4));
 
-      if (waveCombo >= 2) {
+      if (activeBoss) {
+        const weaknessCount = initialRes.collected[activeBoss.shieldElement] ?? 0;
+        const isWeak = weaknessCount > 0;
+        const rawDmg = clearedCount * 16 * waveCombo;
+        const buffedDmg = Math.round(rawDmg * (1 + scoreBonusPct / 100));
+        const dmg = isWeak ? buffedDmg * 2 : buffedDmg;
+        const nextHp = Math.max(0, bossHpRef.current - dmg);
+        bossHpRef.current = nextHp;
+        setBossHp(nextHp);
+        setBossHitFlash(true);
+        schedule(() => setBossHitFlash(false), 220);
+        if (isWeak) {
+          setShaking(true);
+          schedule(() => setShaking(false), 210);
+          pushCallout(dtRef.current.bossWeakHit(dmg), '#7ff5ff');
+        } else if (waveCombo >= 2) {
+          pushCallout(`-${dmg} HP · ${waveCombo}×`, '#ffd866');
+        } else {
+          pushCallout(`-${dmg} HP`, '#ff9e82');
+        }
+      } else if (waveCombo >= 2) {
         pushCallout(tRef.current.m3ComboCallout(waveCombo, gained), '#ffd866');
       } else if (initialRes.triggeredSpecial) {
         pushCallout(tRef.current.m3BurstCallout(gained), '#8cd8ff');
@@ -267,7 +308,14 @@ export function Match3Overlay({
         const dropped = applyClearAndGravity(initialGrid, initialRes, recipe.ingredients);
         setGrid(dropped);
 
-        if (checkWin(nextGoals, nextScore)) return;
+        if (activeBoss) {
+          if (bossHpRef.current <= 0) {
+            finishBoard(true, nextScore, timeRef.current);
+            return;
+          }
+        } else if (checkWin(nextGoals, nextScore)) {
+          return;
+        }
 
         schedule(() => {
           if (phaseRef.current !== 'playing') return;
@@ -276,9 +324,51 @@ export function Match3Overlay({
             const nextRes = resolveMatchWave(dropped, nextMatches);
             applyResolutionAndCascade(dropped, nextRes, waveCombo + 1);
           } else {
+            let finalBoard = dropped;
+            // Boss periodic stone-lock attack after each player swap settles
+            if (activeBoss && playerMovePendingRef.current && bossHpRef.current > 0) {
+              playerMovePendingRef.current = false;
+              const nextCountdown = movesUntilAttackRef.current - 1;
+              if (nextCountdown <= 0) {
+                movesUntilAttackRef.current = activeBoss.turnAttackInterval;
+                setMovesUntilAttack(activeBoss.turnAttackInterval);
+                const candidates: Coord[] = [];
+                for (let r = 0; r < BOARD_SIZE; r++) {
+                  for (let c = 0; c < BOARD_SIZE; c++) {
+                    const cell = finalBoard[r][c];
+                    if (cell.jarHp === 0 && cell.special === 'none') {
+                      candidates.push({ r, c });
+                    }
+                  }
+                }
+                if (candidates.length > 0) {
+                  const lockedBoard = cloneGrid(finalBoard);
+                  const lockCount = Math.min(candidates.length, 1 + Math.floor(Math.random() * 2));
+                  for (let i = 0; i < lockCount; i++) {
+                    const pickIdx = Math.floor(Math.random() * candidates.length);
+                    const [picked] = candidates.splice(pickIdx, 1);
+                    lockedBoard[picked.r][picked.c] = {
+                      ...lockedBoard[picked.r][picked.c],
+                      jarHp: 1,
+                    };
+                  }
+                  finalBoard = lockedBoard;
+                  setGrid(lockedBoard);
+                  sound.invalidSwap();
+                  setShaking(true);
+                  schedule(() => setShaking(false), 260);
+                  showTempNotice(dtRef.current.bossStoneLockToast);
+                }
+              } else {
+                movesUntilAttackRef.current = nextCountdown;
+                setMovesUntilAttack(nextCountdown);
+              }
+            } else {
+              playerMovePendingRef.current = false;
+            }
             // Deadlock check -> auto-shuffle
-            if (!findValidMove(dropped)) {
-              const shuffled = shuffleBoard(dropped, recipe.ingredients);
+            if (!findValidMove(finalBoard)) {
+              const shuffled = shuffleBoard(finalBoard, recipe.ingredients);
               setGrid(shuffled);
               sound.shuffle();
               showTempNotice(tRef.current.m3Shuffled);
@@ -289,7 +379,7 @@ export function Match3Overlay({
         }, 210);
       }, 175);
     },
-    [checkWin, pushCallout, recipe.ingredients, schedule, scoreBonusPct, showTempNotice]
+    [activeBoss, checkWin, finishBoard, pushCallout, recipe.ingredients, schedule, scoreBonusPct, showTempNotice]
   );
 
   const attemptSwap = useCallback(
@@ -328,6 +418,7 @@ export function Match3Overlay({
           }
         }
         const res = expandSpecialsAndJars(current, target, [], true);
+        playerMovePendingRef.current = true;
         applyResolutionAndCascade(current, res, 1);
         return;
       }
@@ -341,6 +432,7 @@ export function Match3Overlay({
           target.add(`${k},${b.c}`);
         }
         const res = expandSpecialsAndJars(current, target, [], true);
+        playerMovePendingRef.current = true;
         applyResolutionAndCascade(current, res, 1);
         return;
       }
@@ -361,6 +453,7 @@ export function Match3Overlay({
       setBusy(true);
       setGrid(swapped);
       const res = resolveMatchWave(swapped, groups, [a, b]);
+      playerMovePendingRef.current = true;
       applyResolutionAndCascade(swapped, res, 1);
     },
     [applyResolutionAndCascade, schedule]
@@ -401,9 +494,11 @@ export function Match3Overlay({
 
   const handleStirRow = () => {
     if (busy || phase !== 'playing' || paused || stirCharge < 100) return;
-    const needed = recipe.goals
-      .filter((g) => (goalsProgress[g.ingredient] ?? 0) < g.target)
-      .map((g) => g.ingredient);
+    const needed = activeBoss
+      ? [activeBoss.shieldElement]
+      : recipe.goals
+          .filter((g) => (goalsProgress[g.ingredient] ?? 0) < g.target)
+          .map((g) => g.ingredient);
     const row = pickBestStirRow(gridRef.current, needed);
     const target = new Set<string>();
     for (let c = 0; c < BOARD_SIZE; c++) {
@@ -415,6 +510,7 @@ export function Match3Overlay({
     setHintCoords(null);
     lastMoveAtRef.current = Date.now();
     const res = expandSpecialsAndJars(gridRef.current, target, [], true);
+    playerMovePendingRef.current = false;
     applyResolutionAndCascade(gridRef.current, res, 1);
   };
 
@@ -435,6 +531,12 @@ export function Match3Overlay({
       init[g.ingredient] = 0;
     });
     setGoalsProgress(init);
+    setBossHp(activeBoss?.maxHp ?? 0);
+    bossHpRef.current = activeBoss?.maxHp ?? 0;
+    setMovesUntilAttack(activeBoss?.turnAttackInterval ?? 0);
+    movesUntilAttackRef.current = activeBoss?.turnAttackInterval ?? 0;
+    setBossHitFlash(false);
+    playerMovePendingRef.current = false;
     setPhase('playing');
     setHintCoords(null);
     setNotice(null);
@@ -460,7 +562,9 @@ export function Match3Overlay({
         <div className="flex items-start justify-between gap-3 mb-3">
           <div className="min-w-0">
             <div className="text-xs font-medium text-[#654f3d] flex items-center gap-2">
-              <span>{recipeText.shortTag}</span>
+              <span className={activeBoss ? 'text-[#8c2d25] font-bold' : ''}>
+                {activeBoss ? dt.bossKicker : recipeText.shortTag}
+              </span>
               {hasHourglass && (
                 <>
                   <span aria-hidden="true">·</span>
@@ -498,7 +602,7 @@ export function Match3Overlay({
               className="text-2xl sm:text-3xl font-bold leading-tight text-[#2e2017]"
               style={{ fontFamily: 'var(--font-display)' }}
             >
-              {recipeText.name}
+              {activeBoss ? activeBoss.name : recipeText.name}
             </h2>
           </div>
           <button
@@ -537,44 +641,101 @@ export function Match3Overlay({
           </div>
         </div>
 
-        {/* Goals & Stir Skill strip */}
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3 pb-3 border-b-2 border-[#d9c69e]">
-          <div className="flex flex-wrap items-center gap-3">
-            {recipe.goals.map((g) => {
-              const cur = Math.min(g.target, goalsProgress[g.ingredient] ?? 0);
-              const done = cur >= g.target;
-              return (
+        {/* Boss HP Bar or Recipe Goals & Stir Skill strip */}
+        {activeBoss ? (
+          <div className="mb-3 pb-3 border-b-2 border-[#d9c69e] space-y-2">
+            <div
+              className={`p-2.5 border-2 border-[#3d2a1f] transition-colors duration-100 ${
+                bossHitFlash
+                  ? 'bg-[#ffe8b5] animate-board-shake'
+                  : 'bg-[#2e201c] text-[#fff6e5]'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 text-xs mb-1">
+                <span className={`font-bold flex items-center gap-1.5 ${bossHitFlash ? 'text-[#2e2017]' : 'text-[#ffd875]'}`}>
+                  <ShieldAlert size={14} />
+                  {activeBoss.name}
+                </span>
+                <span className={`font-mono font-bold tabular-nums ${bossHitFlash ? 'text-[#7d2018]' : 'text-[#fff6e5]'}`}>
+                  {bossHp}/{activeBoss.maxHp} HP
+                </span>
+              </div>
+              <div className="w-full h-3.5 bg-[#19100e] p-[2px]">
                 <div
-                  key={g.ingredient}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 border-2 ${
-                    done
-                      ? 'border-[#2d6e4a] bg-[#dff5e8] text-[#1c4d32]'
-                      : 'border-[#876347] bg-[#fff9ec] text-[#2e2017]'
-                  }`}
-                >
-                  <IngredientIcon id={g.ingredient} size={22} />
-                  <span className="font-mono font-bold tabular-nums text-sm">
-                    {cur}/{g.target}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
+                  className="h-full transition-[width] duration-150 ease-out"
+                  style={{
+                    width: `${Math.max(0, Math.min(100, (bossHp / activeBoss.maxHp) * 100))}%`,
+                    backgroundColor: bossHitFlash ? '#fff2b0' : '#c93e32',
+                  }}
+                />
+              </div>
+            </div>
 
-          <button
-            type="button"
-            onClick={handleStirRow}
-            disabled={stirCharge < 100 || busy || phase !== 'playing'}
-            className={`pixel-btn px-3 py-1.5 text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
-              stirCharge >= 100 && phase === 'playing'
-                ? 'bg-[#e59a24] text-[#fffdf5]'
-                : 'bg-[#cbbba0] text-[#4d3c2e]'
-            }`}
-          >
-            <Sparkles size={15} />
-            <span>{stirCharge >= 100 ? t.m3StirRow : t.m3StirPct(stirCharge)}</span>
-          </button>
-        </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1.5 px-2.5 py-1 border-2 border-[#2a6b8c] bg-[#e2f5ff] text-[#14435c] text-xs font-bold">
+                  <IngredientIcon id={activeBoss.shieldElement} size={18} />
+                  <span>{dt.bossWeakness}</span>
+                </div>
+                <div className="px-2.5 py-1 border-2 border-[#6e4c36] bg-[#fff5e2] text-[#5c3018] font-mono text-xs font-bold tabular-nums">
+                  {dt.bossLockIn(movesUntilAttack)}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleStirRow}
+                disabled={stirCharge < 100 || busy || phase !== 'playing'}
+                className={`pixel-btn px-3 py-1.5 text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                  stirCharge >= 100 && phase === 'playing'
+                    ? 'bg-[#e59a24] text-[#fffdf5]'
+                    : 'bg-[#cbbba0] text-[#4d3c2e]'
+                }`}
+              >
+                <Sparkles size={15} />
+                <span>{stirCharge >= 100 ? t.m3StirRow : t.m3StirPct(stirCharge)}</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3 pb-3 border-b-2 border-[#d9c69e]">
+            <div className="flex flex-wrap items-center gap-3">
+              {recipe.goals.map((g) => {
+                const cur = Math.min(g.target, goalsProgress[g.ingredient] ?? 0);
+                const done = cur >= g.target;
+                return (
+                  <div
+                    key={g.ingredient}
+                    className={`flex items-center gap-1.5 px-2.5 py-1 border-2 ${
+                      done
+                        ? 'border-[#2d6e4a] bg-[#dff5e8] text-[#1c4d32]'
+                        : 'border-[#876347] bg-[#fff9ec] text-[#2e2017]'
+                    }`}
+                  >
+                    <IngredientIcon id={g.ingredient} size={22} />
+                    <span className="font-mono font-bold tabular-nums text-sm">
+                      {cur}/{g.target}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleStirRow}
+              disabled={stirCharge < 100 || busy || phase !== 'playing'}
+              className={`pixel-btn px-3 py-1.5 text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                stirCharge >= 100 && phase === 'playing'
+                  ? 'bg-[#e59a24] text-[#fffdf5]'
+                  : 'bg-[#cbbba0] text-[#4d3c2e]'
+              }`}
+            >
+              <Sparkles size={15} />
+              <span>{stirCharge >= 100 ? t.m3StirRow : t.m3StirPct(stirCharge)}</span>
+            </button>
+          </div>
+        )}
 
         {/* Board Area */}
         <div className="relative flex flex-col items-center">
@@ -641,15 +802,31 @@ export function Match3Overlay({
                       </span>
                     )}
 
-                    {/* Corked Jam Jar blocker */}
+                    {/* Corked Jam Jar or Boss Stone Lock blocker */}
                     {cell.jarHp > 0 && (
                       <div
-                        className="pointer-events-none absolute inset-0 rounded-md border-2 border-[#e6d7b4] bg-[#f5ecd7]/55 flex flex-col items-center justify-center"
+                        className={`pointer-events-none absolute inset-0 rounded-md border-2 flex flex-col items-center justify-center ${
+                          activeBoss
+                            ? 'border-[#8fa3b0] bg-[#36414a]/78'
+                            : 'border-[#e6d7b4] bg-[#f5ecd7]/55'
+                        }`}
                         aria-hidden="true"
                       >
-                        <div className="w-6 h-1.5 bg-[#8f5b2d] border border-[#3d2a1f] mb-1" />
-                        <span className="font-mono text-[10px] font-bold text-[#2e2017] bg-[#fff9ec]/85 px-1">
-                          {t.m3JarLabel}
+                        <div
+                          className={`w-6 h-1.5 border mb-1 ${
+                            activeBoss
+                              ? 'bg-[#6b7b87] border-[#1f272e]'
+                              : 'bg-[#8f5b2d] border-[#3d2a1f]'
+                          }`}
+                        />
+                        <span
+                          className={`font-mono text-[10px] font-bold px-1 ${
+                            activeBoss
+                              ? 'text-[#e8f4ff] bg-[#1e272e]/90'
+                              : 'text-[#2e2017] bg-[#fff9ec]/85'
+                          }`}
+                        >
+                          {activeBoss ? dt.bossStoneLabel : t.m3JarLabel}
                         </span>
                       </div>
                     )}
@@ -693,13 +870,23 @@ export function Match3Overlay({
           <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#241811]/78 p-4">
             <div className="pixel-panel w-full max-w-[360px] p-5 text-center">
               <div className="text-xs font-medium text-[#654f3d] mb-1">
-                {phase === 'won' ? t.m3WonKicker : t.m3LostKicker}
+                {activeBoss
+                  ? dt.bossKicker
+                  : phase === 'won'
+                  ? t.m3WonKicker
+                  : t.m3LostKicker}
               </div>
               <h3
                 className="text-3xl font-bold text-[#2e2017] mb-2"
                 style={{ fontFamily: 'var(--font-display)' }}
               >
-                {phase === 'won' ? recipeText.name : t.m3LostTitle}
+                {activeBoss
+                  ? phase === 'won'
+                    ? dt.bossDefeatedTitle
+                    : dt.bossLostTitle
+                  : phase === 'won'
+                  ? recipeText.name
+                  : t.m3LostTitle}
               </h3>
 
               {phase === 'won' && (
@@ -711,7 +898,13 @@ export function Match3Overlay({
               )}
 
               <p className="text-sm text-[#4f3b2c] mb-3">
-                {phase === 'won' ? recipeText.rewardLabel : t.m3LostDesc}
+                {activeBoss
+                  ? phase === 'won'
+                    ? dt.bossDefeatedDesc
+                    : dt.bossLostDesc
+                  : phase === 'won'
+                  ? recipeText.rewardLabel
+                  : t.m3LostDesc}
               </p>
 
               <div className="flex items-center justify-center gap-5 text-sm font-mono tabular-nums text-[#2e2017] mb-5 py-2 border-y-2 border-[#d9c69e]">
@@ -734,14 +927,20 @@ export function Match3Overlay({
                   className="pixel-btn bg-[#e6d7b4] text-[#2e2017] px-4 py-2 text-sm font-bold flex items-center gap-1.5 cursor-pointer"
                 >
                   <RotateCcw size={15} />
-                  <span>{t.m3BrewAgain}</span>
+                  <span>{activeBoss ? dt.bossRetryBtn : t.m3BrewAgain}</span>
                 </button>
                 <button
                   type="button"
                   onClick={onClose}
                   className="pixel-btn bg-[#358a5e] text-[#fffdf5] px-5 py-2 text-sm font-bold cursor-pointer"
                 >
-                  {phase === 'won' ? t.m3ReturnVillage : t.m3BackVillage}
+                  {activeBoss
+                    ? phase === 'won'
+                      ? dt.bossWinBtn
+                      : t.m3BackVillage
+                    : phase === 'won'
+                    ? t.m3ReturnVillage
+                    : t.m3BackVillage}
                 </button>
               </div>
             </div>

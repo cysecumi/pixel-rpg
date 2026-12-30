@@ -19,9 +19,11 @@ import {
   AlertTriangle,
   Leaf,
   Fish,
+  Sparkles,
 } from 'lucide-react';
 import { sound } from '../game/audio';
 import { getNpcScheduleTarget } from '../game/data';
+import { DUNGEON_ENTRANCE, DUNGEON_TEXT } from '../game/dungeonData';
 import { NPC_ROLES, RECIPE_TEXT, REGION_NAMES, SECTOR_TEXT, V3_UI } from '../game/i18n';
 import type { Language, MapMarker, MapMarkerIcon, RegionId, SaveState, SectorId } from '../game/types';
 import {
@@ -540,6 +542,24 @@ export function WorldMapModal({
                     </button>
                   );
                 })}
+
+                {/* Sunken Alchemy Ruin Dungeon Portal Marker */}
+                <button
+                  type="button"
+                  title={DUNGEON_TEXT[lang].mapMarkerLabel}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    sound.click();
+                    setSelectedRegion(DUNGEON_ENTRANCE.regionId);
+                  }}
+                  className="absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center border border-[#f5ecd7] bg-[#6e34a8] text-[#ffe582] hover:scale-115 cursor-pointer z-30 shadow"
+                  style={{
+                    left: `${(DUNGEON_ENTRANCE.x / CONTINENT_W) * 100}%`,
+                    top: `${(DUNGEON_ENTRANCE.y / CONTINENT_H) * 100}%`,
+                  }}
+                >
+                  <Sparkles size={11} />
+                </button>
 
                 {/* Ferry Docks */}
                 {CONTINENT_FERRY_DOCKS.map((fd) => {

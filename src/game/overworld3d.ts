@@ -6,7 +6,11 @@ import {
   FURNITURE,
   generateMerchantEvent,
   getFurnitureStackOffset,
+  getHouseTier,
   getNpcScheduleTarget,
+  HOUSE_TIER2_ALCHEMY_BENCH,
+  HOUSE_TIER2_EXTRA_PLOTS,
+  isHouseTier2ExtraPlot,
 } from './data';
 import {
   CITY_SHOP_UI,
@@ -14,6 +18,7 @@ import {
   GATE_HINTS,
   getNpcAmbientChatter,
   getStationPromptLabel,
+  HOUSE_TIER_UI,
   INGREDIENT_TEXT,
   MATERIAL_TEXT,
   PLATE_LABELS,
@@ -31,6 +36,7 @@ import {
   buildGate3D,
   buildLantern3D,
   buildMerchantWagon3D,
+  buildOutdoorAlchemyBench3D,
   buildPlate3D,
   buildPuzzle3D,
   buildResourceNode3D,
@@ -48,13 +54,29 @@ import {
   getBuildingInterior,
   type BuildingInteriorDef,
   type InteriorInteractDef,
+  type InteriorNpcDef,
 } from './buildingInteriors';
+import {
+  buildDungeonRoomContent3D,
+  DUNGEON_ENTRANCE,
+  DUNGEON_FLAGS,
+  DUNGEON_TEXT,
+  getDungeonRoom,
+  isDungeonDoorOpen,
+  type DungeonChestDef,
+  type DungeonDoorDef,
+  type DungeonMirrorDef,
+  type DungeonRoomDef,
+  type DungeonRoomId,
+  type DungeonTorchDef,
+} from './dungeonData';
 import type {
   Direction,
   EmoteType,
   FurnitureId,
   MapScope,
   NpcDef,
+  NpcSpriteRole,
   PickupDef,
   PlacedItem,
   PuzzleEntity,
@@ -101,7 +123,16 @@ export interface InteractPrompt {
     | 'merchant'
     | 'building_door'
     | 'building_exit'
-    | 'building_prop';
+    | 'building_prop'
+    | 'interior_npc'
+    | 'house_alchemy'
+    | 'dungeon_door'
+    | 'dungeon_lever'
+    | 'dungeon_torch'
+    | 'dungeon_mirror'
+    | 'dungeon_receptor'
+    | 'dungeon_chest'
+    | 'dungeon_golem';
   npc?: NpcDef;
   station?: StationDef;
   gateId?: string;
@@ -112,6 +143,11 @@ export interface InteractPrompt {
   furnitureItem?: PlacedItem;
   buildingId?: string;
   buildingInteract?: InteriorInteractDef;
+  interiorNpc?: InteriorNpcDef;
+  dungeonDoor?: DungeonDoorDef;
+  dungeonTorch?: DungeonTorchDef;
+  dungeonMirror?: DungeonMirrorDef;
+  dungeonChest?: DungeonChestDef;
 }
 
 export interface OverworldCallbacks {
@@ -290,6 +326,12 @@ export class OverworldEngine3D {
   private builtBuildingId: string | null = null;
   private buildingAnimSpins: THREE.Object3D[] = [];
   private buildingAnimFloats: THREE.Object3D[] = [];
+  private interiorNpcEntries: Array<{ def: InteriorNpcDef; group: THREE.Group; sprite: THREE.Mesh }> = [];
+  private dungeonGroup = new THREE.Group();
+  private builtDungeonSig = '';
+  private dungeonFlames: THREE.Object3D[] = [];
+  private sealFlashTimer = 0;
+  private sealFlashColor = new THREE.Color('#80e5ff');
   private dynamicOverworld = new THREE.Group();
   private dynamicInterior = new THREE.Group();
 
@@ -329,7 +371,8 @@ export class OverworldEngine3D {
   private furnitureGroupExt = new THREE.Group();
   private furnitureGroupInt = new THREE.Group();
   private houseBuildingMesh: THREE.Group | null = null;
-  private houseLevelBuilt: 1 | 2 | 3 = 1;
+  private houseTierBuilt: 1 | 2 | 3 = 1;
+  private houseTier2YardGroup = new THREE.Group();
   private merchantGroup = new THREE.Group();
   private merchantWagon: THREE.Group | null = null;
   private merchantSprite!: THREE.Mesh;
@@ -494,6 +537,9 @@ export class OverworldEngine3D {
 
     this.buildingInteriorGroup.visible = false;
     this.scene.add(this.buildingInteriorGroup);
+
+    this.dungeonGroup.visible = false;
+    this.scene.add(this.dungeonGroup);
 
     // Build sluice gate stepping bridge (shown when mill_sluice_open is true)
     const bridgeMat = sharedMats.std('#b8b0a0', { roughness: 0.9 });
@@ -838,6 +884,7 @@ export class OverworldEngine3D {
     }
     this.buildingAnimSpins = [];
     this.buildingAnimFloats = [];
+    this.interiorNpcEntries = [];
     this.builtBuildingId = def.id;
 
     const unit = sharedGeos.box(1, 1, 1);
@@ -879,6 +926,91 @@ export class OverworldEngine3D {
       if (child.userData?.floatCrystal) this.buildingAnimFloats.push(child.userData.floatCrystal);
     });
     this.buildingInteriorGroup.add(propsGrp);
+
+    // Interior NPCs (only rendered inside this building, filtered by onlyHours)
+    for (const npc of def.npcs ?? []) {
+      const grp = new THREE.Group();
+      const mat = new THREE.MeshBasicMaterial({
+        map: this.tex.getCharacterTexture(npc.sprite as NpcSpriteRole, npc.dir, 0),
+        transparent: true,
+        alphaTest: 0.4,
+        side: THREE.DoubleSide,
+      });
+      const sp = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.32), mat);
+      sp.position.y = 0.65;
+      const sh = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.72, 0.72),
+        new THREE.MeshBasicMaterial({ map: this.tex.shadowTex, transparent: true, depthWrite: false })
+      );
+      sh.rotation.x = -Math.PI / 2;
+      sh.position.y = 0.03;
+      grp.add(sp, sh);
+      grp.position.set(npc.x, 0, npc.y);
+      grp.visible = this.isInteriorNpcVisible(npc);
+      this.buildingInteriorGroup.add(grp);
+      this.interiorNpcEntries.push({ def: npc, group: grp, sprite: sp });
+    }
+  }
+
+  private isInteriorNpcVisible(npc: InteriorNpcDef): boolean {
+    if (!npc.onlyHours) return true;
+    const h = this.save.worldTime.hour;
+    const { start, end } = npc.onlyHours;
+    return start <= end ? h >= start && h <= end : h >= start || h <= end;
+  }
+
+  private getDungeonSig(room: DungeonRoomDef): string {
+    const f = this.save.flags;
+    const crates = (room.crates ?? [])
+      .map((c) => {
+        const p = this.save.cratePositions[c.id] ?? { x: c.x, y: c.y };
+        return `${c.id}:${p.x},${p.y}`;
+      })
+      .join('|');
+    const torches = (room.sequenceTorches ?? []).map((t) => (f[t.flag] ? '1' : '0')).join('');
+    const mirrors = (room.mirrors ?? [])
+      .map((m) => `${m.id}:${this.save.puzzleStates[m.id] ?? m.defaultState}`)
+      .join('|');
+    const flagsKey = `${f[DUNGEON_FLAGS.entryCleared] ? 1 : 0}${f[DUNGEON_FLAGS.torchCleared] ? 1 : 0}${f[DUNGEON_FLAGS.mirrorCleared] ? 1 : 0}${f[DUNGEON_FLAGS.chestLeft] ? 1 : 0}${f[DUNGEON_FLAGS.chestRight] ? 1 : 0}${f[DUNGEON_FLAGS.bossDefeated] ? 1 : 0}`;
+    return `${room.id}_${flagsKey}_${crates}_${torches}_${mirrors}`;
+  }
+
+  private rebuildDungeonRoom(room: DungeonRoomDef) {
+    while (this.dungeonGroup.children.length > 0) {
+      const c = this.dungeonGroup.children[0];
+      this.dungeonGroup.remove(c);
+      disposeObject3D(c);
+    }
+    this.dungeonFlames = [];
+    this.builtDungeonSig = this.getDungeonSig(room);
+
+    const unit = sharedGeos.box(1, 1, 1);
+    const floorMat = new THREE.MeshLambertMaterial({ map: this.tex.terrain.cobble, color: '#8f9aa3' });
+    const wallMat = new THREE.MeshLambertMaterial({ map: this.tex.terrain.cliff, color: '#6b7a75' });
+    const mossCapMat = sharedMats.std('#4c703b');
+    const rows = room.grid.length;
+    for (let y = 0; y < rows; y++) {
+      const row = room.grid[y];
+      for (let x = 0; x < row.length; x++) {
+        const ch = row[x];
+        const isWall = ch === 'S';
+        const h = isWall ? 2.6 : 0.35;
+        const m = new THREE.Mesh(unit, isWall ? wallMat : floorMat);
+        m.scale.set(1.01, h, 1.01);
+        m.position.set(x, isWall ? h / 2 : -0.175, y);
+        this.dungeonGroup.add(m);
+        if (isWall && (x + y) % 5 === 0) {
+          const moss = new THREE.Mesh(sharedGeos.box(0.75, 0.14, 0.75), mossCapMat);
+          moss.position.set(x, 2.64, y);
+          this.dungeonGroup.add(moss);
+        }
+      }
+    }
+
+    const { group, flames } = buildDungeonRoomContent3D(room, this.save);
+    this.dungeonFlames = flames;
+    this.collectGlows(group, false);
+    this.dungeonGroup.add(group);
   }
 
   private buildWorldProps() {
@@ -887,16 +1019,36 @@ export class OverworldEngine3D {
       const cx = b.x + (b.w - 1) / 2;
       const cz = b.y + (b.h - 1) / 2;
       const h = getTileHeight(Math.round(cx), Math.round(cz));
-      const lv = b.kind === 'player_house' ? this.save.house.level : 1;
+      const lv = b.kind === 'player_house' ? getHouseTier(this.save) : 1;
       const mesh = buildBuilding3D(b, lv);
       mesh.position.set(cx, h, cz);
       this.collectGlows(mesh);
       this.overworldGroup.add(mesh);
       if (b.kind === 'player_house') {
         this.houseBuildingMesh = mesh;
-        this.houseLevelBuilt = lv;
+        this.houseTierBuilt = lv;
       }
     }
+
+    // Tier 2+ player homestead yard upgrades: outdoor alchemy bench + 4 tilled garden plots
+    this.houseTier2YardGroup.clear();
+    const bench = buildOutdoorAlchemyBench3D();
+    bench.position.set(
+      HOUSE_TIER2_ALCHEMY_BENCH.x,
+      getTileHeight(HOUSE_TIER2_ALCHEMY_BENCH.x, HOUSE_TIER2_ALCHEMY_BENCH.y),
+      HOUSE_TIER2_ALCHEMY_BENCH.y
+    );
+    this.collectGlows(bench);
+    this.houseTier2YardGroup.add(bench);
+    const tilledMat = new THREE.MeshLambertMaterial({ map: this.tex.terrain.soil });
+    const soilGeo = sharedGeos.box(0.98, 0.08, 0.98);
+    for (const p of HOUSE_TIER2_EXTRA_PLOTS) {
+      const tile = new THREE.Mesh(soilGeo, tilledMat);
+      tile.position.set(p.x, getTileHeight(p.x, p.y) + 0.01, p.y);
+      this.houseTier2YardGroup.add(tile);
+    }
+    this.houseTier2YardGroup.visible = getHouseTier(this.save) >= 2;
+    this.overworldGroup.add(this.houseTier2YardGroup);
 
     // Floating crisp signage labels above Crownport's 4 corner market stalls
     Object.values(CITY_SHOPS).forEach((shop) => {
@@ -1326,6 +1478,65 @@ export class OverworldEngine3D {
     this.cb.onZoneBanner(def.title[next.language], def.subtitle[next.language]);
   }
 
+  public enterDungeon(
+    roomId: DungeonRoomId = 'ruin_entry',
+    spawnX = 5.5,
+    spawnY = 7.5,
+    spawnDir: Direction = 'up'
+  ) {
+    const room = getDungeonRoom(roomId);
+    if (!room) return;
+    sound.click();
+    const next: SaveState = {
+      ...this.save,
+      mapScope: 'dungeon',
+      activeDungeonRoomId: room.id,
+      zone: DUNGEON_ENTRANCE.regionId,
+      overworldReturnZone: DUNGEON_ENTRANCE.regionId,
+      overworldReturnX: DUNGEON_ENTRANCE.returnX,
+      overworldReturnY: DUNGEON_ENTRANCE.returnY,
+      playerX: spawnX,
+      playerY: spawnY,
+      playerDir: spawnDir,
+    };
+    this.px = spawnX;
+    this.py = spawnY;
+    this.dir = spawnDir;
+    this.save = next;
+    this.cb.onStateChange(next);
+    this.syncWorldEntities(true);
+    this.cb.onZoneBanner(room.title[next.language], room.subtitle[next.language]);
+  }
+
+  public exitDungeon() {
+    sound.click();
+    const next: SaveState = {
+      ...this.save,
+      mapScope: 'overworld',
+      activeDungeonRoomId: undefined,
+      zone: DUNGEON_ENTRANCE.regionId,
+      playerX: DUNGEON_ENTRANCE.returnX,
+      playerY: DUNGEON_ENTRANCE.returnY,
+      playerDir: 'down',
+    };
+    this.px = next.playerX;
+    this.py = next.playerY;
+    this.dir = 'down';
+    this.save = next;
+    this.cb.onStateChange(next);
+    this.updateChunkStreaming(true);
+    this.syncWorldEntities(true);
+    this.cb.onZoneBanner(
+      REGION_NAMES[next.language][DUNGEON_ENTRANCE.regionId],
+      ZONE_SUBTITLES[next.language][DUNGEON_ENTRANCE.regionId]
+    );
+  }
+
+  public triggerSealFlash(colorHex = '#80e5ff') {
+    this.sealFlashColor.set(colorHex);
+    this.sealFlashTimer = 0.45;
+  }
+
   public exitBuilding() {
     sound.click();
     const def = getBuildingInterior(this.save.activeBuildingId);
@@ -1522,6 +1733,7 @@ export class OverworldEngine3D {
     this.overworldGroup.visible = scope === 'overworld';
     this.interiorGroup.visible = scope === 'homestead_int';
     this.buildingInteriorGroup.visible = scope === 'building_int';
+    this.dungeonGroup.visible = scope === 'dungeon';
 
     if (scope === 'building_int') {
       const def = getBuildingInterior(this.save.activeBuildingId);
@@ -1529,9 +1741,17 @@ export class OverworldEngine3D {
         this.rebuildBuildingInterior(def);
       }
     }
+    if (scope === 'dungeon') {
+      const room = getDungeonRoom(this.save.activeDungeonRoomId) ?? getDungeonRoom('ruin_entry');
+      if (room && (this.builtDungeonSig !== this.getDungeonSig(room) || forceRebuild)) {
+        this.rebuildDungeonRoom(room);
+      }
+    }
 
-    // House upgrade visual swap!
-    if (this.save.house.level !== this.houseLevelBuilt) {
+    // House tier upgrade visual swap!
+    const activeTier = getHouseTier(this.save);
+    this.houseTier2YardGroup.visible = activeTier >= 2;
+    if (activeTier !== this.houseTierBuilt) {
       const def = WORLD_MAP.buildings.find((b) => b.kind === 'player_house');
       if (def) {
         if (this.houseBuildingMesh) {
@@ -1540,12 +1760,12 @@ export class OverworldEngine3D {
         }
         const cx = def.x + (def.w - 1) / 2;
         const cz = def.y + (def.h - 1) / 2;
-        const nextMesh = buildBuilding3D(def, this.save.house.level);
+        const nextMesh = buildBuilding3D(def, activeTier);
         nextMesh.position.set(cx, getTileHeight(Math.round(cx), Math.round(cz)), cz);
         this.collectGlows(nextMesh);
         this.overworldGroup.add(nextMesh);
         this.houseBuildingMesh = nextMesh;
-        this.houseLevelBuilt = this.save.house.level;
+        this.houseTierBuilt = activeTier;
       }
     }
 
@@ -1749,9 +1969,50 @@ export class OverworldEngine3D {
       if (!def) return true;
       const ch = def.grid[ty]?.[tx];
       if (!ch || SOLID_TILES.has(ch)) return true;
-      return def.props.some(
-        (p) => p.solid && Math.abs(p.x - tx) < 0.7 && Math.abs(p.y - ty) < 0.7
-      );
+      if (def.props.some((p) => p.solid && Math.abs(p.x - tx) < 0.7 && Math.abs(p.y - ty) < 0.7)) {
+        return true;
+      }
+      if (
+        (def.npcs ?? []).some(
+          (npc) => this.isInteriorNpcVisible(npc) && Math.abs(npc.x - tx) < 0.65 && Math.abs(npc.y - ty) < 0.65
+        )
+      ) {
+        return true;
+      }
+      return false;
+    }
+
+    if (scope === 'dungeon') {
+      const room = getDungeonRoom(this.save.activeDungeonRoomId);
+      if (!room) return true;
+      const ch = room.grid[ty]?.[tx];
+      if (!ch || ch === 'S') return true;
+      // Unopened sealed doors
+      for (const d of room.doors) {
+        if (!isDungeonDoorOpen(d, this.save) && Math.abs(d.x - tx) < 0.85 && Math.abs(d.y - ty) < 0.85) {
+          return true;
+        }
+      }
+      // Crates
+      for (const c of room.crates ?? []) {
+        const p = this.save.cratePositions[c.id] ?? { x: c.x, y: c.y };
+        if (Math.round(p.x) === tx && Math.round(p.y) === ty) return true;
+      }
+      // Lever, torches, mirrors, emitter, receptor, chests, golem
+      if (room.lever && Math.abs(room.lever.x - tx) < 0.65 && Math.abs(room.lever.y - ty) < 0.65) return true;
+      for (const t of room.sequenceTorches ?? []) {
+        if (Math.abs(t.x - tx) < 0.6 && Math.abs(t.y - ty) < 0.6) return true;
+      }
+      for (const m of room.mirrors ?? []) {
+        if (Math.abs(m.x - tx) < 0.65 && Math.abs(m.y - ty) < 0.65) return true;
+      }
+      if (room.mirrorEmitter && Math.abs(room.mirrorEmitter.x - tx) < 0.65 && Math.abs(room.mirrorEmitter.y - ty) < 0.65) return true;
+      if (room.mirrorReceptor && Math.abs(room.mirrorReceptor.x - tx) < 0.65 && Math.abs(room.mirrorReceptor.y - ty) < 0.65) return true;
+      for (const chst of room.chests ?? []) {
+        if (Math.abs(chst.x - tx) < 0.65 && Math.abs(chst.y - ty) < 0.65) return true;
+      }
+      if (room.hasGolem && Math.abs(6 - tx) < 1.2 && Math.abs(1.6 - ty) < 0.9) return true;
+      return false;
     }
 
     if (tx < 0 || ty < 0 || tx >= WORLD_W || ty >= WORLD_H) return true;
@@ -1787,6 +2048,14 @@ export class OverworldEngine3D {
       WORLD_MAP.resources.some(
         (rn) => rn.x === tx && rn.y === ty && (this.save.harvestedNodes[rn.id] ?? rn.maxHp) > 0
       )
+    ) {
+      return true;
+    }
+    // Tier 2+ outdoor alchemy bench
+    if (
+      getHouseTier(this.save) >= 2 &&
+      tx === HOUSE_TIER2_ALCHEMY_BENCH.x &&
+      ty === HOUSE_TIER2_ALCHEMY_BENCH.y
     ) {
       return true;
     }
@@ -1998,6 +2267,13 @@ export class OverworldEngine3D {
             return;
           }
         }
+        if (
+          Math.hypot(this.px - DUNGEON_ENTRANCE.x, this.py - DUNGEON_ENTRANCE.y) < 0.9 &&
+          moveZ < -0.1
+        ) {
+          this.enterDungeon('ruin_entry', 5.5, 7.5, 'up');
+          return;
+        }
         // Detect region change for banner + waystone unlock
         const reg = getRegionAt(Math.round(this.px), Math.round(this.py));
         if (reg !== this.save.zone) {
@@ -2055,6 +2331,34 @@ export class OverworldEngine3D {
   }
 
   private tryPushCrate(dx: number, dy: number) {
+    if (this.save.mapScope === 'dungeon') {
+      const room = getDungeonRoom(this.save.activeDungeonRoomId);
+      if (!room?.crates?.length) return;
+      const tx = Math.round(this.px + dx * 0.85);
+      const ty = Math.round(this.py + dy * 0.85);
+      const crate = room.crates.find((c) => {
+        const p = this.save.cratePositions[c.id] ?? { x: c.x, y: c.y };
+        return Math.round(p.x) === tx && Math.round(p.y) === ty;
+      });
+      if (!crate) return;
+      const nx = tx + dx;
+      const ny = ty + dy;
+      if (this.isSolidTile(nx, ny)) return;
+      this.pushCooldown = 0.26;
+      const nextPos = { ...this.save.cratePositions, [crate.id]: { x: nx, y: ny } };
+      sound.cratePush();
+      const hitPlate = (room.plates ?? []).some((pl) => pl.x === nx && pl.y === ny);
+      if (hitPlate) {
+        sound.plateClick();
+        this.triggerSealFlash('#ffe57a');
+        this.cb.onToast(DUNGEON_TEXT[this.save.language].platePressed, 'success');
+      }
+      const next: SaveState = { ...this.save, cratePositions: nextPos };
+      this.save = next;
+      this.cb.onStateChange(next);
+      this.syncWorldEntities(false);
+      return;
+    }
     if (this.save.mapScope !== 'overworld') return;
     const tx = Math.round(this.px + dx * 0.85);
     const ty = Math.round(this.py + dy * 0.85);
@@ -2265,6 +2569,18 @@ export class OverworldEngine3D {
         c.rotation.y += dt * 1.4;
         c.position.y = 1.45 + Math.sin(this.elapsed * 2.5 + i) * 0.12;
       });
+      this.interiorNpcEntries.forEach((entry) => {
+        entry.group.visible = this.isInteriorNpcVisible(entry.def);
+        entry.sprite.rotation.y = this.camYaw;
+      });
+    }
+    if (this.save.mapScope === 'dungeon') {
+      this.dungeonFlames.forEach((f, i) => {
+        f.scale.y = 0.88 + Math.sin(this.elapsed * 9 + i * 2.1) * 0.16;
+      });
+    }
+    if (this.sealFlashTimer > 0) {
+      this.sealFlashTimer = Math.max(0, this.sealFlashTimer - dt);
     }
     if (this.merchantGroup.visible) {
       this.merchantSprite.rotation.y = this.camYaw;
@@ -2274,19 +2590,38 @@ export class OverworldEngine3D {
   private updateDayNightLighting() {
     if (this.save.mapScope !== 'overworld') {
       const def = this.save.mapScope === 'building_int' ? getBuildingInterior(this.save.activeBuildingId) : null;
-      _color.set(def?.bgColor ?? '#2c2019');
+      const room = this.save.mapScope === 'dungeon' ? getDungeonRoom(this.save.activeDungeonRoomId) : null;
+      _color.set(room?.bgColor ?? def?.bgColor ?? '#2c2019');
+      if (this.sealFlashTimer > 0) {
+        _color.lerp(this.sealFlashColor, (this.sealFlashTimer / 0.45) * 0.45);
+      }
       this.scene.background = _color;
       this.fog.color.copy(_color);
-      this.fog.density = 0.015;
-      this.hemiLight.intensity = 1.1;
-      this.hemiLight.color.set('#ffeacc');
+      this.fog.density = room ? 0.022 : 0.015;
+      this.hemiLight.intensity = room ? 0.72 : 1.1;
+      this.hemiLight.color.set(room ? '#b9c8d9' : '#ffeacc');
       this.sunLight.position.set(this.px + 6, 15, this.py + 8);
       this.sunLight.target.position.set(this.px, 0, this.py);
-      this.sunLight.intensity = 1.05;
-      this.sunLight.color.set('#ffe4b8');
-      this.lanternPool.forEach((p) => (p.visible = false));
+      this.sunLight.intensity = room ? 0.55 : 1.05;
+      this.sunLight.color.set(room ? '#c8d6ff' : '#ffe4b8');
+      if (room) {
+        // Warm flickering torch lighting inside the dungeon using existing light pool
+        this.lanternPool.forEach((pl, i) => {
+          const t = room.torchesDecor[i];
+          if (t) {
+            pl.visible = true;
+            pl.position.set(t.x, 1.6, t.y);
+            pl.color.set('#ffaa44');
+            pl.intensity = 2.6 + Math.sin(this.elapsed * 7 + i * 1.9) * 0.35;
+          } else {
+            pl.visible = false;
+          }
+        });
+      } else {
+        this.lanternPool.forEach((p) => (p.visible = false));
+      }
       for (const gt of this.glowTargets) {
-        gt.mat.emissiveIntensity = gt.day + (gt.night - gt.day) * 0.75;
+        gt.mat.emissiveIntensity = gt.day + (gt.night - gt.day) * (room ? 0.95 : 0.75);
       }
       return;
     }
@@ -2481,6 +2816,22 @@ export class OverworldEngine3D {
             buildingInteract: it,
           });
         }
+        for (const npc of def.npcs ?? []) {
+          if (!this.isInteriorNpcVisible(npc)) continue;
+          consider(
+            npc.x,
+            npc.y,
+            {
+              label: HOUSE_TIER_UI[lang].talkInteriorNpc(npc.name[lang]),
+              targetX: npc.x,
+              targetY: npc.y,
+              kind: 'interior_npc',
+              buildingId: def.id,
+              interiorNpc: npc,
+            },
+            1.9
+          );
+        }
         const ex = def.exitX + (def.exitW - 1) / 2;
         const ey = def.exitY - 0.5;
         consider(
@@ -2495,6 +2846,106 @@ export class OverworldEngine3D {
           },
           1.6
         );
+      }
+    } else if (this.save.mapScope === 'dungeon') {
+      const room = getDungeonRoom(this.save.activeDungeonRoomId);
+      const dt = DUNGEON_TEXT[lang];
+      if (room) {
+        for (const d of room.doors) {
+          consider(
+            d.x,
+            d.y,
+            {
+              label: d.label[lang],
+              targetX: d.x,
+              targetY: d.y,
+              kind: 'dungeon_door',
+              dungeonDoor: d,
+            },
+            1.75
+          );
+        }
+        if (room.lever) {
+          consider(
+            room.lever.x,
+            room.lever.y,
+            {
+              label: dt.pullLever,
+              targetX: room.lever.x,
+              targetY: room.lever.y,
+              kind: 'dungeon_lever',
+            },
+            1.7
+          );
+        }
+        for (const t of room.sequenceTorches ?? []) {
+          consider(
+            t.x,
+            t.y,
+            {
+              label: dt.lightTorch(t.order),
+              targetX: t.x,
+              targetY: t.y,
+              kind: 'dungeon_torch',
+              dungeonTorch: t,
+            },
+            1.7
+          );
+        }
+        for (const m of room.mirrors ?? []) {
+          consider(
+            m.x,
+            m.y,
+            {
+              label: dt.rotateMirror,
+              targetX: m.x,
+              targetY: m.y,
+              kind: 'dungeon_mirror',
+              dungeonMirror: m,
+            },
+            1.75
+          );
+        }
+        if (room.mirrorReceptor) {
+          consider(
+            room.mirrorReceptor.x,
+            room.mirrorReceptor.y,
+            {
+              label: dt.receptorHint,
+              targetX: room.mirrorReceptor.x,
+              targetY: room.mirrorReceptor.y,
+              kind: 'dungeon_receptor',
+            },
+            1.8
+          );
+        }
+        for (const chst of room.chests ?? []) {
+          consider(
+            chst.x,
+            chst.y,
+            {
+              label: dt.openChest,
+              targetX: chst.x,
+              targetY: chst.y,
+              kind: 'dungeon_chest',
+              dungeonChest: chst,
+            },
+            1.7
+          );
+        }
+        if (room.hasGolem) {
+          consider(
+            6,
+            2.1,
+            {
+              label: dt.golemLabel,
+              targetX: 6,
+              targetY: 1.6,
+              kind: 'dungeon_golem',
+            },
+            2.1
+          );
+        }
       }
     } else {
       // Merchant caravan
@@ -2621,7 +3072,10 @@ export class OverworldEngine3D {
         for (let dx = -1; dx <= 1; dx++) {
           const tx = cx + dx;
           const ty = cy + dy;
-          if (WORLD_MAP.grid[ty]?.[tx] === 'f') {
+          if (
+            WORLD_MAP.grid[ty]?.[tx] === 'f' ||
+            (getHouseTier(this.save) >= 2 && isHouseTier2ExtraPlot(tx, ty))
+          ) {
             const crop = this.save.house.crops.find((c) => c.x === tx && c.y === ty);
             const label =
               crop?.seedId && crop.growthStage >= 3
@@ -2638,6 +3092,21 @@ export class OverworldEngine3D {
             }, 1.35);
           }
         }
+      }
+
+      // Tier 2+ outdoor alchemy bench
+      if (getHouseTier(this.save) >= 2) {
+        consider(
+          HOUSE_TIER2_ALCHEMY_BENCH.x,
+          HOUSE_TIER2_ALCHEMY_BENCH.y,
+          {
+            label: HOUSE_TIER_UI[lang].outdoorAlchemyLabel,
+            targetX: HOUSE_TIER2_ALCHEMY_BENCH.x,
+            targetY: HOUSE_TIER2_ALCHEMY_BENCH.y,
+            kind: 'house_alchemy',
+          },
+          1.8
+        );
       }
 
       // Exterior interactive furniture

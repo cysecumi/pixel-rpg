@@ -291,38 +291,8 @@ export function buildBuilding3D(b: BuildingDef, houseLevel: 1 | 2 | 3 = 1): THRE
       break;
     }
 
-    case 'player_house': {
-      const lv = houseLevel;
-      const wallH = lv === 1 ? 2.0 : lv === 2 ? 2.45 : 3.05;
-      const roofCol = lv === 1 ? '#b05a3b' : lv === 2 ? '#3d705c' : '#5e4282';
-      const wallCol = lv === 3 ? '#fff3dc' : plaster;
-      const matWall = typeof wallCol === 'string' ? sharedMats.std(wallCol) : wallCol;
-
-      addBox(g, w - 0.05, 0.42, d - 0.05, 0, 0, 0, darkStone);
-      addBox(g, w - 0.25, wallH, d - 0.25, 0, 0.42, 0, matWall);
-      addBox(g, 1.5, 0.22, 0.7, 0, 0, d / 2 + 0.22, wood);
-      addBox(g, 0.95, 1.4, 0.18, 0, 0.42, d / 2 - 0.08, wood);
-      tagGlow(addBox(g, 0.72, 0.62, 0.16, -w * 0.3, 1.15, d / 2 - 0.07, winMat), 0.35, 2.2);
-      tagGlow(addBox(g, 0.72, 0.62, 0.16, w * 0.3, 1.15, d / 2 - 0.07, winMat), 0.35, 2.2);
-      addGableRoof(g, w, lv === 1 ? 1.5 : 1.95, d, 0.42 + wallH, roofCol, '#3d281a');
-      addBox(g, 0.6, 1.65 + (lv - 1) * 0.35, 0.6, w * 0.3, 0.42 + wallH, -d * 0.18, stone);
-      if (lv >= 2) {
-        addBox(g, 0.9, 0.24, 0.32, -w * 0.3, 0.85, d / 2 + 0.08, darkWood);
-        addBox(g, 0.9, 0.24, 0.32, w * 0.3, 0.85, d / 2 + 0.08, darkWood);
-        addBox(g, 1.35, 0.85, 0.95, 0, 0.42 + wallH + 0.35, d * 0.22, matWall);
-        tagGlow(addBox(g, 0.6, 0.5, 0.15, 0, 0.42 + wallH + 0.52, d * 0.22 + 0.46, winMat), 0.35, 2.2);
-      }
-      if (lv >= 3) {
-        addBox(g, 1.5, 4.4, 1.5, -w * 0.46, 0, 0, matWall);
-        addVoxelSpire(g, 1.85, 1.45, 3, -w * 0.46, 4.4, 0, sharedMats.std('#422b61'));
-        tagGlow(
-          addBox(g, 0.38, 0.38, 0.38, -w * 0.46, 5.85, 0, sharedMats.glow('turret_peak', '#ffe582', '#ffbe3d', 0.9)),
-          0.6,
-          2.6
-        );
-      }
-      break;
-    }
+    case 'player_house':
+      return buildPlayerHouseTier3D(houseLevel);
 
     case 'echo_well': {
       addBox(g, 1.8, 0.85, 1.8, 0, 0, 0, stone);
@@ -802,6 +772,25 @@ export function buildStation3D(st: StationDef): THREE.Group {
       break;
     }
 
+    case 'dungeon_portal': {
+      const moss = sharedMats.std('#527a3e');
+      const runeGlow = sharedMats.glow('ruin_portal', '#d18cff', '#9b42ff', 1.3);
+      runeGlow.transparent = true;
+      runeGlow.opacity = 0.86;
+      addBox(g, 2.7, 0.22, 1.3, 0, 0, 0.22, darkStone);
+      addBox(g, 0.54, 2.5, 0.68, -1.04, 0.22, 0, stone);
+      addBox(g, 0.54, 2.5, 0.68, 1.04, 0.22, 0, stone);
+      addBox(g, 2.76, 0.46, 0.84, 0, 2.6, 0, stone);
+      addBox(g, 2.0, 0.32, 0.74, 0, 3.05, 0, darkStone);
+      addBox(g, 0.62, 0.16, 0.5, -0.78, 3.05, 0.25, moss);
+      addBox(g, 0.52, 0.16, 0.46, 0.88, 2.7, 0.3, moss);
+      tagGlow(addBox(g, 1.5, 2.34, 0.14, 0, 0.22, -0.04, runeGlow), 1.0, 2.3);
+      const cry = sharedMats.glow('portal_cry', '#7ff5ff', '#00b8e6', 1.1);
+      tagGlow(addBox(g, 0.28, 0.68, 0.28, -1.48, 0, 0.34, cry), 0.7, 1.8);
+      tagGlow(addBox(g, 0.28, 0.58, 0.28, 1.48, 0, 0.34, cry), 0.7, 1.8);
+      break;
+    }
+
     case 'torii_gate': {
       const vermilion = sharedMats.std('#d93c2e');
       const black = sharedMats.std('#2a2626');
@@ -1108,6 +1097,154 @@ export function buildCrop3D(stage: 0 | 1 | 2 | 3, watered: boolean, seedId: Ingr
     addBox(g, 0.22, 0.22, 0.22, -0.18, stemH + 0.08, -0.15, mat);
     addBox(g, 0.22, 0.22, 0.22, 0.18, stemH * 0.9 + 0.08, 0.15, mat);
   }
+  return g;
+}
+
+export function buildPlayerHouseTier3D(tier: 1 | 2 | 3 = 1): THREE.Group {
+  const g = new THREE.Group();
+  const w = 4;
+  const d = 3;
+  const wood = sharedMats.std('#8c5b34');
+  const darkWood = sharedMats.std('#4a311f');
+  const logMat = sharedMats.std('#7a5433');
+  const stone = sharedMats.std('#86827c');
+  const darkStone = sharedMats.std('#5c5852');
+  const plaster = sharedMats.std('#efe3cc');
+  const winMat = sharedMats.glow('house_win', '#ffe696', '#ffaa30', 0.45);
+
+  if (tier === 1) {
+    // Tier 1: Pondok kayu kecil beratap lumut
+    addBox(g, w - 0.1, 0.34, d - 0.1, 0, 0, 0, darkStone);
+    addBox(g, w - 0.35, 1.85, d - 0.35, 0, 0.34, 0, logMat);
+    // Horizontal log ribs along front
+    for (let i = 0; i < 4; i++) {
+      addBox(g, w - 0.22, 0.14, d - 0.22, 0, 0.5 + i * 0.42, 0, darkWood);
+    }
+    // Front door & step
+    addBox(g, 1.25, 0.2, 0.55, 0, 0, d / 2 + 0.16, wood);
+    addBox(g, 0.88, 1.32, 0.18, 0, 0.34, d / 2 - 0.1, wood);
+    tagGlow(addBox(g, 0.64, 0.56, 0.16, -1.08, 0.98, d / 2 - 0.08, winMat), 0.35, 2.0);
+    // Cozy side barrel & moss-covered gable roof
+    addBox(g, 0.42, 0.52, 0.42, 1.35, 0.34, d / 2 + 0.02, darkWood);
+    addGableRoof(g, w, 1.48, d, 2.19, '#527038', '#3b5426');
+    // Moss tufts on roof slope
+    addBox(g, 0.72, 0.14, 0.52, -0.75, 2.95, 0.38, sharedMats.std('#6b8f42'));
+    addBox(g, 0.58, 0.14, 0.42, 0.48, 2.68, 0.62, sharedMats.std('#47692c'));
+    // Stone chimney
+    addBox(g, 0.58, 1.65, 0.58, 1.15, 2.25, -0.52, stone);
+    return g;
+  }
+
+  if (tier === 2) {
+    // Tier 2: Cottage setengah kayu-batu beratap terakota
+    addBox(g, w + 0.1, 0.68, d + 0.05, 0, 0, 0, stone);
+    addBox(g, w - 0.12, 1.85, d - 0.18, 0, 0.68, 0, plaster);
+    // Half-timber vertical & horizontal framing
+    for (const bx of [-1.85, -0.82, 0.82, 1.85]) {
+      addBox(g, 0.16, 1.88, d - 0.12, bx, 0.68, 0, darkWood);
+    }
+    addBox(g, w, 0.16, d - 0.1, 0, 1.56, 0, darkWood);
+    // Porch step, door & glowing windows with flower boxes
+    addBox(g, 1.48, 0.24, 0.65, 0, 0, d / 2 + 0.22, darkStone);
+    addBox(g, 0.96, 1.45, 0.18, 0, 0.42, d / 2 - 0.04, wood);
+    tagGlow(addBox(g, 0.68, 0.62, 0.16, -1.24, 1.15, d / 2 - 0.04, winMat), 0.4, 2.2);
+    tagGlow(addBox(g, 0.68, 0.62, 0.16, 1.24, 1.15, d / 2 - 0.04, winMat), 0.4, 2.2);
+    addBox(g, 0.8, 0.2, 0.26, -1.24, 0.94, d / 2 + 0.08, darkWood);
+    addBox(g, 0.8, 0.2, 0.26, 1.24, 0.94, d / 2 + 0.08, darkWood);
+    // Small terracotta roof over cottage + front dormer
+    addGableRoof(g, w + 0.15, 1.92, d + 0.1, 2.53, '#c25a34', '#7a341d');
+    addBox(g, 1.15, 0.82, 0.88, -0.78, 2.95, 0.62, plaster);
+    addBox(g, 1.28, 0.22, 1.0, -0.78, 3.74, 0.62, sharedMats.std('#a64526'));
+    tagGlow(addBox(g, 0.52, 0.46, 0.14, -0.78, 3.12, 1.06, winMat), 0.4, 2.2);
+    addBox(g, 1.15, 0.82, 0.88, 0.78, 2.95, 0.62, plaster);
+    addBox(g, 1.28, 0.22, 1.0, 0.78, 3.74, 0.62, sharedMats.std('#a64526'));
+    tagGlow(addBox(g, 0.52, 0.46, 0.14, 0.78, 3.12, 1.06, winMat), 0.4, 2.2);
+    // Small firewood lean-to on right side
+    addBox(g, 0.78, 0.95, 1.6, w / 2 + 0.36, 0, -0.2, darkWood);
+    addBox(g, 0.96, 0.16, 1.85, w / 2 + 0.38, 0.95, -0.2, sharedMats.std('#a64526'));
+    // Stone chimney
+    addBox(g, 0.62, 2.15, 0.62, 1.22, 2.6, -0.58, stone);
+    return g;
+  }
+
+  // Tier 3: Manor alkimia dua sayap beratap sabak biru & terakota + rumah kaca + lentera kristal sian
+  const slateRoof = '#3e5c78';
+  const slateTrim = '#263c52';
+  const cyanCrystal = sharedMats.glow('manor_crystal', '#7ff5ff', '#00cce6', 1.2);
+  const glass = sharedMats.std('#bfeaf5', { transparent: true, opacity: 0.48 });
+
+  // Main left/center stone ground floor + cream half-timber upper floor
+  addBox(g, w + 0.2, 1.25, d + 0.1, -0.25, 0, 0, stone);
+  addBox(g, w + 0.05, 1.85, d - 0.1, -0.25, 1.25, 0, plaster);
+  for (const bx of [-2.15, -1.1, 0.55, 1.62]) {
+    addBox(g, 0.16, 1.9, d - 0.04, bx, 1.25, 0, darkWood);
+  }
+  addBox(g, w + 0.12, 0.18, d, -0.25, 2.2, 0, darkWood);
+
+  // Main blue slate stepped gable roof
+  addGableRoof(g, w + 0.3, 2.1, d + 0.18, 3.1, slateRoof, slateTrim);
+
+  // Central terracotta cross-gable wing projecting slightly forward
+  addBox(g, 1.85, 1.35, 1.15, 0.25, 0, d / 2 - 0.15, stone);
+  addBox(g, 1.75, 2.15, 1.05, 0.25, 1.35, d / 2 - 0.15, plaster);
+  addBox(g, 0.16, 2.15, 1.1, -0.58, 1.35, d / 2 - 0.15, darkWood);
+  addBox(g, 0.16, 2.15, 1.1, 1.08, 1.35, d / 2 - 0.15, darkWood);
+  addGableRoof(g, 2.0, 1.45, 1.25, 3.5, '#c25a34', '#7a341d');
+
+  // Front arched door & glowing manor windows
+  addBox(g, 1.55, 0.26, 0.72, 0.25, 0, d / 2 + 0.62, darkStone);
+  addBox(g, 0.96, 1.42, 0.2, 0.25, 0.26, d / 2 + 0.38, wood);
+  tagGlow(addBox(g, 0.8, 0.68, 0.18, 0.25, 2.05, d / 2 + 0.38, winMat), 0.45, 2.5);
+  tagGlow(addBox(g, 0.65, 0.62, 0.16, -1.35, 0.72, d / 2 + 0.02, winMat), 0.4, 2.3);
+  tagGlow(addBox(g, 0.65, 0.62, 0.16, -1.35, 1.95, d / 2 - 0.04, winMat), 0.4, 2.3);
+
+  // Attached glasshouse / greenhouse wing on the right side
+  const ghX = w / 2 + 0.75;
+  addBox(g, 1.65, 0.45, d - 0.3, ghX, 0, -0.05, stone);
+  addBox(g, 1.48, 1.75, d - 0.48, ghX, 0.45, -0.05, glass);
+  // Greenhouse framing posts & roof ridge
+  for (const gx of [-0.72, 0.72]) {
+    addBox(g, 0.1, 1.85, 0.1, ghX + gx, 0.45, d / 2 - 0.28, sharedMats.std('#dfe8e6'));
+    addBox(g, 0.1, 1.85, 0.1, ghX + gx, 0.45, -d / 2 + 0.18, sharedMats.std('#dfe8e6'));
+  }
+  addGableRoof(g, 1.68, 0.72, d - 0.35, 2.2, '#8fd1e0', '#508291');
+  // Lush plants visible inside glasshouse
+  addBox(g, 0.72, 0.56, 0.72, ghX - 0.15, 0.45, -0.2, sharedMats.std('#478f4b'));
+  addBox(g, 0.55, 0.85, 0.55, ghX + 0.28, 0.45, 0.25, sharedMats.std('#62bd5b'));
+
+  // Double chimneys
+  addBox(g, 0.58, 2.35, 0.58, -1.45, 3.1, -0.58, stone);
+  addBox(g, 0.52, 1.95, 0.52, 0.95, 3.4, -0.68, stone);
+
+  // Two cyan crystal lanterns flanking the manor entrance
+  for (const lx of [-1.2, 1.7]) {
+    addBox(g, 0.2, 1.15, 0.2, lx, 0, d / 2 + 0.78, darkStone);
+    const orb = addBox(g, 0.32, 0.46, 0.32, lx, 1.15, d / 2 + 0.78, cyanCrystal);
+    tagGlow(orb, 1.0, 2.8);
+  }
+  return g;
+}
+
+export function buildOutdoorAlchemyBench3D(): THREE.Group {
+  const g = new THREE.Group();
+  const darkWood = sharedMats.std('#4a311f');
+  const wood = sharedMats.std('#8c5b34');
+  // Table legs & top
+  addBox(g, 1.32, 0.68, 0.76, 0, 0, 0, darkWood);
+  addBox(g, 1.46, 0.12, 0.88, 0, 0.68, 0, wood);
+  // Cloth awning canopy poles & roof
+  addBox(g, 0.1, 1.85, 0.1, -0.62, 0, -0.32, darkWood);
+  addBox(g, 0.1, 1.85, 0.1, 0.62, 0, -0.32, darkWood);
+  addBox(g, 1.62, 0.12, 1.05, 0, 1.82, 0, sharedMats.std('#e5d6b8'));
+  addBox(g, 1.66, 0.08, 0.18, 0, 1.74, 0.52, sharedMats.std('#c25a34'));
+  // Mortar & glowing potion bottles
+  addBox(g, 0.28, 0.2, 0.28, -0.38, 0.8, 0.08, sharedMats.std('#9e9a92'));
+  const pPink = addBox(g, 0.18, 0.32, 0.18, 0.06, 0.8, -0.1, sharedMats.glow('bench_pink', '#ff70b8', '#ff2288', 0.8));
+  const pCyan = addBox(g, 0.18, 0.36, 0.18, 0.34, 0.8, 0.06, sharedMats.glow('bench_cyan', '#6cf0ff', '#00b8e6', 0.8));
+  const pGreen = addBox(g, 0.16, 0.26, 0.16, 0.52, 0.8, -0.16, sharedMats.glow('bench_green', '#7aff8c', '#22cc44', 0.8));
+  tagGlow(pPink, 0.5, 1.6);
+  tagGlow(pCyan, 0.5, 1.6);
+  tagGlow(pGreen, 0.5, 1.6);
   return g;
 }
 

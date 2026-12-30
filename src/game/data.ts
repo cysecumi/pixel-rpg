@@ -350,6 +350,76 @@ export const HOUSE_UPGRADES: Record<
   },
 };
 
+export const HOUSE_TIER_UPGRADES: Record<
+  2 | 3,
+  {
+    cost: Partial<Record<MaterialId, number>>;
+    coins: number;
+    requiresRelic: boolean;
+    bonusBrewSeconds: number;
+    scoreBonusPct: number;
+  }
+> = {
+  2: {
+    cost: { wood: 16, stone: 10, clay: 6 },
+    coins: 75,
+    requiresRelic: false,
+    bonusBrewSeconds: 4,
+    scoreBonusPct: 0,
+  },
+  3: {
+    cost: { wood: 28, stone: 20, clay: 10, glass_shard: 4, iron_hinge: 3 },
+    coins: 160,
+    requiresRelic: true,
+    bonusBrewSeconds: 10,
+    scoreBonusPct: 10,
+  },
+};
+
+export const HOUSE_TIER2_EXTRA_PLOTS: Array<{ x: number; y: number }> = [
+  shiftCoord('player_homestead', 22, 64),
+  shiftCoord('player_homestead', 23, 64),
+  shiftCoord('player_homestead', 24, 64),
+  shiftCoord('player_homestead', 25, 64),
+];
+
+export const HOUSE_TIER2_ALCHEMY_BENCH: { x: number; y: number } = shiftCoord(
+  'player_homestead',
+  19,
+  59
+);
+
+export function getHouseTier(save: SaveState): 1 | 2 | 3 {
+  return save.houseTier === 2 || save.houseTier === 3 ? save.houseTier : 1;
+}
+
+export function isHouseTier2ExtraPlot(x: number, y: number): boolean {
+  return HOUSE_TIER2_EXTRA_PLOTS.some((p) => p.x === x && p.y === y);
+}
+
+export function checkHouseTierUpgrade(
+  save: SaveState,
+  nextTier: 2 | 3
+): {
+  ok: boolean;
+  coinCost: number;
+  missingMaterials: Array<{ id: MaterialId; need: number; have: number }>;
+  missingRelic: boolean;
+} {
+  const cfg = HOUSE_TIER_UPGRADES[nextTier];
+  const missingMaterials: Array<{ id: MaterialId; need: number; have: number }> = [];
+  for (const [m, qty] of Object.entries(cfg.cost)) {
+    const id = m as MaterialId;
+    const need = qty ?? 0;
+    const have = save.materials[id] ?? 0;
+    if (have < need) missingMaterials.push({ id, need, have });
+  }
+  const missingRelic =
+    cfg.requiresRelic && save.relics.length < 1 && !save.flags.blueprint_manor_t3;
+  const ok = missingMaterials.length === 0 && !missingRelic && save.coins >= cfg.coins;
+  return { ok, coinCost: cfg.coins, missingMaterials, missingRelic };
+}
+
 export const RELICS: Record<RelicId, RelicDef> = {
   brass_hourglass: {
     id: 'brass_hourglass',
@@ -679,13 +749,17 @@ export function createInitialSave(): SaveState {
     muted: false,
     festivalComplete: false,
     mapMarkers: [],
+    houseTier: 1,
   };
 }
 
 export function computeHouseBuffs(save: SaveState): HouseBuffs {
   const placed = [...save.house.exteriorPlaced, ...save.house.interiorPlaced];
-  let bonusBrewSeconds = save.house.level === 2 ? 2 : save.house.level === 3 ? 4 : 0;
-  let scoreBonusPct = 0;
+  const tier = getHouseTier(save);
+  const levelBonusSec = save.house.level === 2 ? 2 : save.house.level === 3 ? 4 : 0;
+  const tierBonusSec = tier === 2 ? 4 : tier === 3 ? 10 : 0;
+  let bonusBrewSeconds = Math.max(levelBonusSec, tierBonusSec);
+  let scoreBonusPct = tier === 3 ? 10 : 0;
   let doubleHarvestChance = save.house.level === 2 ? 0.15 : save.house.level === 3 ? 0.3 : 0;
   let herbRacks = 0;
   let prisms = 0;

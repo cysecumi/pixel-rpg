@@ -64,7 +64,7 @@ export type ZoneId =
   | 'old_mill_creek'
   | 'sunbeam_shrine';
 
-export type MapScope = 'overworld' | 'homestead_int' | 'building_int';
+export type MapScope = 'overworld' | 'homestead_int' | 'building_int' | 'dungeon';
 
 export type Direction = 'down' | 'up' | 'left' | 'right';
 
@@ -347,6 +347,13 @@ export interface RecipeGoal {
   target: number;
 }
 
+export interface BossModeConfig {
+  name: string;
+  maxHp: number;
+  shieldElement: IngredientId;
+  turnAttackInterval: number;
+}
+
 export interface RecipeDef {
   id: RecipeId;
   name: string;
@@ -361,6 +368,7 @@ export interface RecipeDef {
   starThresholds: [number, number, number];
   isBonus?: boolean;
   coinReward: number;
+  bossMode?: BossModeConfig;
 }
 
 export interface CrateDef {
@@ -438,7 +446,8 @@ export interface StationDef {
     | 'mine_arch'
     | 'torii_gate'
     | 'sailboat'
-    | 'ferry_dock';
+    | 'ferry_dock'
+    | 'dungeon_portal';
   label: string;
   recipeId?: RecipeId;
   shopId?: CityShopId;
@@ -623,6 +632,7 @@ export interface SaveStateV3 {
   mapScope: MapScope;
   zone: RegionId;
   activeBuildingId?: string;
+  activeDungeonRoomId?: string;
   overworldReturnZone?: RegionId;
   playerX: number;
   playerY: number;
@@ -657,11 +667,13 @@ export interface SaveStateV3 {
   muted: boolean;
   festivalComplete: boolean;
   mapMarkers?: MapMarker[];
+  houseTier?: 1 | 2 | 3;
 }
 
 export interface SaveState extends Omit<SaveStateV3, 'version'> {
   version: 4;
   mapMarkers: MapMarker[];
+  houseTier?: 1 | 2 | 3;
 }
 
 // Match-3 types
@@ -683,4 +695,6 @@ export interface Match3Result {
   stars: number;
   timeRemaining: number;
   goalsProgress: Record<IngredientId, number>;
+  isBoss?: boolean;
+  bossDefeated?: boolean;
 }

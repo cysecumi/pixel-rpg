@@ -349,11 +349,18 @@ export function getStationPromptLabel(
     | 'mine_arch'
     | 'torii_gate'
     | 'sailboat'
-    | 'ferry_dock',
+    | 'ferry_dock'
+    | 'dungeon_portal',
   lang: Language
 ): string {
   const t = UI_TEXT[lang];
   switch (kind) {
+    case 'dungeon_portal':
+      return lang === 'id'
+        ? 'Masuk: Reruntuhan Alkimia'
+        : lang === 'ja-ro'
+        ? 'Iseki ni Hairu'
+        : 'Enter: Sunken Ruin';
     case 'ferry_dock':
       return lang === 'id' ? 'Dermaga Feri' : lang === 'ja-ro' ? 'Ferry Noriba' : 'Ferry Dock';
     case 'hot_spring':

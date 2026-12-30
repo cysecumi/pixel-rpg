@@ -701,6 +701,7 @@ function buildOverworld(): WorldMapDef {
     { id: 'df_signpost', regionId: 'deep_forest', x: 95, y: 62, kind: 'signpost', label: 'Read Sign' },
     // Crystal Mine
     { id: 'cm_mine_arch', regionId: 'crystal_mine', x: 140, y: 12, kind: 'mine_arch', label: 'Crystal Mine' },
+    { id: 'sunken_alchemy_ruin_portal', regionId: 'crystal_mine', x: 147, y: 15, kind: 'dungeon_portal', label: 'Sunken Alchemy Ruin' },
     // Sakura Springs
     { id: 'ss_torii', regionId: 'sakura_springs', x: 128, y: 57, kind: 'torii_gate', label: 'Torii Gate' },
     { id: 'ss_hot_spring', regionId: 'sakura_springs', x: 142, y: 59, kind: 'hot_spring', label: 'Hot Spring' },
@@ -1079,7 +1080,7 @@ export const REGION_SPAWNS: Record<RegionId, { x: number; y: number }> = CONTINE
 export function getTileHeight(
   tx: number,
   ty: number,
-  scope: 'overworld' | 'homestead_int' | 'building_int' = 'overworld'
+  scope: 'overworld' | 'homestead_int' | 'building_int' | 'dungeon' = 'overworld'
 ): number {
   if (scope !== 'overworld') return 0;
   return getContinentTileHeight(tx, ty, WORLD_MAP.grid);

@@ -51,6 +51,8 @@ function migrateV3ToV4(v3: Partial<SaveStateV3>): SaveState {
       ? 'homestead_int'
       : v3.mapScope === 'building_int' && getBuildingInterior(v3.activeBuildingId)
       ? 'building_int'
+      : v3.mapScope === 'dungeon' && v3.activeDungeonRoomId
+      ? 'dungeon'
       : 'overworld';
 
   const shiftedPlayer =
@@ -106,6 +108,7 @@ function migrateV3ToV4(v3: Partial<SaveStateV3>): SaveState {
     mapScope: validScope,
     zone: targetRegion,
     activeBuildingId: validScope === 'building_int' ? v3.activeBuildingId : undefined,
+    activeDungeonRoomId: validScope === 'dungeon' ? v3.activeDungeonRoomId : undefined,
     overworldReturnZone: v3.overworldReturnZone,
     playerX: shiftedPlayer.x,
     playerY: shiftedPlayer.y,
@@ -176,6 +179,7 @@ function migrateV3ToV4(v3: Partial<SaveStateV3>): SaveState {
     muted: Boolean(v3.muted),
     festivalComplete: Boolean(v3.festivalComplete),
     mapMarkers: Array.isArray(v3.mapMarkers) ? v3.mapMarkers : [],
+    houseTier: v3.houseTier === 2 || v3.houseTier === 3 ? v3.houseTier : 1,
   };
   migrated.house.activeBuffs = computeHouseBuffs(migrated);
   return migrated;
@@ -262,6 +266,7 @@ function migrateV1ToV4(v1: SaveStateV1): SaveState {
     collectedPickups: Array.isArray(v1.collectedPickups) ? v1.collectedPickups : [],
     muted: Boolean(v1.muted),
     festivalComplete: Boolean(v1.festivalComplete),
+    houseTier: 1,
   };
   migrated.house.activeBuffs = computeHouseBuffs(migrated);
   return migrated;
@@ -318,10 +323,16 @@ export function loadSave(): SaveState | null {
               ? 'homestead_int'
               : parsed.mapScope === 'building_int' && getBuildingInterior(parsed.activeBuildingId)
               ? 'building_int'
+              : parsed.mapScope === 'dungeon' && parsed.activeDungeonRoomId
+              ? 'dungeon'
               : 'overworld',
           activeBuildingId:
             parsed.mapScope === 'building_int' && getBuildingInterior(parsed.activeBuildingId)
               ? parsed.activeBuildingId
+              : undefined,
+          activeDungeonRoomId:
+            parsed.mapScope === 'dungeon' && parsed.activeDungeonRoomId
+              ? parsed.activeDungeonRoomId
               : undefined,
           herbs: { ...base.herbs, ...(parsed.herbs ?? {}) },
           materials: { ...base.materials, ...(parsed.materials ?? {}) },
@@ -376,6 +387,7 @@ export function loadSave(): SaveState | null {
           craftedRecipes: Array.isArray(parsed.craftedRecipes) ? parsed.craftedRecipes : [],
           collectedPickups: Array.isArray(parsed.collectedPickups) ? parsed.collectedPickups : [],
           mapMarkers: Array.isArray(parsed.mapMarkers) ? parsed.mapMarkers : [],
+          houseTier: parsed.houseTier === 2 || parsed.houseTier === 3 ? parsed.houseTier : 1,
         };
         merged.house.activeBuffs = computeHouseBuffs(merged);
         return merged;

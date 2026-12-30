@@ -22,6 +22,7 @@ import { sound } from './game/audio';
 import {
   canAffordFurniture,
   canAffordHouseUpgrade,
+  checkHouseTierUpgrade,
   CITY_SHOPS,
   computeHouseBuffs,
   createDefaultCityShopStocks,
@@ -29,8 +30,10 @@ import {
   deductFurnitureCost,
   FURNITURE,
   generateMerchantEvent,
+  getHouseTier,
   hasIngredientsForRecipe,
   HERB_SELL_PRICES,
+  HOUSE_TIER_UPGRADES,
   HOUSE_UPGRADES,
   isRecipeUnlocked,
   MATERIAL_SELL_PRICES,
@@ -44,6 +47,7 @@ import {
   getLocalizedNpcDialog,
   getLocalizedObjective,
   getNpcRumor,
+  HOUSE_TIER_UI,
   INGREDIENT_TEXT,
   LANGUAGE_META,
   LANGUAGE_ORDER,
@@ -59,9 +63,20 @@ import {
   ZONE_SUBTITLES,
 } from './game/i18n';
 import { getBuildingInterior } from './game/buildingInteriors';
+import {
+  BOSS_GUARDIAN_CONFIG,
+  BOSS_GUARDIAN_RECIPE,
+  DUNGEON_FLAGS,
+  DUNGEON_ROOMS,
+  DUNGEON_TEXT,
+  getDungeonRoom,
+  isDungeonDoorOpen,
+  isRuinMirrorSolved,
+} from './game/dungeonData';
 import { OverworldEngine3D, type InteractPrompt } from './game/overworld3d';
 import { clearSave, hasSavedGame, loadSave, writeSave } from './game/storage';
 import type {
+  BossModeConfig,
   CityShopId,
   CityShopItem,
   CropPlot,
@@ -91,6 +106,7 @@ export default function App() {
   const [prompt, setPrompt] = useState<InteractPrompt | null>(null);
   const [dialog, setDialog] = useState<DialogPayload | null>(null);
   const [activeRecipeId, setActiveRecipeId] = useState<RecipeId | null>(null);
+  const [activeBossMode, setActiveBossMode] = useState<BossModeConfig | null>(null);
   const [activeShopId, setActiveShopId] = useState<CityShopId | null>(null);
   const [activeFerryId, setActiveFerryId] = useState<string | null>(null);
   const [returnToMatch3OnResume, setReturnToMatch3OnResume] = useState(false);
@@ -378,6 +394,7 @@ export default function App() {
 
   const launchRecipe = useCallback((recipeId: RecipeId) => {
     sound.click();
+    setActiveBossMode(null);
     setActiveRecipeId(recipeId);
     setScreen('MATCH3');
   }, []);
@@ -1189,6 +1206,202 @@ export default function App() {
       engineRef.current?.exitBuilding();
       return;
     }
+    if (current.kind === 'interior_npc' && current.interiorNpc) {
+      const npc = current.interiorNpc;
+      openDialog({
+        speaker: npc.name[curLang],
+        role: npc.role[curLang],
+        npcId: npc.id,
+        lines: npc.lines[curLang],
+      });
+      return;
+    }
+    if (current.kind === 'house_alchemy') {
+      sound.click();
+      setJournalTab('recipes');
+      setScreen('SATCHEL');
+      return;
+    }
+    if (current.kind === 'dungeon_door' && current.dungeonDoor) {
+      const d = current.dungeonDoor;
+      if (!isDungeonDoorOpen(d, curSave)) {
+        sound.invalidSwap();
+        addToast(d.lockedHint?.[curLang] ?? DUNGEON_TEXT[curLang].leverNeedPlate, 'warn');
+        return;
+      }
+      if (d.toRoom === 'overworld') {
+        engineRef.current?.exitDungeon();
+      } else {
+        engineRef.current?.enterDungeon(d.toRoom, d.spawnX, d.spawnY, d.spawnDir);
+      }
+      return;
+    }
+    if (current.kind === 'dungeon_lever') {
+      const dt = DUNGEON_TEXT[curLang];
+      if (curSave.flags[DUNGEON_FLAGS.entryCleared]) {
+        addToast(dt.leverOpened, 'info');
+        return;
+      }
+      const cratePos = curSave.cratePositions.rd_crate_1 ?? { x: 3, y: 4 };
+      const plate = DUNGEON_ROOMS.ruin_entry.plates?.[0];
+      const onPlate = plate && Math.round(cratePos.x) === plate.x && Math.round(cratePos.y) === plate.y;
+      if (!onPlate) {
+        sound.invalidSwap();
+        addToast(dt.leverNeedPlate, 'warn');
+        return;
+      }
+      persistSave({ ...curSave, flags: { ...curSave.flags, [DUNGEON_FLAGS.entryCleared]: true } });
+      sound.gateOpen();
+      engineRef.current?.triggerSealFlash('#ffe57a');
+      addToast(dt.leverOpened, 'success');
+      return;
+    }
+    if (current.kind === 'dungeon_torch' && current.dungeonTorch) {
+      const dt = DUNGEON_TEXT[curLang];
+      const t = current.dungeonTorch;
+      if (curSave.flags[DUNGEON_FLAGS.torchCleared] || curSave.flags[t.flag]) {
+        addToast(dt.torchAlreadyLit, 'info');
+        return;
+      }
+      const torches = DUNGEON_ROOMS.ruin_torch.sequenceTorches ?? [];
+      const expectedOrder = torches.filter((item) => curSave.flags[item.flag]).length + 1;
+      if (t.order === expectedOrder) {
+        const nextFlags: Record<string, boolean> = { ...curSave.flags, [t.flag]: true };
+        if (t.order === 4) {
+          nextFlags[DUNGEON_FLAGS.torchCleared] = true;
+          sound.gateOpen();
+          sound.victory();
+          engineRef.current?.triggerSealFlash('#4da6ff');
+          addToast(dt.torchSolved, 'success');
+        } else {
+          sound.plateClick();
+          engineRef.current?.triggerSealFlash('#80e5ff');
+        }
+        persistSave({ ...curSave, flags: nextFlags });
+      } else {
+        const resetFlags: Record<string, boolean> = { ...curSave.flags };
+        torches.forEach((item) => {
+          resetFlags[item.flag] = false;
+        });
+        sound.invalidSwap();
+        persistSave({ ...curSave, flags: resetFlags });
+        addToast(dt.torchWrongOrder, 'warn');
+      }
+      return;
+    }
+    if (current.kind === 'dungeon_mirror' && current.dungeonMirror) {
+      const dt = DUNGEON_TEXT[curLang];
+      const m = current.dungeonMirror;
+      const curState = curSave.puzzleStates[m.id] ?? m.defaultState;
+      const nextState = (curState + 1) % 4;
+      const nextPuzzleStates = { ...curSave.puzzleStates, [m.id]: nextState };
+      let nextFlags = curSave.flags;
+      const candidate: SaveState = { ...curSave, puzzleStates: nextPuzzleStates };
+      if (!curSave.flags[DUNGEON_FLAGS.mirrorCleared] && isRuinMirrorSolved(candidate)) {
+        nextFlags = { ...curSave.flags, [DUNGEON_FLAGS.mirrorCleared]: true };
+        sound.gateOpen();
+        sound.victory();
+        engineRef.current?.triggerSealFlash('#ffe566');
+        addToast(dt.mirrorSolved, 'success');
+      } else {
+        sound.click();
+      }
+      persistSave({ ...curSave, puzzleStates: nextPuzzleStates, flags: nextFlags });
+      return;
+    }
+    if (current.kind === 'dungeon_receptor') {
+      const dt = DUNGEON_TEXT[curLang];
+      addToast(curSave.flags[DUNGEON_FLAGS.mirrorCleared] ? dt.mirrorSolved : dt.receptorHint, 'info');
+      return;
+    }
+    if (current.kind === 'dungeon_chest' && current.dungeonChest) {
+      const dt = DUNGEON_TEXT[curLang];
+      const ch = current.dungeonChest;
+      if (!curSave.flags[DUNGEON_FLAGS.bossDefeated]) {
+        sound.invalidSwap();
+        addToast(dt.bossLockedChestToast, 'warn');
+        return;
+      }
+      if (curSave.flags[ch.flag]) {
+        addToast(dt.chestEmpty, 'info');
+        return;
+      }
+      const nextFlags = { ...curSave.flags, [ch.flag]: true };
+      sound.victory();
+      engineRef.current?.triggerSealFlash('#ffe885');
+      if (ch.id === 'ruin_chest_left') {
+        persistSave({
+          ...curSave,
+          flags: nextFlags,
+          coins: curSave.coins + 120,
+          materials: {
+            ...curSave.materials,
+            glass_shard: (curSave.materials.glass_shard ?? 0) + 4,
+            iron_hinge: (curSave.materials.iron_hinge ?? 0) + 3,
+          },
+        });
+        addToast(dt.chestLeftReward, 'success');
+      } else {
+        const missingRelic = !curSave.relics.includes('brass_hourglass')
+          ? 'brass_hourglass'
+          : !curSave.relics.includes('whisk_charm')
+          ? 'whisk_charm'
+          : null;
+        persistSave({
+          ...curSave,
+          flags: nextFlags,
+          coins: missingRelic ? curSave.coins : curSave.coins + 150,
+          relics: missingRelic ? [...curSave.relics, missingRelic] : curSave.relics,
+          herbs: {
+            ...curSave.herbs,
+            star_blossom: (curSave.herbs.star_blossom ?? 0) + 2,
+            river_crystal: (curSave.herbs.river_crystal ?? 0) + 2,
+          },
+        });
+        addToast(missingRelic ? dt.chestRightRewardRelic : dt.chestRightRewardCoins, 'success');
+      }
+      return;
+    }
+    if (current.kind === 'dungeon_golem') {
+      const dt = DUNGEON_TEXT[curLang];
+      const defeated = Boolean(curSave.flags[DUNGEON_FLAGS.bossDefeated]);
+      openDialog({
+        speaker: 'Stone Guardian Golem',
+        role: dt.dungeonName,
+        lines: defeated ? dt.golemDefeatedLines : dt.golemLines,
+        choices: defeated
+          ? [
+              {
+                label: curV2.choiceClose,
+                onSelect: () => {
+                  setDialog(null);
+                  setScreen('PLAYING');
+                },
+              },
+            ]
+          : [
+              {
+                label: dt.bossChallengeBtn,
+                tone: 'amber',
+                onSelect: () => {
+                  sound.click();
+                  setDialog(null);
+                  setActiveRecipeId(null);
+                  setActiveBossMode(BOSS_GUARDIAN_CONFIG);
+                  setScreen('MATCH3');
+                },
+              },
+              {
+                label: curV2.choiceClose,
+                onSelect: () => {
+                  setDialog(null);
+                  setScreen('PLAYING');
+                },
+              },
+            ],
+      });
+      return;
+    }
     if (current.kind === 'building_prop' && current.buildingInteract) {
       const it = current.buildingInteract;
       if (it.action === 'dialog') {
@@ -1283,6 +1496,10 @@ export default function App() {
     // Stations
     if (current.kind === 'station' && current.station) {
       const st = current.station;
+      if (st.kind === 'dungeon_portal') {
+        engineRef.current?.enterDungeon('ruin_entry', 5.5, 7.5, 'up');
+        return;
+      }
       if (st.kind === 'city_shop' && st.shopId && CITY_SHOPS[st.shopId]) {
         sound.merchantBell();
         setActiveShopId(st.shopId);
@@ -1322,15 +1539,83 @@ export default function App() {
         return;
       }
       if (st.kind === 'house_sign') {
+        const tierUi = HOUSE_TIER_UI[curLang];
+        const tier = getHouseTier(curSave);
         const buffs = computeHouseBuffs(curSave);
+        const lines: string[] = [
+          tierUi.boardHint,
+          `${curV2.houseBuffs}: +${buffs.bonusBrewSeconds}${curT.m3SecUnit} timer · +${buffs.scoreBonusPct}% score.`,
+        ];
+        const choices: Array<{ label: string; tone?: 'default' | 'primary' | 'amber' | 'green'; onSelect: () => void }> = [];
+
+        if (tier < 3) {
+          const nextTier = (tier + 1) as 2 | 3;
+          const cfg = HOUSE_TIER_UPGRADES[nextTier];
+          const check = checkHouseTierUpgrade(curSave, nextTier);
+          const costStr = Object.entries(cfg.cost)
+            .map(([m, q]) => `${q} ${MATERIAL_TEXT[curLang][m as MaterialId]}`)
+            .join(', ');
+          lines.push(nextTier === 2 ? tierUi.tier2UnlockedLine : tierUi.tier3UnlockedLine);
+          lines.push(`${tierUi.costLabel}: ${costStr}, ${cfg.coins} ${CITY_SHOP_UI[curLang].currencyName}.`);
+          if (cfg.requiresRelic) {
+            lines.push(check.missingRelic ? tierUi.relicReq : tierUi.relicOwned);
+          }
+
+          choices.push({
+            label: check.ok ? tierUi.upgradeBtn(nextTier, cfg.coins) : tierUi.lockedBtn(nextTier),
+            tone: check.ok ? 'green' : 'default',
+            onSelect: () => {
+              const s = saveRef.current;
+              const liveCheck = checkHouseTierUpgrade(s, nextTier);
+              if (!liveCheck.ok) {
+                const missingParts: string[] = [];
+                liveCheck.missingMaterials.forEach(({ id, need, have }) => {
+                  missingParts.push(`${MATERIAL_TEXT[curLang][id]} (${have}/${need})`);
+                });
+                if (s.coins < liveCheck.coinCost) {
+                  missingParts.push(`${CITY_SHOP_UI[curLang].currencyName} (${s.coins}/${liveCheck.coinCost})`);
+                }
+                if (liveCheck.missingRelic) {
+                  missingParts.push(tierUi.relicMissingHint);
+                }
+                addToast(tierUi.missingMaterialsToast(missingParts.join(', ')), 'warn');
+                sound.invalidSwap();
+                return;
+              }
+              const materials = { ...s.materials };
+              Object.entries(cfg.cost).forEach(([m, q]) => {
+                materials[m as MaterialId] = Math.max(0, materials[m as MaterialId] - (q ?? 0));
+              });
+              persistSave({
+                ...s,
+                coins: s.coins - liveCheck.coinCost,
+                materials,
+                houseTier: nextTier,
+              });
+              sound.victory();
+              engineRef.current?.spawnFloatingText(s.playerX, s.playerY, `-${liveCheck.coinCost}`, '#ff9e82');
+              addToast(tierUi.upgradedToast(nextTier), 'success');
+              setDialog(null);
+              setScreen('PLAYING');
+            },
+          });
+        } else {
+          lines.push(tierUi.maxTierText);
+        }
+
+        choices.push({
+          label: curV2.choiceClose,
+          onSelect: () => {
+            setDialog(null);
+            setScreen('PLAYING');
+          },
+        });
+
         openDialog({
-          speaker: curV2.houseLv(curSave.house.level),
-          lines: [
-            curLang === 'id'
-              ? `Tekan B (atau tombol Bangun) untuk menata furnitur di halaman atau di dalam rumah!`
-              : 'Press B (or the Build button) to place furniture in your yard or inside your cottage!',
-            `${curV2.houseBuffs}: +${buffs.bonusBrewSeconds}${curT.m3SecUnit} timer · +${buffs.scoreBonusPct}% score.`,
-          ],
+          speaker: tierUi.tierName[tier],
+          role: tierUi.tierBuff[tier],
+          lines,
+          choices,
         });
         return;
       }
@@ -1587,6 +1872,36 @@ export default function App() {
     (result: Match3Result) => {
       if (!result.won) return;
       const curr = saveRef.current;
+
+      if (result.isBoss && result.bossDefeated) {
+        const missingRelic = !curr.relics.includes('brass_hourglass')
+          ? 'brass_hourglass'
+          : !curr.relics.includes('whisk_charm')
+          ? 'whisk_charm'
+          : null;
+        const next: SaveState = {
+          ...curr,
+          coins: curr.coins + BOSS_GUARDIAN_RECIPE.coinReward,
+          relics: missingRelic ? [...curr.relics, missingRelic] : curr.relics,
+          flags: {
+            ...curr.flags,
+            [DUNGEON_FLAGS.bossDefeated]: true,
+            [DUNGEON_FLAGS.blueprintManorT3]: true,
+          },
+        };
+        persistSave(next);
+        engineRef.current?.triggerSealFlash('#ffe885');
+        engineRef.current?.spawnCelebrationBurst(curr.playerX, curr.playerY, '#d18cff', 28);
+        engineRef.current?.spawnFloatingText(
+          curr.playerX,
+          curr.playerY,
+          `+${BOSS_GUARDIAN_RECIPE.coinReward}`,
+          '#ffd859'
+        );
+        addToast(DUNGEON_TEXT[curr.language].bossDefeatedToast, 'success');
+        return;
+      }
+
       const recipe = RECIPES[result.recipeId];
       const alreadyCrafted = curr.craftedRecipes.includes(result.recipeId);
       const craftedRecipes = alreadyCrafted
@@ -1625,10 +1940,12 @@ export default function App() {
 
   const handleCloseMatch3 = useCallback(() => {
     const justBeatClimax =
+      !activeBossMode &&
       activeRecipeId === 'festival_elixir' &&
       saveRef.current.festivalComplete &&
       !saveRef.current.flags.victory_seen;
 
+    setActiveBossMode(null);
     setActiveRecipeId(null);
     if (justBeatClimax) {
       persistSave({
@@ -1639,7 +1956,7 @@ export default function App() {
     } else {
       setScreen('PLAYING');
     }
-  }, [activeRecipeId, persistSave]);
+  }, [activeBossMode, activeRecipeId, persistSave]);
 
   const handleStartNewGame = () => {
     sound.unlock();
@@ -1651,6 +1968,7 @@ export default function App() {
     persistSave(fresh);
     setHasSave(true);
     setBuildMode(false);
+    setActiveBossMode(null);
     setActiveRecipeId(null);
     setDialog(null);
     setScreen('PLAYING');
@@ -1668,9 +1986,19 @@ export default function App() {
     setScreen('PLAYING');
     const bDef =
       loaded.mapScope === 'building_int' ? getBuildingInterior(loaded.activeBuildingId) : null;
+    const dDef =
+      loaded.mapScope === 'dungeon' ? getDungeonRoom(loaded.activeDungeonRoomId) : null;
     showZoneBanner(
-      bDef ? bDef.title[loaded.language] : REGION_NAMES[loaded.language][loaded.zone],
-      bDef ? bDef.subtitle[loaded.language] : ZONE_SUBTITLES[loaded.language][loaded.zone]
+      dDef
+        ? dDef.title[loaded.language]
+        : bDef
+        ? bDef.title[loaded.language]
+        : REGION_NAMES[loaded.language][loaded.zone],
+      dDef
+        ? dDef.subtitle[loaded.language]
+        : bDef
+        ? bDef.subtitle[loaded.language]
+        : ZONE_SUBTITLES[loaded.language][loaded.zone]
     );
   };
 
@@ -1916,10 +2244,11 @@ export default function App() {
         />
       )}
 
-      {/* Timed Match-3 Alchemy Cauldron with live Homestead Buffs! */}
-      {activeRecipe && (screen === 'MATCH3' || (screen === 'PAUSED' && returnToMatch3OnResume)) && (
+      {/* Timed Match-3 Alchemy Cauldron & Boss Altar with live Homestead Buffs! */}
+      {(activeBossMode || activeRecipe) && (screen === 'MATCH3' || (screen === 'PAUSED' && returnToMatch3OnResume)) && (
         <Match3Overlay
-          recipe={activeRecipe}
+          recipe={activeBossMode ? BOSS_GUARDIAN_RECIPE : activeRecipe!}
+          bossMode={activeBossMode ?? undefined}
           relics={save.relics}
           bonusBrewSeconds={houseBuffs.bonusBrewSeconds}
           scoreBonusPct={houseBuffs.scoreBonusPct}

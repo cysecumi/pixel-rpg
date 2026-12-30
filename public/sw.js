@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hearth-mortar-v1';
+const CACHE_NAME = 'hearth-mortar-v2';
 
 const PRECACHE_URLS = [
   '/',
@@ -35,13 +35,17 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-async function staleWhileRevalidate(request) {
+async function staleWhileRevalidate(request, allowOpaque = false) {
   const cache = await caches.open(CACHE_NAME);
   const cached = await cache.match(request);
 
   const networkPromise = fetch(request)
     .then((response) => {
-      if (response && (response.status === 200 || response.type === 'opaque')) {
+      const canCache =
+        response &&
+        !response.redirected &&
+        (response.status === 200 || (allowOpaque && response.type === 'opaque'));
+      if (canCache) {
         cache.put(request, response.clone()).catch(() => undefined);
       }
       return response;
@@ -71,17 +75,20 @@ self.addEventListener('fetch', (event) => {
 
   const isSameOrigin = url.origin === self.location.origin;
 
-  // Never cache large AI Studio reference assets
-  if (isSameOrigin && url.pathname.startsWith('/assets/aistudio/')) {
+  // Never intercept API routes or large AI Studio reference assets
+  if (
+    isSameOrigin &&
+    (url.pathname.startsWith('/api/') || url.pathname.startsWith('/assets/aistudio/'))
+  ) {
     return;
   }
 
-  // Navigation: network-first with fallback to cached /index.html
+  // Navigation: network-first, pass through redirects/non-200 without caching, fallback to cached /index.html only when offline
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response && response.status === 200) {
+          if (response && response.status === 200 && !response.redirected && response.type === 'basic') {
             const copy = response.clone();
             caches
               .open(CACHE_NAME)
@@ -100,12 +107,12 @@ self.addEventListener('fetch', (event) => {
 
   // Google Fonts: stale-while-revalidate
   if (FONT_HOSTS.has(url.hostname)) {
-    event.respondWith(staleWhileRevalidate(request));
+    event.respondWith(staleWhileRevalidate(request, true));
     return;
   }
 
-  // Same-origin build assets: stale-while-revalidate
+  // Same-origin build assets: stale-while-revalidate (strict 200 OK, non-redirected)
   if (isSameOrigin && (STATIC_EXT_RE.test(url.pathname) || url.pathname === '/manifest.webmanifest')) {
-    event.respondWith(staleWhileRevalidate(request));
+    event.respondWith(staleWhileRevalidate(request, false));
   }
 });
