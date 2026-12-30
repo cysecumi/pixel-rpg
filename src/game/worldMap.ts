@@ -354,6 +354,39 @@ function buildOverworld(): WorldMapDef {
   carveRoad(g, 124, 139, 136, 139, 'p', 1); // Sky Rift River bridge guarantee
 
   // =========================================================================
+  // 11. IRONCRAG CITY (Riftbridge Citadel — Sector C, x: 102..152, y: 126..158)
+  // =========================================================================
+  // West Forge Quarter stone base (preserve river x: 127..133)
+  for (let y = 126; y <= 156; y++) {
+    for (let x = 102; x <= 126; x++) {
+      if (g[y]?.[x] && g[y][x] !== 'w' && g[y][x] !== 'o') g[y][x] = 'c';
+    }
+  }
+  // East Crystal Market Quarter stone base (flatten snow/cliff pocket safely)
+  for (let y = 126; y <= 156; y++) {
+    for (let x = 134; x <= 152; x++) {
+      if (g[y]?.[x] && g[y][x] !== 'w' && g[y][x] !== 'o') g[y][x] = 'g';
+    }
+  }
+  // Round Crystal Fountain stone plaza (center 143, 139)
+  for (let y = 132; y <= 147; y++) {
+    for (let x = 136; x <= 150; x++) {
+      if ((x - 143) ** 2 + (y - 139) ** 2 <= 44 && g[y]?.[x] !== 'w') {
+        g[y][x] = 'c';
+      }
+    }
+  }
+  // 3 Walkable Stone Arch Bridge decks ('b') spanning Sky Rift River (x: 127..133)
+  fillRect(g, 126, 131, 9, 3, 'b'); // North bridge
+  fillRect(g, 126, 138, 9, 3, 'b'); // Center bridge (keeps spawn 126,139 walkable!)
+  fillRect(g, 126, 147, 9, 3, 'b'); // South bridge
+  // Keep 4 exits clearly open & walkable (N snow_peaks, S caldera_lake, W frostbloom, E crystal_mine)
+  carveRoad(g, 123, 120, 123, 132, 'p', 1);
+  carveRoad(g, 121, 150, 118, 166, 'p', 1);
+  carveRoad(g, 96, 139, 108, 139, 'p', 1);
+  carveRoad(g, 145, 139, 158, 143, 'c', 1);
+
+  // =========================================================================
   // BUILDINGS (Coordinates auto-shifted to 240×240 continent!)
   // =========================================================================
   const buildings: BuildingDef[] = ([
@@ -396,6 +429,32 @@ function buildOverworld(): WorldMapDef {
     { id: 'stall_r2', regionId: 'royal_city', x: 101, y: 34, w: 3, h: 2, kind: 'market_stall_red' },
     // Deep Forest Ranger Cabin
     { id: 'ranger_cabin', regionId: 'deep_forest', x: 91, y: 59, w: 4, h: 3, kind: 'ranger_cabin' },
+    // Ironcrag City (Riftbridge Citadel — sky_rift_river has 0,0 offset!)
+    // West Forge Quarter (x: 102..120)
+    { id: 'ic_forge_foundry', regionId: 'sky_rift_river', x: 108, y: 131, w: 5, h: 4, kind: 'forge_foundry' },
+    { id: 'ic_west_house_1', regionId: 'sky_rift_river', x: 115, y: 131, w: 4, h: 3, kind: 'half_timber_house_slate' },
+    { id: 'ic_west_house_2', regionId: 'sky_rift_river', x: 108, y: 144, w: 4, h: 3, kind: 'half_timber_house_slate' },
+    { id: 'ic_west_house_3', regionId: 'sky_rift_river', x: 115, y: 144, w: 4, h: 3, kind: 'half_timber_house_slate' },
+    { id: 'ic_tower_nw', regionId: 'sky_rift_river', x: 102, y: 127, w: 3, h: 3, kind: 'bastion_wall_tower' },
+    { id: 'ic_tower_sw', regionId: 'sky_rift_river', x: 102, y: 152, w: 3, h: 3, kind: 'bastion_wall_tower' },
+    { id: 'ic_wall_n1', regionId: 'sky_rift_river', x: 109, y: 127, w: 4, h: 2, kind: 'bastion_wall_tower' },
+    { id: 'ic_wall_n2', regionId: 'sky_rift_river', x: 115, y: 127, w: 4, h: 2, kind: 'bastion_wall_tower' },
+    { id: 'ic_wall_s1', regionId: 'sky_rift_river', x: 109, y: 153, w: 4, h: 2, kind: 'bastion_wall_tower' },
+    // 3 Stone Arch Bridges across Sky Rift River (walkable!)
+    { id: 'ic_bridge_north', regionId: 'sky_rift_river', x: 126, y: 131, w: 9, h: 3, kind: 'stone_arch_bridge' },
+    { id: 'ic_bridge_center', regionId: 'sky_rift_river', x: 126, y: 138, w: 9, h: 3, kind: 'stone_arch_bridge' },
+    { id: 'ic_bridge_south', regionId: 'sky_rift_river', x: 126, y: 147, w: 9, h: 3, kind: 'stone_arch_bridge' },
+    // East Crystal Market Quarter (x: 135..152)
+    { id: 'ic_crystal_fountain', regionId: 'sky_rift_river', x: 142, y: 138, w: 3, h: 3, kind: 'crystal_fountain' },
+    { id: 'ic_stall_1', regionId: 'sky_rift_river', x: 137, y: 134, w: 3, h: 2, kind: 'market_stall_blue' },
+    { id: 'ic_stall_2', regionId: 'sky_rift_river', x: 147, y: 134, w: 3, h: 2, kind: 'market_stall_red' },
+    { id: 'ic_stall_3', regionId: 'sky_rift_river', x: 137, y: 143, w: 3, h: 2, kind: 'market_stall_gold' },
+    { id: 'ic_stall_4', regionId: 'sky_rift_river', x: 147, y: 143, w: 3, h: 2, kind: 'market_stall_blue' },
+    { id: 'ic_east_house_1', regionId: 'sky_rift_river', x: 137, y: 128, w: 4, h: 3, kind: 'half_timber_house_terracotta' },
+    { id: 'ic_east_house_2', regionId: 'sky_rift_river', x: 145, y: 128, w: 4, h: 3, kind: 'half_timber_house_terracotta' },
+    { id: 'ic_east_house_3', regionId: 'sky_rift_river', x: 137, y: 151, w: 4, h: 3, kind: 'half_timber_house_terracotta' },
+    { id: 'ic_east_house_4', regionId: 'sky_rift_river', x: 145, y: 151, w: 4, h: 3, kind: 'half_timber_house_terracotta' },
+    { id: 'ic_wagon_1', regionId: 'sky_rift_river', x: 142, y: 147, w: 3, h: 2, kind: 'merchant_wagon' },
   ] as BuildingDef[]).map((b) => ({ ...b, ...shiftCoord(b.regionId, b.x, b.y) }));
 
   // =========================================================================
@@ -544,6 +603,19 @@ function buildOverworld(): WorldMapDef {
     { id: 'am_l1', regionId: 'amethyst_ridge', x: 62, y: 46 },
     { id: 'sp_l1', regionId: 'snow_peaks', x: 82, y: 100 },
     { id: 'sr_l1', regionId: 'sky_rift_river', x: 125, y: 138 },
+    // Ironcrag City street & bridge lanterns
+    { id: 'ic_l1', regionId: 'sky_rift_river', x: 113, y: 136 },
+    { id: 'ic_l2', regionId: 'sky_rift_river', x: 120, y: 141 },
+    { id: 'ic_l3', regionId: 'sky_rift_river', x: 122, y: 131 },
+    { id: 'ic_l4', regionId: 'sky_rift_river', x: 135, y: 131 },
+    { id: 'ic_l5', regionId: 'sky_rift_river', x: 135, y: 138 },
+    { id: 'ic_l6', regionId: 'sky_rift_river', x: 135, y: 147 },
+    { id: 'ic_l7', regionId: 'sky_rift_river', x: 140, y: 137 },
+    { id: 'ic_l8', regionId: 'sky_rift_river', x: 146, y: 137 },
+    { id: 'ic_l9', regionId: 'sky_rift_river', x: 140, y: 142 },
+    { id: 'ic_l10', regionId: 'sky_rift_river', x: 146, y: 142 },
+    { id: 'ic_l11', regionId: 'sky_rift_river', x: 150, y: 138 },
+    { id: 'ic_l12', regionId: 'sky_rift_river', x: 150, y: 141 },
     { id: 'cl_l1', regionId: 'caldera_lake', x: 117, y: 175 },
     { id: 'fg_l1', regionId: 'frostbloom_glade', x: 27, y: 106 },
     { id: 'si_l1', regionId: 'secret_isles', x: 187, y: 30 },
@@ -650,6 +722,7 @@ function buildOverworld(): WorldMapDef {
     { id: 'ws_amethyst_ridge', regionId: 'amethyst_ridge', x: 62, y: 47, spawnX: 64, spawnY: 48 },
     { id: 'ws_snow_peaks', regionId: 'snow_peaks', x: 82, y: 101, spawnX: 84, spawnY: 102 },
     { id: 'ws_sky_rift_river', regionId: 'sky_rift_river', x: 124, y: 138, spawnX: 126, spawnY: 139 },
+    { id: 'ws_ironcrag_city', regionId: 'sky_rift_river', x: 141, y: 141, spawnX: 141, spawnY: 142 },
     { id: 'ws_caldera_lake', regionId: 'caldera_lake', x: 116, y: 176, spawnX: 118, spawnY: 177 },
     { id: 'ws_frostbloom_glade', regionId: 'frostbloom_glade', x: 26, y: 107, spawnX: 28, spawnY: 108 },
     { id: 'ws_secret_isles', regionId: 'secret_isles', x: 186, y: 30, spawnX: 188, spawnY: 31 },
@@ -755,7 +828,25 @@ function buildOverworld(): WorldMapDef {
       y: 137,
       kind: 'signpost',
       label: 'Read Sign',
-      signText: ['Sky Rift River — Azure gorge bridge linking Ironcrag West & Crystal Mine East.'],
+      signText: ['Sky Rift River — Ironcrag City (Riftbridge Citadel). West: Forge Quarter · East: Crystal Market Quarter.'],
+    },
+    {
+      id: 'ic_sign_forge',
+      regionId: 'sky_rift_river',
+      x: 118,
+      y: 137,
+      kind: 'signpost',
+      label: 'Forge Quarter',
+      signText: ['Forge Quarter — Stone foundry & watchtowers. Ask Torin about Tier 2/3 house upgrade materials!'],
+    },
+    {
+      id: 'ic_sign_market',
+      regionId: 'sky_rift_river',
+      x: 136,
+      y: 137,
+      kind: 'signpost',
+      label: 'Crystal Market Quarter',
+      signText: ['Crystal Market Quarter — Fountain plaza & eastern road to Crystal Mine / Sunken Alchemy Ruin!'],
     },
   ];
 
@@ -1016,6 +1107,33 @@ function buildOverworld(): WorldMapDef {
         { startHour: 6, endHour: 14, regionId: 'sunlit_harbor', x: 96, y: 86, activity: 'working', wanderRadius: 2.0 },
         { startHour: 15, endHour: 20, regionId: 'sunlit_harbor', x: 129, y: 83, activity: 'wandering', wanderRadius: 2.5 },
         { startHour: 21, endHour: 5, regionId: 'sunlit_harbor', x: 96, y: 86, activity: 'idle', wanderRadius: 1.4 },
+      ],
+    },
+    // Static lightweight NPCs in Ironcrag City (0,0 offset on sky_rift_river!)
+    {
+      id: 'smith_torin',
+      name: 'Torin',
+      role: 'Ironcrag Blacksmith',
+      x: 111,
+      y: 136,
+      sprite: 'smith',
+      isCitizen: true,
+      favoriteGifts: ['ember_spice', 'bread'],
+      schedule: [
+        { startHour: 0, endHour: 23, regionId: 'sky_rift_river', x: 111, y: 136, activity: 'idle', wanderRadius: 0.9 },
+      ],
+    },
+    {
+      id: 'merchant_selene',
+      name: 'Selene',
+      role: 'Crystal Merchant',
+      x: 145,
+      y: 140,
+      sprite: 'merchant',
+      isCitizen: true,
+      favoriteGifts: ['river_crystal', 'star_blossom'],
+      schedule: [
+        { startHour: 0, endHour: 23, regionId: 'sky_rift_river', x: 145, y: 140, activity: 'idle', wanderRadius: 0.9 },
       ],
     },
   ];

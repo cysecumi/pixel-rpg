@@ -49,6 +49,7 @@ import {
   getNpcRumor,
   HOUSE_TIER_UI,
   INGREDIENT_TEXT,
+  IRONCRAG_UI,
   LANGUAGE_META,
   LANGUAGE_ORDER,
   MATERIAL_TEXT,
@@ -451,8 +452,10 @@ export default function App() {
   }, [addToast, persistSave]);
 
   const handleFastTravel = useCallback(
-    (regionId: RegionId) => {
-      const ws = WORLD_MAP.waystones.find((w) => w.regionId === regionId);
+    (regionId: RegionId, waystoneId?: string) => {
+      const ws =
+        (waystoneId ? WORLD_MAP.waystones.find((w) => w.id === waystoneId) : undefined) ??
+        WORLD_MAP.waystones.find((w) => w.regionId === regionId);
       if (!ws) return;
       const curr = saveRef.current;
       sound.warp();
@@ -468,7 +471,11 @@ export default function App() {
       });
       setBuildMode(false);
       setScreen('PLAYING');
-      showZoneBanner(REGION_NAMES[curr.language][regionId], ZONE_SUBTITLES[curr.language][regionId]);
+      if (ws.id === 'ws_ironcrag_city') {
+        showZoneBanner(IRONCRAG_UI[curr.language].cityName, IRONCRAG_UI[curr.language].citySubtitle);
+      } else {
+        showZoneBanner(REGION_NAMES[curr.language][regionId], ZONE_SUBTITLES[curr.language][regionId]);
+      }
     },
     [persistSave, showZoneBanner]
   );

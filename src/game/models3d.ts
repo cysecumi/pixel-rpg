@@ -401,11 +401,31 @@ export function buildBuilding3D(b: BuildingDef, houseLevel: 1 | 2 | 3 = 1): THRE
     }
 
     case 'stone_arch_bridge': {
-      return buildStoneArchBridge3D();
+      const br = buildStoneArchBridge3D();
+      if (b.w && b.w > 4) {
+        br.scale.set(b.w / 3.6, 1, Math.max(1, (b.h ?? 3) / 3));
+      }
+      return br;
     }
 
     case 'cathedral_facade': {
       return buildCathedralFacade3D();
+    }
+
+    case 'forge_foundry': {
+      return buildForgeFoundry3D();
+    }
+
+    case 'crystal_fountain': {
+      return buildCrystalFountain3D();
+    }
+
+    case 'bastion_wall_tower': {
+      return buildBastionWallTower3D(b.w ?? 3, b.h ?? 3);
+    }
+
+    case 'merchant_wagon': {
+      return buildMerchantWagon3D();
     }
   }
   return g;
@@ -560,6 +580,117 @@ export function buildMerchantWagon3D(): THREE.Group {
     0.7,
     3.0
   );
+  return g;
+}
+
+export function buildForgeFoundry3D(): THREE.Group {
+  const g = new THREE.Group();
+  const stone = sharedMats.std('#6e7378');
+  const darkStone = sharedMats.std('#474c52');
+  const darkWood = sharedMats.std('#402c1e');
+  const iron = sharedMats.std('#2b3036');
+  const fireMat = sharedMats.glow('forge_fire', '#ffcf66', '#ff5a14', 1.5);
+  const smokeMat = sharedMats.std('#b8bec4');
+
+  // Foundation plinth & main masonry hall
+  addBox(g, 4.7, 0.4, 3.7, 0, 0, 0, darkStone);
+  addBox(g, 4.4, 2.5, 3.4, 0, 0.4, 0, stone);
+  // Corner stone buttresses
+  for (const sx of [-2.15, 2.15]) {
+    for (const sz of [-1.65, 1.65]) {
+      addBox(g, 0.42, 2.6, 0.42, sx, 0.4, sz, darkStone);
+    }
+  }
+  // Dark slate gable roof
+  addGableRoof(g, 4.8, 1.75, 3.9, 2.9, '#2f3d4f', '#1f2833');
+  // Open stone forge hearth alcove with warm orange fire glow
+  addBox(g, 1.9, 1.5, 0.55, -0.55, 0.4, 1.75, darkStone);
+  tagGlow(addBox(g, 1.25, 0.95, 0.22, -0.55, 0.55, 1.96, fireMat), 1.0, 2.6);
+  // Side wooden door & warm forge window
+  addBox(g, 0.85, 1.55, 0.16, 1.35, 0.4, 1.72, darkWood);
+  tagGlow(addBox(g, 0.72, 0.62, 0.16, 1.35, 2.05, 1.72, fireMat), 0.55, 2.1);
+  // Iron anvil outside the hearth
+  addBox(g, 0.55, 0.24, 0.36, -0.55, 0, 2.28, iron);
+  addBox(g, 0.38, 0.28, 0.26, -0.55, 0.24, 2.28, iron);
+  addBox(g, 0.72, 0.18, 0.34, -0.55, 0.52, 2.28, sharedMats.std('#49515c'));
+  // Tall stone chimney stack with stepped voxel smoke puffs
+  addBox(g, 1.05, 3.2, 1.05, -1.55, 2.8, -0.95, darkStone);
+  addBox(g, 1.22, 0.22, 1.22, -1.55, 5.95, -0.95, stone);
+  addBox(g, 0.65, 0.48, 0.65, -1.5, 6.3, -0.9, smokeMat);
+  addBox(g, 0.52, 0.42, 0.52, -1.25, 6.85, -1.05, smokeMat);
+  return g;
+}
+
+export function buildCrystalFountain3D(): THREE.Group {
+  const g = new THREE.Group();
+  const stone = sharedMats.std('#a5adb5');
+  const darkStone = sharedMats.std('#66707a');
+  const water = sharedMats.glow('fountain_water', '#78e6ff', '#26a3d4', 0.5);
+  const cryMat = sharedMats.glow('fountain_crystal', '#c4ffff', '#00ccff', 1.4);
+
+  // Round stepped voxel stone basin
+  addBox(g, 2.85, 0.26, 2.15, 0, 0, 0, darkStone);
+  addBox(g, 2.15, 0.26, 2.85, 0, 0, 0, darkStone);
+  addBox(g, 2.55, 0.42, 1.95, 0, 0.26, 0, stone);
+  addBox(g, 1.95, 0.42, 2.55, 0, 0.26, 0, stone);
+  // Shimmering basin water
+  tagGlow(addBox(g, 2.15, 0.14, 1.55, 0, 0.56, 0, water), 0.5, 1.6);
+  tagGlow(addBox(g, 1.55, 0.14, 2.15, 0, 0.56, 0, water), 0.5, 1.6);
+  // Center pedestal + glowing cyan crystal spire cluster
+  addBox(g, 0.85, 0.82, 0.85, 0, 0.62, 0, stone);
+  addBox(g, 0.98, 0.18, 0.98, 0, 1.38, 0, darkStone);
+  const mainSpire = addBox(g, 0.46, 1.45, 0.46, 0, 1.56, 0, cryMat);
+  mainSpire.rotation.y = Math.PI / 4;
+  tagGlow(mainSpire, 1.1, 2.8);
+  const sideA = addBox(g, 0.28, 0.82, 0.28, -0.34, 1.5, 0.22, cryMat);
+  sideA.rotation.z = 0.28;
+  tagGlow(sideA, 0.9, 2.3);
+  const sideB = addBox(g, 0.26, 0.72, 0.26, 0.34, 1.5, -0.18, cryMat);
+  sideB.rotation.z = -0.26;
+  tagGlow(sideB, 0.9, 2.3);
+  return g;
+}
+
+export function buildBastionWallTower3D(w = 3, d = 3): THREE.Group {
+  const g = new THREE.Group();
+  const stone = sharedMats.std('#7d848c');
+  const darkStone = sharedMats.std('#525861');
+  const cap = sharedMats.std('#9ca5b0');
+  const isTower = w >= 2.8 && d >= 2.8;
+
+  if (isTower) {
+    // Corner watchtower with battlements & dark slate cap
+    addBox(g, w - 0.1, 0.45, d - 0.1, 0, 0, 0, darkStone);
+    addBox(g, w - 0.28, 3.6, d - 0.28, 0, 0.45, 0, stone);
+    addBox(g, w - 0.05, 0.28, d - 0.05, 0, 4.05, 0, cap);
+    // Corner merlons (crenellations)
+    const mx = (w - 0.52) / 2;
+    const mz = (d - 0.52) / 2;
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        addBox(g, 0.48, 0.46, 0.48, sx * mx, 4.33, sz * mz, darkStone);
+      }
+    }
+    // Watchtower lantern glow & dark slate pyramidal spire
+    tagGlow(
+      addBox(g, 0.34, 0.44, 0.16, 0, 2.8, d / 2 - 0.1, sharedMats.glow('tower_slit', '#ffe59c', '#ffaa28', 0.5)),
+      0.35,
+      2.2
+    );
+    addVoxelSpire(g, w * 0.92, 1.85, 3, 0, 4.33, 0, sharedMats.std('#2d3f54'));
+  } else {
+    // Curtain wall segment with walkway parapet & crenellations
+    addBox(g, w, 0.4, d, 0, 0, 0, darkStone);
+    addBox(g, w - 0.06, 2.15, d - 0.12, 0, 0.4, 0, stone);
+    addBox(g, w, 0.22, d, 0, 2.55, 0, cap);
+    const merlonCount = Math.max(2, Math.floor(w));
+    const step = w / merlonCount;
+    for (let i = 0; i < merlonCount; i++) {
+      const cx = -w / 2 + step * (i + 0.5);
+      addBox(g, step * 0.58, 0.42, 0.42, cx, 2.77, d * 0.28, darkStone);
+      addBox(g, step * 0.58, 0.42, 0.42, cx, 2.77, -d * 0.28, darkStone);
+    }
+  }
   return g;
 }
 

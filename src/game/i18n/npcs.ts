@@ -19,6 +19,8 @@ export const NPC_ROLES: Record<Language, Record<string, string>> = {
     shrine_hana: 'Penjaga Sakura',
     merchant_marco: 'Pedagang Keliling',
     shrine_elder: 'Tuan Rumah Panen',
+    smith_torin: 'Pandai Besi Ironcrag',
+    merchant_selene: 'Pedagang Kristal',
   },
   en: {
     elder_rowan: 'Village Keeper',
@@ -36,6 +38,8 @@ export const NPC_ROLES: Record<Language, Record<string, string>> = {
     shrine_hana: 'Shrine Keeper',
     merchant_marco: 'Traveling Merchant',
     shrine_elder: 'Harvest Host',
+    smith_torin: 'Ironcrag Blacksmith',
+    merchant_selene: 'Crystal Merchant',
   },
   'ja-ro': {
     elder_rowan: 'Mura no Chōrou',
@@ -53,6 +57,8 @@ export const NPC_ROLES: Record<Language, Record<string, string>> = {
     shrine_hana: 'Sakura no Miko',
     merchant_marco: 'Tabi no Shounin',
     shrine_elder: 'Matsuri no Shisai',
+    smith_torin: 'Ironcrag no Kajiya',
+    merchant_selene: 'Suishou no Shounin',
   },
 };
 
@@ -499,6 +505,52 @@ export function getLocalizedNpcDialog(
           : [
               'Fair south winds across Sunlit Harbor! Our sailboats rock gently along the timber piers.',
               'Once night falls, the Lighthouse beam sweeps out across the bay to guide travelers home.',
+            ],
+    };
+  }
+
+  if (npc.id === 'smith_torin') {
+    return {
+      lines:
+        lang === 'id'
+          ? [
+              'Selamat datang di Forge Quarter, Ironcrag City! Api tungku kami tak pernah padam menempah engsel besi.',
+              'Untuk upgrade rumah ke Tier 2 butuh Kayu, Batu & Tanah Liat. Untuk Tier 3, siapkan juga Pecahan Kaca & Engsel Besi!',
+              'Kalau butuh Blueprint Manor Tier 3, seberangi jembatan ke timur menuju Tambang Kristal dan masuki Sunken Alchemy Ruin!',
+            ]
+          : lang === 'ja-ro'
+          ? [
+              'Ironcrag City no Forge Quarter e youkoso! Koko no kajiya wa mainichi tetsu no hinji wo kitte iru zo.',
+              'Ie no Tier 2 ni wa Ki・Ishi・Nendo, Tier 3 ni wa Glass to Iron Hinge mo hitsuyou da!',
+              'Tier 3 no Sekkeizu ga hoshikereba, higashi no Suishou Kouzan ni aru Shizunda Renkin Iseki e ike!',
+            ]
+          : [
+              'Welcome to Ironcrag City’s Forge Quarter! Our foundry never cools while forging iron hinges.',
+              'Tier 2 cottage upgrades need Wood, Stone & Clay. Tier 3 Manor also calls for Glass Shards & Iron Hinges!',
+              'Seeking the Tier 3 Manor Blueprint? Cross east into Crystal Mine and enter the Sunken Alchemy Ruin!',
+            ],
+    };
+  }
+
+  if (npc.id === 'merchant_selene') {
+    return {
+      lines:
+        lang === 'id'
+          ? [
+              'Air mancur kristal sian ini menandai pusat Crystal Market Quarter di Ironcrag City.',
+              'Gerbang ungu Sunken Alchemy Ruin ada di timur (Tambang Kristal). Siapkan banyak Kristal Sungai sebelum melawan Stone Guardian Golem!',
+              'Golem itu lemah 2× terhadap Kristal Sungai — kalahkan dia untuk membuka 2 peti harta & Blueprint Manor Tier 3.',
+            ]
+          : lang === 'ja-ro'
+          ? [
+              'Kono aoi suishou no funsui ga Crystal Market Quarter no shirushi da yo.',
+              'Higashi no Suishou Kouzan ni Shizunda Renkin Iseki no mon ga aru. Stone Guardian Golem ni wa Kawa no Suishou ga 2× kiku zo!',
+              'Taosu to takarabako 2ko to Tier 3 Yashiki no Sekkeizu ga te ni hairu!',
+            ]
+          : [
+              'This cyan crystal fountain marks the heart of Ironcrag City’s Crystal Market Quarter.',
+              'The purple portal to Sunken Alchemy Ruin lies east in Crystal Mine. Bring River Crystals for the Stone Guardian Golem!',
+              'Its weakness is River Crystal (2× damage) — defeat it to unlock both chests & the Tier 3 Manor Blueprint.',
             ],
     };
   }

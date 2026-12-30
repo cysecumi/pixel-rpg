@@ -24,7 +24,7 @@ import {
 import { sound } from '../game/audio';
 import { getNpcScheduleTarget } from '../game/data';
 import { DUNGEON_ENTRANCE, DUNGEON_TEXT } from '../game/dungeonData';
-import { NPC_ROLES, RECIPE_TEXT, REGION_NAMES, SECTOR_TEXT, V3_UI } from '../game/i18n';
+import { IRONCRAG_UI, NPC_ROLES, RECIPE_TEXT, REGION_NAMES, SECTOR_TEXT, V3_UI } from '../game/i18n';
 import type { Language, MapMarker, MapMarkerIcon, RegionId, SaveState, SectorId } from '../game/types';
 import {
   CONTINENT_FERRY_DOCKS,
@@ -42,7 +42,7 @@ const SECTOR_LABEL_ANCHORS: Record<SectorId, { x: number; y: number }> = {
   sector_amethyst: { x: 112, y: 42 },
   sector_archipelago: { x: 204, y: 26 },
   sector_frostbloom: { x: 28, y: 102 },
-  sector_highlands: { x: 132, y: 118 },
+  sector_highlands: { x: 132, y: 110 },
   sector_amberwood: { x: 40, y: 190 },
   sector_heartland: { x: 140, y: 214 },
 };
@@ -214,7 +214,7 @@ export function WorldMapModal({
   onClose,
 }: {
   save: SaveState;
-  onFastTravel: (regionId: RegionId) => void;
+  onFastTravel: (regionId: RegionId, waystoneId?: string) => void;
   onUpdateSave: (next: SaveState) => void;
   onClose: () => void;
 }) {
@@ -504,12 +504,30 @@ export function WorldMapModal({
                   );
                 })}
 
+                {/* Ironcrag City Landmark Label (clearly separated from Dungeon Portal at 179,139) */}
+                <div
+                  className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 px-1.5 py-0.5 bg-[#2e3845]/92 text-[#c4f2ff] text-[9px] font-bold tracking-tight whitespace-nowrap border border-[#7ad9f5]/80 z-20"
+                  style={{
+                    left: `${(126 / CONTINENT_W) * 100}%`,
+                    top: `${(123 / CONTINENT_H) * 100}%`,
+                  }}
+                >
+                  {IRONCRAG_UI[lang].cityName}
+                </div>
+
                 {/* Waystone Markers */}
                 {WORLD_MAP.waystones.map((ws) => {
                   const unlocked = save.unlockedWaystones.includes(ws.regionId);
                   const isSelected = selectedRegion === ws.regionId;
-                  const isHere = save.mapScope === 'overworld' && save.zone === ws.regionId;
-                  const regionName = REGION_NAMES[lang][ws.regionId] ?? ws.regionId;
+                  const isHere =
+                    save.mapScope === 'overworld' &&
+                    save.zone === ws.regionId &&
+                    (ws.id !== 'ws_ironcrag_city' ||
+                      Math.hypot(playerPos.x - ws.spawnX, playerPos.y - ws.spawnY) < 6);
+                  const regionName =
+                    ws.id === 'ws_ironcrag_city'
+                      ? IRONCRAG_UI[lang].waystoneLabel
+                      : REGION_NAMES[lang][ws.regionId] ?? ws.regionId;
                   return (
                     <button
                       key={ws.id}
@@ -522,7 +540,7 @@ export function WorldMapModal({
                       }}
                       onDoubleClick={(e) => {
                         e.stopPropagation();
-                        if (unlocked && !isHere) onFastTravel(ws.regionId);
+                        if (unlocked && !isHere) onFastTravel(ws.regionId, ws.id);
                       }}
                       className={`absolute -translate-x-1/2 -translate-y-1/2 w-4 h-4 sm:w-5 sm:h-5 flex items-center justify-center border cursor-pointer transition-transform ${
                         isHere
@@ -754,9 +772,16 @@ export function WorldMapModal({
               {tab === 'waystones' &&
                 WORLD_MAP.waystones.map((ws) => {
                   const unlocked = save.unlockedWaystones.includes(ws.regionId);
-                  const isHere = save.mapScope === 'overworld' && save.zone === ws.regionId;
+                  const isHere =
+                    save.mapScope === 'overworld' &&
+                    save.zone === ws.regionId &&
+                    (ws.id !== 'ws_ironcrag_city' ||
+                      Math.hypot(playerPos.x - ws.spawnX, playerPos.y - ws.spawnY) < 6);
                   const sec = getSectorByRegion(ws.regionId);
-                  const regionName = REGION_NAMES[lang][ws.regionId] ?? ws.regionId;
+                  const regionName =
+                    ws.id === 'ws_ironcrag_city'
+                      ? IRONCRAG_UI[lang].waystoneLabel
+                      : REGION_NAMES[lang][ws.regionId] ?? ws.regionId;
 
                   return (
                     <div
@@ -783,7 +808,7 @@ export function WorldMapModal({
                         disabled={!unlocked || isHere}
                         onClick={(e) => {
                           e.stopPropagation();
-                          onFastTravel(ws.regionId);
+                          onFastTravel(ws.regionId, ws.id);
                         }}
                         className={`pixel-btn shrink-0 px-2.5 py-1 text-xs font-bold whitespace-nowrap cursor-pointer ${
                           isHere

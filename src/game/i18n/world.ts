@@ -16,7 +16,7 @@ export const ZONE_SUBTITLES: Record<Language, Record<RegionId, string>> = {
     sakura_springs: 'Hutan Sakura & Pemandian Air Panas',
     amethyst_ridge: 'Dataran Ungu Mistis & Kuil Rune',
     snow_peaks: 'Puncak Salju & Tebing Dataran Tinggi',
-    sky_rift_river: 'Sungai Celah Biru & Jembatan Kayu',
+    sky_rift_river: 'Ironcrag City · Jembatan Batu & Pasar Kristal',
     caldera_lake: 'Danau Kawah Selatan & Perlintasan',
     frostbloom_glade: 'Tundra Kristal Cyan & Mata Air Es',
     secret_isles: 'Kepulauan Rahasia Timur Laut',
@@ -36,7 +36,7 @@ export const ZONE_SUBTITLES: Record<Language, Record<RegionId, string>> = {
     sakura_springs: 'Cherry Blossoms & Hot Springs',
     amethyst_ridge: 'Violet Moors & Rune Terrace',
     snow_peaks: 'Frozen Ridges & Alpine Pass',
-    sky_rift_river: 'Azure Gorge & Wooden Crossing',
+    sky_rift_river: 'Ironcrag City · Riftbridge Citadel',
     caldera_lake: 'Highland Basin & Crater Crossing',
     frostbloom_glade: 'Cyan Tundra & Crystal Springs',
     secret_isles: 'Northeast Isles & Ancient Relics',
@@ -56,7 +56,7 @@ export const ZONE_SUBTITLES: Record<Language, Record<RegionId, string>> = {
     sakura_springs: 'Sakura no Mori to Onsen',
     amethyst_ridge: 'Murasaki no Kogen to Iseki',
     snow_peaks: 'Yuki no Mine to Kooru Michi',
-    sky_rift_river: 'Aoi Tanigawa to Ki no Hashi',
+    sky_rift_river: 'Ironcrag City · Ishi no Hashi to Ichiba',
     caldera_lake: 'Kazan-ko to Minami no Hashi',
     frostbloom_glade: 'Koori no Mori to Suishou Izumi',
     secret_isles: 'Higashi-kita no Himitsu-tou',
@@ -249,7 +249,16 @@ export const SIGN_TEXTS: Record<Language, Record<string, string[]>> = {
       'Frostbloom Glade: Tundra kristal sian yang menghubungkan Amberwood (Selatan) dan Amethyst North (Utara).',
     ],
     sr_signpost: [
-      'Sungai Celah Langit: Jembatan kayu melintasi jurang biru antara Puncak Salju & Tambang Kristal.',
+      'Sungai Celah Langit — Ironcrag City (Riftbridge Citadel):',
+      'Barat: Forge Quarter · Timur: Crystal Market Quarter & jalan ke Tambang Kristal / Reruntuhan Alkimia.',
+    ],
+    ic_sign_forge: [
+      'Forge Quarter (Distrik Tempa Ironcrag)',
+      'Bengkel tempa batu & menara jaga barat. Tanya Pandai Besi Torin soal material upgrade rumah Tier 2/3!',
+    ],
+    ic_sign_market: [
+      'Crystal Market Quarter (Alun-Alun Kristal)',
+      'Air mancur kristal sian & pasar dataran tinggi. Lanjut ke timur menuju Tambang Kristal & Sunken Alchemy Ruin!',
     ],
   },
   en: {
@@ -286,7 +295,16 @@ export const SIGN_TEXTS: Record<Language, Record<string, string[]>> = {
       'Frostbloom Glade: Cyan ice springs & alpine route connecting Amberwood (S) and Amethyst North (N).',
     ],
     sr_signpost: [
-      'Sky Rift River: Azure gorge bridge linking Ironcrag West & Crystal Mine East.',
+      'Sky Rift River — Ironcrag City (Riftbridge Citadel):',
+      'West: Forge Quarter · East: Crystal Market Quarter & road to Crystal Mine / Sunken Alchemy Ruin.',
+    ],
+    ic_sign_forge: [
+      'Forge Quarter (Ironcrag West)',
+      'Stone forge foundry & watchtowers. Ask Blacksmith Torin about Tier 2/3 house upgrade materials!',
+    ],
+    ic_sign_market: [
+      'Crystal Market Quarter (Ironcrag East)',
+      'Cyan crystal fountain plaza & alpine market. Head east toward Crystal Mine & Sunken Alchemy Ruin!',
     ],
   },
   'ja-ro': {
@@ -323,8 +341,50 @@ export const SIGN_TEXTS: Record<Language, Record<string, string[]>> = {
       'Frostbloom no Mori: Minami no Kouyou no Mori to kita no Murasaki Kogen wo musubu koori no michi.',
     ],
     sr_signpost: [
-      'Tenkawa no Kawa: Nishi no yuki-yama to higashi no Suishou Kouzan wo musubu ki no hashi.',
+      'Tenkawa no Kawa — Ironcrag City (Riftbridge Citadel):',
+      'Nishi: Forge Quarter · Higashi: Crystal Market Quarter & Suishou Kouzan / Iseki e.',
     ],
+    ic_sign_forge: [
+      'Forge Quarter (Kajiya-gai)',
+      'Ishi no kajiya to mihari-tou. Kajiya Torin ni ie no kaichiku zairyou wo kikou!',
+    ],
+    ic_sign_market: [
+      'Crystal Market Quarter (Suishou Ichiba)',
+      'Aoi suishou no funsui hiroba. Higashi ni susumu to Suishou Kouzan to Shizunda Renkin Iseki da!',
+    ],
+  },
+};
+
+export const IRONCRAG_UI: Record<
+  Language,
+  {
+    cityName: string;
+    citySubtitle: string;
+    forgeQuarter: string;
+    marketQuarter: string;
+    waystoneLabel: string;
+  }
+> = {
+  id: {
+    cityName: 'Ironcrag City',
+    citySubtitle: 'Riftbridge Citadel — Forge & Crystal Market',
+    forgeQuarter: 'Forge Quarter',
+    marketQuarter: 'Crystal Market Quarter',
+    waystoneLabel: 'Ironcrag City (Pasar Kristal)',
+  },
+  en: {
+    cityName: 'Ironcrag City',
+    citySubtitle: 'Riftbridge Citadel — Forge & Crystal Market',
+    forgeQuarter: 'Forge Quarter',
+    marketQuarter: 'Crystal Market Quarter',
+    waystoneLabel: 'Ironcrag City (Crystal Plaza)',
+  },
+  'ja-ro': {
+    cityName: 'Ironcrag City',
+    citySubtitle: 'Riftbridge Citadel — Kajiya & Suishou Ichiba',
+    forgeQuarter: 'Forge Quarter',
+    marketQuarter: 'Crystal Market Quarter',
+    waystoneLabel: 'Ironcrag City (Suishou Hiroba)',
   },
 };
 

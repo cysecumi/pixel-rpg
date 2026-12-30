@@ -56,6 +56,7 @@ import {
   CITY_SHOP_UI,
   FURNITURE_TEXT,
   INGREDIENT_TEXT,
+  IRONCRAG_UI,
   LANGUAGE_META,
   LANGUAGE_ORDER,
   MATERIAL_TEXT,
@@ -1486,7 +1487,7 @@ export function FastTravelModal({
   onClose,
 }: {
   save: SaveState;
-  onTravel: (regionId: RegionId) => void;
+  onTravel: (regionId: RegionId, waystoneId?: string) => void;
   onClose: () => void;
 }) {
   const lang = save.language;
@@ -1519,9 +1520,16 @@ export function FastTravelModal({
         <div className="overflow-y-auto pr-1 mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
           {WORLD_MAP.waystones.map((ws) => {
             const unlocked = save.unlockedWaystones.includes(ws.regionId);
-            const isHere = save.mapScope === 'overworld' && save.zone === ws.regionId;
+            const isHere =
+              save.mapScope === 'overworld' &&
+              save.zone === ws.regionId &&
+              (ws.id !== 'ws_ironcrag_city' ||
+                Math.hypot(save.playerX - ws.spawnX, save.playerY - ws.spawnY) < 6);
             const hasMerchant = save.merchant?.active && save.merchant.regionId === ws.regionId;
-            const regionName = REGION_NAMES[lang][ws.regionId] ?? ws.regionId;
+            const regionName =
+              ws.id === 'ws_ironcrag_city'
+                ? IRONCRAG_UI[lang].waystoneLabel
+                : REGION_NAMES[lang][ws.regionId] ?? ws.regionId;
 
             return (
               <div
@@ -1560,7 +1568,7 @@ export function FastTravelModal({
                 <button
                   type="button"
                   disabled={!unlocked || isHere}
-                  onClick={() => onTravel(ws.regionId)}
+                  onClick={() => onTravel(ws.regionId, ws.id)}
                   className={`pixel-btn px-3 py-1.5 text-xs font-bold cursor-pointer ${
                     isHere
                       ? 'bg-[#b9d9c8] text-[#1c4d32]'

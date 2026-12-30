@@ -482,7 +482,11 @@ export interface BuildingDef {
     | 'half_timber_house_terracotta'
     | 'half_timber_house_slate'
     | 'stone_arch_bridge'
-    | 'cathedral_facade';
+    | 'cathedral_facade'
+    | 'forge_foundry'
+    | 'crystal_fountain'
+    | 'bastion_wall_tower'
+    | 'merchant_wagon';
 }
 
 export interface NpcDef {
