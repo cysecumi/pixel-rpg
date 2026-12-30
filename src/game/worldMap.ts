@@ -387,6 +387,66 @@ function buildOverworld(): WorldMapDef {
   carveRoad(g, 145, 139, 158, 143, 'c', 1);
 
   // =========================================================================
+  // 12. ORGANIC TRANSITION & FLORA EAST OF OLD MILL CREEK (x: 173..205, y: 197..221)
+  // Breaks up the straight rectangular sand edge (x>=174, y>=202) without touching roads,
+  // windmill/sluice pickups (x<=171), harbor piers (y>=222), or Ironcrag / Crystal Mine paths.
+  // =========================================================================
+  for (let y = 199; y <= 221; y++) {
+    for (let x = 173; x <= 205; x++) {
+      const cur = g[y]?.[x];
+      if (cur !== 's' && cur !== '.' && cur !== ',') continue;
+      // Keep north-east road corridor (y <= 200) and shoreline pier rim (y >= 221) open
+      if (y <= 200) continue;
+
+      // Smooth organic boundary shifting the straight (x=174, y=202) corner into wavy dunes/meadow
+      const waveX = Math.round(
+        Math.sin(y * 0.43) * 2.4 + Math.cos(y * 0.91 + 0.7) * 1.4
+      );
+      const waveY = Math.round(
+        Math.sin(x * 0.37) * 2.0 + Math.cos(x * 0.83 + 1.3) * 1.2
+      );
+      const sandWest = 175 + waveX;
+      const sandNorth = 203 + waveY;
+      const insideSand = x >= sandWest && y >= sandNorth;
+
+      if (cur === 's' && !insideSand) {
+        const hash = ((x * 37 + y * 53) & 255) / 255;
+        g[y][x] = hash < 0.28 ? ',' : '.';
+      } else if (cur !== 's' && insideSand && y >= 202 && x >= 174) {
+        // Gentle grass/wildflower tuft spill into the sand edge
+        const edgeDist = Math.min(x - sandWest, y - sandNorth);
+        const hash = ((x * 19 + y * 41) & 255) / 255;
+        if (edgeDist <= 1 && hash < 0.42) g[y][x] = hash < 0.16 ? ',' : '.';
+        else g[y][x] = 's';
+      } else if (cur === 's' && insideSand) {
+        // Break up wide uniform sand flat with occasional wildflower/grass dune tufts
+        const hash = ((x * 29 + y * 67 + 11) & 255) / 255;
+        if (y <= 209 && hash < 0.09) g[y][x] = ',';
+        else if (y <= 214 && hash < 0.035) g[y][x] = '.';
+      }
+    }
+  }
+
+  // Natural clusters of shrubs (H), small oaks (T), pines (P), and wildflower tufts (,)
+  // Strictly keeping wide walkable lanes around x=175..177 (south harbor link) and y<=200 (east lane)
+  const eastMillProps: Array<[number, number, TileChar]> = [
+    [176, 203, 'H'], [177, 203, ','], [180, 202, 'T'], [181, 202, ','],
+    [183, 204, 'H'], [184, 204, ','], [188, 203, 'P'], [189, 204, ','],
+    [194, 202, 'T'], [195, 203, 'H'], [198, 205, 'P'], [199, 206, ','],
+    [179, 208, 'H'], [185, 209, 'T'], [186, 210, ','], [192, 208, 'P'],
+    [197, 211, 'H'], [201, 210, 'T'], [182, 214, ','], [188, 215, 'H'],
+    [194, 214, 'T'], [199, 215, ','], [174, 211, ','], [175, 212, 'H'],
+    [174, 216, 'H'], [184, 218, ','], [191, 218, 'P'], [196, 218, 'H'],
+    [178, 198, ','], [182, 197, 'H'], [187, 197, ','], [193, 197, 'T'],
+  ];
+  for (const [px, py, ch] of eastMillProps) {
+    const cur = g[py]?.[px];
+    if (cur && (cur === '.' || cur === ',' || cur === 's')) {
+      g[py][px] = ch;
+    }
+  }
+
+  // =========================================================================
   // BUILDINGS (Coordinates auto-shifted to 240×240 continent!)
   // =========================================================================
   const buildings: BuildingDef[] = ([
@@ -908,6 +968,11 @@ function buildOverworld(): WorldMapDef {
     { id: 'rn_sp_iron_1', regionId: 'snow_peaks', kind: 'stone_rock', x: 86, y: 100, requiredTool: 'pickaxe', maxHp: 2, drops: [{ material: 'iron_hinge', amount: 2 }, { material: 'stone', amount: 5 }] },
     { id: 'rn_fg_crystal_1', regionId: 'frostbloom_glade', kind: 'crystal_rock', x: 31, y: 107, requiredTool: 'pickaxe', maxHp: 2, drops: [{ material: 'glass_shard', amount: 3 }, { material: 'clay', amount: 2 }] },
     { id: 'rn_fg_wood_1', regionId: 'frostbloom_glade', kind: 'pine_log', x: 25, y: 111, requiredTool: 'axe', maxHp: 2, drops: [{ material: 'wood', amount: 6 }] },
+    // Old Mill Creek east coastal dune boulders & driftwood detail
+    { id: 'rn_om_east_rock_1', regionId: 'old_mill_creek', kind: 'stone_rock', x: 181, y: 206, requiredTool: 'pickaxe', maxHp: 2, drops: [{ material: 'stone', amount: 3 }, { material: 'clay', amount: 1, chance: 0.5 }] },
+    { id: 'rn_om_east_rock_2', regionId: 'old_mill_creek', kind: 'stone_rock', x: 190, y: 211, requiredTool: 'pickaxe', maxHp: 2, drops: [{ material: 'stone', amount: 3 }] },
+    { id: 'rn_om_east_rock_3', regionId: 'old_mill_creek', kind: 'crystal_rock', x: 196, y: 207, requiredTool: 'pickaxe', maxHp: 2, drops: [{ material: 'stone', amount: 3 }, { material: 'glass_shard', amount: 1 }] },
+    { id: 'rn_om_east_rock_4', regionId: 'old_mill_creek', kind: 'stone_rock', x: 179, y: 215, requiredTool: 'pickaxe', maxHp: 2, drops: [{ material: 'stone', amount: 3 }] },
   ]);
 
   // =========================================================================

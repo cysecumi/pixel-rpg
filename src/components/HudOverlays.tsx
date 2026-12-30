@@ -1322,7 +1322,12 @@ export function TouchControls({
     };
   }, [onMove]);
 
+  const preventContext = (e: React.SyntheticEvent) => {
+    e.preventDefault();
+  };
+
   const hold = (dirKey: 'up' | 'down' | 'left' | 'right', x: number, y: number) => ({
+    onContextMenu: preventContext,
     onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
       e.preventDefault();
       sound.unlock();
@@ -1351,14 +1356,20 @@ export function TouchControls({
   });
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-3 sm:bottom-4 z-20 flex items-end justify-between px-3 sm:px-6 select-none">
+    <div
+      onContextMenu={preventContext}
+      className="pointer-events-none fixed inset-x-0 bottom-3 sm:bottom-4 z-20 flex items-end justify-between px-3 sm:px-6 select-none touch-control-lock"
+    >
       {/* Enlarged 4-way classic D-Pad */}
-      <div className="pointer-events-auto grid grid-cols-3 grid-rows-3 gap-1.5 w-[166px] h-[166px] sm:w-[190px] sm:h-[190px] touch-none">
+      <div
+        onContextMenu={preventContext}
+        className="pointer-events-auto grid grid-cols-3 grid-rows-3 gap-1.5 w-[166px] h-[166px] sm:w-[190px] sm:h-[190px] touch-control-lock"
+      >
         <div />
         <button
           type="button"
           aria-label={t.moveUpAria}
-          className={`pixel-btn flex items-center justify-center rounded-sm touch-none ${
+          className={`pixel-btn flex items-center justify-center rounded-sm touch-control-lock ${
             activeDir === 'up'
               ? 'bg-[#e59a24] text-[#fffdf5] translate-y-0.5'
               : 'bg-[#f5ecd7]/92 text-[#2e2017]'
@@ -1371,7 +1382,7 @@ export function TouchControls({
         <button
           type="button"
           aria-label={t.moveLeftAria}
-          className={`pixel-btn flex items-center justify-center rounded-sm touch-none ${
+          className={`pixel-btn flex items-center justify-center rounded-sm touch-control-lock ${
             activeDir === 'left'
               ? 'bg-[#e59a24] text-[#fffdf5] translate-y-0.5'
               : 'bg-[#f5ecd7]/92 text-[#2e2017]'
@@ -1386,7 +1397,7 @@ export function TouchControls({
         <button
           type="button"
           aria-label={t.moveRightAria}
-          className={`pixel-btn flex items-center justify-center rounded-sm touch-none ${
+          className={`pixel-btn flex items-center justify-center rounded-sm touch-control-lock ${
             activeDir === 'right'
               ? 'bg-[#e59a24] text-[#fffdf5] translate-y-0.5'
               : 'bg-[#f5ecd7]/92 text-[#2e2017]'
@@ -1399,7 +1410,7 @@ export function TouchControls({
         <button
           type="button"
           aria-label={t.moveDownAria}
-          className={`pixel-btn flex items-center justify-center rounded-sm touch-none ${
+          className={`pixel-btn flex items-center justify-center rounded-sm touch-control-lock ${
             activeDir === 'down'
               ? 'bg-[#e59a24] text-[#fffdf5] translate-y-0.5'
               : 'bg-[#f5ecd7]/92 text-[#2e2017]'
@@ -1412,24 +1423,29 @@ export function TouchControls({
       </div>
 
       {/* Right-side ergonomic thumb cluster: Q/E Camera + Tas/Bangun + Big F Action */}
-      <div className="pointer-events-auto flex flex-col items-end gap-2 touch-none">
+      <div
+        onContextMenu={preventContext}
+        className="pointer-events-auto flex flex-col items-end gap-2 touch-control-lock"
+      >
         <div className="flex items-center gap-1.5 sm:gap-2">
           <button
             type="button"
+            onContextMenu={preventContext}
             onClick={() => onRotateCamera(-1)}
             title={v4.camLeftTitle}
             aria-label={v4.camLeftTitle}
-            className="pixel-btn min-w-[46px] min-h-[44px] px-2.5 bg-[#4d3526]/95 text-[#ffe599] font-bold text-xs flex items-center justify-center gap-1 cursor-pointer touch-none"
+            className="pixel-btn min-w-[46px] min-h-[44px] px-2.5 bg-[#4d3526]/95 text-[#ffe599] font-bold text-xs flex items-center justify-center gap-1 cursor-pointer touch-control-lock"
           >
             <RotateCcw size={15} />
             <span className="font-mono">Q</span>
           </button>
           <button
             type="button"
+            onContextMenu={preventContext}
             onClick={() => onRotateCamera(1)}
             title={v4.camRightTitle}
             aria-label={v4.camRightTitle}
-            className="pixel-btn min-w-[46px] min-h-[44px] px-2.5 bg-[#4d3526]/95 text-[#ffe599] font-bold text-xs flex items-center justify-center gap-1 cursor-pointer touch-none"
+            className="pixel-btn min-w-[46px] min-h-[44px] px-2.5 bg-[#4d3526]/95 text-[#ffe599] font-bold text-xs flex items-center justify-center gap-1 cursor-pointer touch-control-lock"
           >
             <span className="font-mono">E</span>
             <RotateCw size={15} />
@@ -1439,18 +1455,20 @@ export function TouchControls({
         <div className="flex items-center gap-1.5 sm:gap-2">
           <button
             type="button"
+            onContextMenu={preventContext}
             onClick={onOpenSatchel}
             aria-label={v4.touchSatchel}
-            className="pixel-btn min-h-[44px] px-3 bg-[#f5ecd7]/94 text-[#2e2017] font-bold text-xs flex items-center gap-1.5 cursor-pointer touch-none"
+            className="pixel-btn min-h-[44px] px-3 bg-[#f5ecd7]/94 text-[#2e2017] font-bold text-xs flex items-center gap-1.5 cursor-pointer touch-control-lock"
           >
             <Backpack size={15} />
             <span>{v4.touchSatchel}</span>
           </button>
           <button
             type="button"
+            onContextMenu={preventContext}
             onClick={onToggleBuild}
             aria-label={v4.touchBuild}
-            className={`pixel-btn min-h-[44px] px-3 font-bold text-xs flex items-center gap-1.5 cursor-pointer touch-none ${
+            className={`pixel-btn min-h-[44px] px-3 font-bold text-xs flex items-center gap-1.5 cursor-pointer touch-control-lock ${
               canBuildHere
                 ? 'bg-[#358a5e] text-[#fffdf5]'
                 : 'bg-[#e6d7b4]/80 text-[#6e5a47]'
@@ -1463,11 +1481,12 @@ export function TouchControls({
 
         <button
           type="button"
+          onContextMenu={preventContext}
           onClick={() => {
             sound.unlock();
             onAction();
           }}
-          className={`pixel-btn min-h-[64px] sm:min-h-[72px] min-w-[132px] sm:min-w-[164px] max-w-[220px] px-4 rounded-sm font-bold text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer touch-none ${
+          className={`pixel-btn min-h-[64px] sm:min-h-[72px] min-w-[132px] sm:min-w-[164px] max-w-[220px] px-4 rounded-sm font-bold text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer touch-control-lock ${
             actionLabel ? 'bg-[#e59a24] text-[#fffdf5]' : 'bg-[#f5ecd7]/88 text-[#5c4838]'
           }`}
         >

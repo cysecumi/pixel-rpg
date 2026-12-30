@@ -578,6 +578,10 @@ export class AmbientLifeManager {
     _euler.set(0, camYaw, 0);
     _quat.setFromEuler(_euler);
 
+    const camX = px + Math.sin(camYaw) * 17.5;
+    const camY = 13.8;
+    const camZ = py + Math.cos(camYaw) * 17.5;
+
     for (let i = 0; i < pool.length; i++) {
       const s = pool[i];
       if (!s.active) continue;
@@ -591,7 +595,11 @@ export class AmbientLifeManager {
 
       const reg = getRegionAt(Math.round(s.centerX), Math.round(s.centerZ));
       const spec = getBiomeFlyingPool(reg, isNight);
-      if (!spec || spec.kind !== kind) {
+      if (
+        !spec ||
+        spec.kind !== kind ||
+        (kind === 'seagull' && !this.isCoastalWaterTile(Math.round(s.centerX), Math.round(s.centerZ)))
+      ) {
         s.active = false;
         matrixDirty = true;
         continue;
@@ -618,14 +626,24 @@ export class AmbientLifeManager {
         const prevZ = s.z;
         s.x = s.centerX + Math.cos(s.angle) * s.radius;
         s.z = s.centerZ + Math.sin(s.angle) * s.radius;
-        const bobAmp = kind === 'seagull' ? 0.35 : 0.22;
+        const bobAmp = kind === 'seagull' ? 0.25 : 0.22;
         s.y = s.baseY + Math.sin(s.phase) * bobAmp;
         if (s.x !== prevX || s.z !== prevZ) matrixDirty = true;
       }
 
+      // Skip seagulls that sweep too close to the camera lens or foreground HUD buttons
+      if (kind === 'seagull') {
+        const camDist = Math.hypot(s.x - camX, s.y - camY, s.z - camZ);
+        if (camDist < 15.5) {
+          s.active = false;
+          matrixDirty = true;
+          continue;
+        }
+      }
+
       const sc =
         kind === 'seagull'
-          ? 1.55
+          ? 0.95
           : kind === 'firefly'
           ? 0.45 + Math.sin(s.phase * 1.4) * 0.14
           : 0.68;
@@ -719,6 +737,7 @@ export class AmbientLifeManager {
       const reg = getRegionAt(tx, ty);
       const spec = getBiomeFlyingPool(reg, isNight);
       if (!spec) continue;
+      if (spec.kind === 'seagull' && (r < 11 || !this.isCoastalWaterTile(tx, ty))) continue;
 
       const pool = this.flyingPools[spec.kind];
       const free = pool.find((s) => !s.active);
@@ -733,23 +752,35 @@ export class AmbientLifeManager {
       free.z = ty;
       free.baseY =
         spec.kind === 'seagull'
-          ? Math.max(0.5, baseH) + 5.3 + Math.random() * 2.6
+          ? Math.max(0.2, baseH) + 2.6 + Math.random() * 1.5
           : baseH + 0.75 + Math.random() * 0.9;
       free.y = free.baseY;
       free.radius =
         spec.kind === 'seagull'
-          ? 2.8 + Math.random() * 3.5
+          ? 1.8 + Math.random() * 2.2
           : 0.7 + Math.random() * 1.6;
       free.angle = Math.random() * Math.PI * 2;
       free.speed =
         spec.kind === 'seagull'
-          ? (0.5 + Math.random() * 0.35) * (Math.random() < 0.5 ? 1 : -1)
+          ? (0.45 + Math.random() * 0.28) * (Math.random() < 0.5 ? 1 : -1)
           : (0.8 + Math.random() * 0.9) * (Math.random() < 0.5 ? 1 : -1);
       free.phase = Math.random() * Math.PI * 2;
       free.tintHex = spec.tintHex;
       free.tierAccum = 0;
       activeFlying++;
     }
+  }
+
+  private isCoastalWaterTile(tx: number, ty: number): boolean {
+    if (tx < 1 || ty < 1 || tx >= WORLD_W - 1 || ty >= WORLD_H - 1) return false;
+    const ch = WORLD_MAP.grid[ty]?.[tx];
+    if (ch === 'o') return true;
+    return (
+      WORLD_MAP.grid[ty - 1]?.[tx] === 'o' ||
+      WORLD_MAP.grid[ty + 1]?.[tx] === 'o' ||
+      WORLD_MAP.grid[ty]?.[tx - 1] === 'o' ||
+      WORLD_MAP.grid[ty]?.[tx + 1] === 'o'
+    );
   }
 
   private isWalkableGround(tx: number, ty: number): boolean {

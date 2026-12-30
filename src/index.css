@@ -34,6 +34,14 @@ body,
   -webkit-tap-highlight-color: transparent;
 }
 
+.touch-control-lock {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
 .pixelated {
   image-rendering: -moz-crisp-edges;
   image-rendering: -webkit-crisp-edges;
